@@ -165,14 +165,34 @@ export function normalizeOrcaInspect(request: InspectRequest, raw: unknown): unk
  * `{ outcome: 'admitted' | 'refused', requestId? }`, passing normalized
  * fixtures through unchanged.
  */
-export function normalizeOrcaSend(raw: unknown): unknown {
+export function normalizeOrcaSend(raw: unknown, expectedConversationId?: string): unknown {
   if (typeof raw !== 'object' || raw === null) return raw;
   const rec = raw as Record<string, unknown>;
   if (!('ok' in rec)) return raw;
   // The envelope ID correlates the CLI call. Only the provider request ID can be tracked.
   const result = rec.result as Record<string, unknown> | null;
-  if (rec.ok === true && !rec.error && isToken(result?.requestId))
-    return { outcome: 'admitted', requestId: result.requestId };
+  if (rec.ok === true && !rec.error) {
+    if (isToken(result?.requestId)) return { outcome: 'admitted', requestId: result.requestId };
+    const receipt =
+      typeof result?.receipt === 'object' && result.receipt !== null
+        ? (result.receipt as Record<string, unknown>)
+        : null;
+    const deliveryOk =
+      typeof receipt?.delivery === 'string' &&
+      (receipt.delivery === 'admitted' || receipt.delivery.startsWith('admitted_'));
+    const sessionOk =
+      !expectedConversationId ||
+      (typeof receipt?.orcaSessionId === 'string' &&
+        stripOrcaPrefix(receipt.orcaSessionId) === stripOrcaPrefix(expectedConversationId));
+    if (
+      result?.status === 'accepted' &&
+      receipt?.kind === 'chat' &&
+      deliveryOk &&
+      sessionOk &&
+      isToken(receipt.requestId)
+    )
+      return { outcome: 'admitted', requestId: receipt.requestId };
+  }
   const error = rec.error as Record<string, unknown> | null;
   if (rec.ok === false && error?.code === 'refused' && !rec.result) return { outcome: 'refused' };
   return null;
@@ -309,13 +329,25 @@ export function normalizeOrcaTerminalSend(raw: unknown): unknown {
   const rec = raw as Record<string, unknown>;
   if (!('ok' in rec)) return raw;
   const result = rec.result as Record<string, unknown> | null;
+  const message =
+    typeof result?.message === 'object' && result.message !== null
+      ? (result.message as Record<string, unknown>)
+      : null;
+  const receipt =
+    typeof result?.receipt === 'object' && result.receipt !== null
+      ? (result.receipt as Record<string, unknown>)
+      : null;
   const id = isToken(result?.messageId)
     ? result.messageId
     : isToken(result?.requestId)
       ? result.requestId
       : isToken(result?.id)
         ? result.id
-        : undefined;
+        : isToken(message?.id)
+          ? message.id
+          : isToken(receipt?.requestId)
+            ? receipt.requestId
+            : undefined;
   if (rec.ok === true && !rec.error && id) return { outcome: 'admitted', requestId: id };
   const error = rec.error as Record<string, unknown> | null;
   if (rec.ok === false && error?.code === 'refused' && !rec.result) return { outcome: 'refused' };
@@ -342,7 +374,7 @@ function transportFor(route: RouteBinary): Transport {
         signal,
         request.provider === 'custom' ? request : undefined,
       );
-      if (request.provider === 'orca') return normalizeOrcaSend(raw);
+      if (request.provider === 'orca') return normalizeOrcaSend(raw, request.conversationId);
       if (request.provider === 'orcaTerminal') return normalizeOrcaTerminalSend(raw);
       return raw;
     },

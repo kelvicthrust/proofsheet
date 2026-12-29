@@ -692,3 +692,53 @@ test('caller opt-out and explicit provider selection cannot authorize another ad
   await pickup.prove(review, { custom: [{ id: 'orca', conversationId: 'thread1' }] }, 'custom:orca');
   assert.equal(custom.inspected.length, 1);
 });
+
+test('Orca send normalization accepts real nested chat receipts and rejects mismatched or bare envelopes', async () => {
+  const { normalizeOrcaSend, normalizeOrcaTerminalSend } =
+    await import('../packages/host/src/pickup/exec.ts');
+  const realReceipt = {
+    id: 'cli-envelope-1',
+    ok: true,
+    result: {
+      status: 'accepted',
+      receipt: {
+        v: 1,
+        kind: 'chat',
+        orcaSessionId: 'chat-session-1',
+        requestId: 'req-nested-42',
+        delivery: 'admitted_queued',
+      },
+      mutation: { requestId: 'req-nested-42', replayed: false },
+    },
+  };
+  assert.deepEqual(normalizeOrcaSend(realReceipt, 'chat-session-1'), {
+    outcome: 'admitted',
+    requestId: 'req-nested-42',
+  });
+  assert.deepEqual(normalizeOrcaSend(realReceipt, 'orca_session_id:chat-session-1'), {
+    outcome: 'admitted',
+    requestId: 'req-nested-42',
+  });
+  // Session mismatch, non-admitted delivery, or bare CLI envelope ID must fail closed.
+  assert.equal(normalizeOrcaSend(realReceipt, 'other-session'), null);
+  assert.equal(
+    normalizeOrcaSend(
+      {
+        ...realReceipt,
+        result: {
+          ...realReceipt.result,
+          receipt: { ...realReceipt.result.receipt, delivery: 'rejected' },
+        },
+      },
+      'chat-session-1',
+    ),
+    null,
+  );
+  assert.equal(normalizeOrcaSend({ id: 'cli-envelope-1', ok: true, result: { status: 'accepted' } }), null);
+  // Terminal mailbox nested message/receipt IDs.
+  assert.deepEqual(normalizeOrcaTerminalSend({ ok: true, result: { message: { id: 'msg-nested-7' } } }), {
+    outcome: 'admitted',
+    requestId: 'msg-nested-7',
+  });
+  assert.equal(normalizeOrcaTerminalSend({ id: 'cli-envelope-2', ok: true, result: {} }), null);
+});
