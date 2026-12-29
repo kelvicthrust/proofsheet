@@ -17,10 +17,11 @@ test('renders all four Proofsheet source-backed pages from real repository files
     );
     generate(REPO_ROOT, docs, manifest);
 
+    const pkg = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
     const version = readFileSync(join(docs, 'generated/version.md'), 'utf8');
     assert.match(version, /data-generated-page="version"/);
     assert.match(version, /`proofsheet-cli`/);
-    assert.match(version, /`0\.1\.0`/);
+    assert.match(version, new RegExp(`\`${pkg.version.replaceAll('.', '\\.')}\``));
     assert.match(version, /`>=26\.15 <27`/);
 
     const cli = readFileSync(join(docs, 'generated/cli-reference.md'), 'utf8');
