@@ -264,7 +264,68 @@ test('an idle poll releases its lease; parked items do not end the wait', async 
   assert.equal(polled.body.result.status, 'idle');
   assert.equal(polled.body.result.handle, undefined);
   assert.ok(log.some((entry) => entry.command === 'release'));
-  assert.equal((await cli('poll', '--review', 'r1', '--owner', 'a', '--timeout-ms', '300001')).status, 2);
+  assert.equal((await cli('poll', '--review', 'r1', '--owner', 'a', '--timeout-ms', '7200001')).status, 2);
+});
+
+test('an explicit zero timeout returns immediately even with a connected browser', async (t) => {
+  let resumed = false;
+  const { cli } = await running(t, (command) => {
+    if (command === 'claim') return { review: 'r1', lease: 'secret-lease' };
+    if (command !== 'resume') return { ok: true };
+    const items = resumed ? [{ id: 'late', version: 1, status: 'received' }] : [];
+    resumed = true;
+    return { review: 'r1', closed: 'open', browsers: 1, items };
+  });
+  const result = await cli('poll', '--review', 'r1', '--owner', 'agent', '--timeout-ms', '0');
+  assert.equal(result.body.result.status, 'idle');
+});
+
+test('poll extends once when a browser connects and stays bounded by hardMaxMs', async () => {
+  const { DEFAULT_WAIT_MS, MAX_WAIT_MS, waitForWork } = await import('../packages/cli/src/poll.ts');
+  assert.equal(DEFAULT_WAIT_MS, 3_600_000);
+  assert.equal(MAX_WAIT_MS, 7_200_000);
+  let calls = 0;
+  const started = Date.now();
+  const extended = await waitForWork({
+    review: 'r1',
+    lease: 'l1',
+    timeoutMs: 35,
+    extendOnConnectMs: 90,
+    hardMaxMs: 140,
+    intervalMs: 15,
+    call: async (command) => {
+      if (command !== 'resume') return { ok: true };
+      calls++;
+      if (calls === 1) return { review: 'r1', closed: 'open', browsers: 1, items: [] };
+      if (Date.now() - started >= 55) {
+        return {
+          review: 'r1',
+          closed: 'open',
+          browsers: 1,
+          items: [{ id: 'after-extend', version: 1, status: 'received' }],
+        };
+      }
+      return { review: 'r1', closed: 'open', browsers: 1, items: [] };
+    },
+  });
+  assert.equal(extended.status, 'items');
+  assert.equal(extended.retained, true);
+
+  // Without items, repeated browser presence never extends past hardMaxMs.
+  const boundedStart = Date.now();
+  const capped = await waitForWork({
+    review: 'r1',
+    lease: 'l1',
+    timeoutMs: 30,
+    extendOnConnectMs: 200,
+    hardMaxMs: 70,
+    intervalMs: 10,
+    call: async (command) =>
+      command === 'resume' ? { review: 'r1', closed: 'open', browsers: 1, items: [] } : { ok: true },
+  });
+  assert.equal(capped.status, 'idle');
+  assert.equal(capped.retained, false);
+  assert.ok(Date.now() - boundedStart < 180);
 });
 
 test('poll stays alive across hidden-tab browser disconnects and respects explicit disconnect grace', async (t) => {

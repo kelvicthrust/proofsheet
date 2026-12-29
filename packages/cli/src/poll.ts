@@ -4,7 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { Call } from './client.ts';
 import { statusOf } from './errors.ts';
 
-export const MAX_WAIT_MS = 300_000;
+export const DEFAULT_WAIT_MS = 3_600_000;
+export const MAX_WAIT_MS = 7_200_000;
 
 export type Work = {
   review: string;
@@ -25,6 +26,10 @@ export type WaitOptions = {
   review: string;
   lease: string;
   timeoutMs: number;
+  /** Optional extension applied once when the first browser connects, capped by hardMaxMs. */
+  extendOnConnectMs?: number;
+  /** Optional absolute cap for total wait duration when extendOnConnectMs is used. */
+  hardMaxMs?: number;
   signal?: AbortSignal;
   intervalMs?: number;
   heartbeatMs?: number;
@@ -44,9 +49,13 @@ export async function waitForWork(options: WaitOptions): Promise<WaitResult> {
   const { call, review, lease, signal } = options;
   const interval = options.intervalMs ?? 1_000;
   const heartbeat = options.heartbeatMs ?? 15_000;
-  const deadline = Date.now() + options.timeoutMs;
-  let beat = Date.now();
+  const startedAt = Date.now();
+  let deadline = startedAt + options.timeoutMs;
+  const hardDeadline =
+    options.hardMaxMs !== undefined ? startedAt + Math.max(options.timeoutMs, options.hardMaxMs) : undefined;
+  let beat = startedAt;
   let seen = false,
+    extended = false,
     detachedAt: number | undefined;
 
   // False once another holder has replaced this lease.
@@ -77,6 +86,11 @@ export async function waitForWork(options: WaitOptions): Promise<WaitResult> {
       return (await fenced('renew')) ? { status: 'items', retained: true, work } : replaced;
     }
     if (typeof work.browsers === 'number' && work.browsers > 0) {
+      if (!seen && !extended && options.extendOnConnectMs !== undefined) {
+        const target = Date.now() + options.extendOnConnectMs;
+        deadline = Math.max(deadline, hardDeadline !== undefined ? Math.min(target, hardDeadline) : target);
+        extended = true;
+      }
       seen = true;
       detachedAt = undefined;
     } else if (seen && options.disconnectMs !== undefined) {

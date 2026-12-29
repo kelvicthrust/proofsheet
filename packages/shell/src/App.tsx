@@ -14,6 +14,7 @@ import { BlockView, Preview, rangeTarget, type Target } from './content.tsx';
 import { createController, type Controller, type Snapshot } from './controller.ts';
 import { newDraft, type Anchor, type Draft } from './drafts.ts';
 import { Gate, ProofsheetMark } from './Gate.tsx';
+import { PrototypeMenu } from './PrototypeMenu.tsx';
 import { clipScalar, domOutline, normalizeTitle } from './outline.ts';
 import { Outbox, resumeMessage } from './outbox.tsx';
 import { Editor, groupOf, NotesPane, questionKey, QuestionsPane } from './rail.tsx';
@@ -213,7 +214,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     };
     toc.addEventListener('beforetoggle', place);
     return () => toc.removeEventListener('beforetoggle', place);
-  }, []);
+  }, [surface]);
 
   // A new revision or review view starts where the address points, else where this tab left off.
   const place = `proofsheet:view:${state.serviceId}:${state.review}:${state.epoch}:${state.revision}`;
@@ -421,56 +422,53 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
 
   return (
     <>
-      <nav
-        className="nav"
-        id="nav"
-        aria-label="Contents"
-        data-top={atTop && surface === 'document' ? '' : undefined}
-      >
-        <button type="button" className="tool" id="tocBtn" aria-label="Contents" popoverTarget="toc">
-          <svg className="i" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
-          </svg>
-          <span>Contents</span>
-        </button>
-        <div id="toc" popover="auto">
-          {packet.documents.map((d) => (
-            <div key={d.id}>
-              <button
-                type="button"
-                aria-current={activeSection === null ? 'location' : undefined}
-                onClick={() => {
-                  hide('toc');
-                  setParams({ revision: String(state.revision), document: d.id }, { replace: true });
-                  reveal(d.blocks[0]!.id);
-                }}
-              >
-                {d.title}
-              </button>
-              {d.blocks.map(
-                (b) =>
-                  b.kind === 'heading' && (
-                    <button
-                      type="button"
-                      key={b.id}
-                      aria-current={activeSection === b.id ? 'location' : undefined}
-                      onClick={() => {
-                        hide('toc');
-                        setParams(
-                          { revision: String(state.revision), document: d.id, block: b.id },
-                          { replace: true },
-                        );
-                        reveal(b.id);
-                      }}
-                    >
-                      {b.title}
-                    </button>
-                  ),
-              )}
-            </div>
-          ))}
-        </div>
-      </nav>
+      {surface === 'document' && (
+        <nav className="nav" id="nav" aria-label="Contents" data-top={atTop ? '' : undefined}>
+          <button type="button" className="tool" id="tocBtn" aria-label="Contents" popoverTarget="toc">
+            <svg className="i" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
+            </svg>
+            <span>Contents</span>
+          </button>
+          <div id="toc" popover="auto">
+            {packet.documents.map((d) => (
+              <div key={d.id}>
+                <button
+                  type="button"
+                  aria-current={activeSection === null ? 'location' : undefined}
+                  onClick={() => {
+                    hide('toc');
+                    setParams({ revision: String(state.revision), document: d.id }, { replace: true });
+                    reveal(d.blocks[0]!.id);
+                  }}
+                >
+                  {d.title}
+                </button>
+                {d.blocks.map(
+                  (b) =>
+                    b.kind === 'heading' && (
+                      <button
+                        type="button"
+                        key={b.id}
+                        aria-current={activeSection === b.id ? 'location' : undefined}
+                        onClick={() => {
+                          hide('toc');
+                          setParams(
+                            { revision: String(state.revision), document: d.id, block: b.id },
+                            { replace: true },
+                          );
+                          reveal(b.id);
+                        }}
+                      >
+                        {b.title}
+                      </button>
+                    ),
+                )}
+              </div>
+            ))}
+          </div>
+        </nav>
+      )}
       <header className="top">
         <span className="logo">
           <ProofsheetMark size={24} />
@@ -496,24 +494,24 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
         )}
         {previews.length > 0 && (
           <nav className="tabs" id="tabs" aria-label="Review material">
-            {(['document', 'prototype'] as const).map((name) => (
-              <button
-                type="button"
-                key={name}
-                data-surface={name}
-                aria-current={surface === name ? 'page' : undefined}
-                onClick={() => setSurface(name)}
-              >
-                {name === 'document' ? (
-                  'Document'
-                ) : (
-                  <>
-                    Prototype
-                    {previews.length > 1 && <span className="tab-n">{previews.length}</span>}
-                  </>
-                )}
-              </button>
-            ))}
+            <button
+              type="button"
+              data-surface="document"
+              aria-current={surface === 'document' ? 'page' : undefined}
+              onClick={() => setSurface('document')}
+            >
+              Document
+            </button>
+            <PrototypeMenu
+              previews={previews}
+              selectedId={current?.id}
+              active={surface === 'prototype'}
+              onActivate={() => setSurface('prototype')}
+              onSelect={(id) => {
+                setPreview(id);
+                setSurface('prototype');
+              }}
+            />
           </nav>
         )}
         <span className="brk" />
@@ -760,26 +758,6 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
         >
           {current && (
             <div className="proto">
-              {previews.length > 1 && (
-                <div className="proto-bar">
-                  <label className="proto-label" htmlFor="protoSelect">
-                    Prototype
-                  </label>
-                  <select
-                    id="protoSelect"
-                    className="sel proto-sel"
-                    aria-label="Choose prototype"
-                    value={current.id}
-                    onChange={(e) => setPreview(e.target.value)}
-                  >
-                    {previews.map((p, index) => (
-                      <option key={p.id} value={p.id}>
-                        {index + 1} / {previews.length} · {p.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
               <Preview
                 key={`${state.revision}:${current.id}`}
                 controller={controller}
