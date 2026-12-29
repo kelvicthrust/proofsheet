@@ -178,16 +178,26 @@ export function normalizeOrcaSend(raw: unknown): unknown {
   return null;
 }
 
-async function runBinary(route: RouteBinary, argv: string[], signal: AbortSignal): Promise<unknown> {
+async function runBinary(
+  route: RouteBinary,
+  argv: string[],
+  signal: AbortSignal,
+  input?: InspectRequest | SendRequest,
+): Promise<unknown> {
   checkBinary(route.bin);
   if (signal.aborted) throw new Error('Pickup request aborted before launch.');
   const fullArgs = [...(route.argsPrefix ?? []), ...argv];
   return new Promise((resolve, reject) => {
     const child = spawn(route.bin, fullArgs, {
       shell: false,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['pipe', 'pipe', 'pipe'],
       env: safeEnv(),
     });
+    let inputError: Error | undefined;
+    child.stdin.on('error', (error) => {
+      inputError = error;
+    });
+    child.stdin.end(input ? JSON.stringify(input) + '\n' : undefined);
     const chunks: Buffer[] = [];
     let total = 0;
     let settled = false;
@@ -224,6 +234,7 @@ async function runBinary(route: RouteBinary, argv: string[], signal: AbortSignal
     child.stderr.resume();
     child.once('error', (error) => finish(error));
     child.once('close', (code) => {
+      if (inputError) return finish(inputError);
       if (signal.aborted) return finish(new Error('Pickup process timed out and exited.'));
       if (total > MAX_STDOUT) return finish(new Error('Pickup output exceeded limit.'));
       if (code !== 0) return finish(new Error(`Pickup process exited with status ${code}.`));
@@ -314,13 +325,23 @@ export function normalizeOrcaTerminalSend(raw: unknown): unknown {
 function transportFor(route: RouteBinary): Transport {
   return {
     inspect: async (request, signal) => {
-      const raw = await runBinary(route, argvForInspect(request), signal);
+      const raw = await runBinary(
+        route,
+        argvForInspect(request),
+        signal,
+        request.provider === 'custom' ? request : undefined,
+      );
       if (request.provider === 'orca') return normalizeOrcaInspect(request, raw);
       if (request.provider === 'orcaTerminal') return normalizeOrcaTerminalInspect(request, raw);
       return raw;
     },
     send: async (request, signal) => {
-      const raw = await runBinary(route, argvForSend(request), signal);
+      const raw = await runBinary(
+        route,
+        argvForSend(request),
+        signal,
+        request.provider === 'custom' ? request : undefined,
+      );
       if (request.provider === 'orca') return normalizeOrcaSend(raw);
       if (request.provider === 'orcaTerminal') return normalizeOrcaTerminalSend(raw);
       return raw;

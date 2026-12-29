@@ -402,9 +402,15 @@ export function createController(review: string, grant: string | null) {
         await loadLocal();
         channel?.postMessage('changed');
         await refresh();
-        if (pending.autoNotify && !outcome.receipt.ended && session === current && snap.state) {
+        if (pending.notifyBinding && !outcome.receipt.ended && session === current && snap.state) {
           const offer = pickupOffer(snap.state);
-          if (offer && offer.batchId === pending.batchId) void actions.reconnect(offer);
+          if (
+            offer &&
+            offer.batchId === pending.batchId &&
+            offer.binding === pending.notifyBinding &&
+            offer.epoch === pending.epoch
+          )
+            void actions.reconnect(offer);
         }
       } else if (outcome.kind === 'rejected') {
         const applied = await db.release(
@@ -594,7 +600,7 @@ export function createController(review: string, grant: string | null) {
     entries.forEach((entry) => enter(entry, draft));
   }
 
-  async function send(end = false, autoNotify = false) {
+  async function send(end = false, notifyBinding?: string) {
     if (
       !session ||
       !writable() ||
@@ -650,7 +656,7 @@ export function createController(review: string, grant: string | null) {
         files: frozen.files,
         messageFiles: message.files ?? [],
         end,
-        ...(autoNotify && !end ? { autoNotify: true } : {}),
+        ...(notifyBinding && !end ? { notifyBinding } : {}),
       };
       const nextMessageStamp = crypto.randomUUID();
       // Freeze the selection at activation. A refresh while local writes finish

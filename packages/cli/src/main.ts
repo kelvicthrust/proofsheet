@@ -53,7 +53,7 @@ Publish
            [--rotate-password] [--unpublish] [--confirm HASH] -- SOURCE
   validate [--workspace DIR] -- SOURCE     check a source without starting the service
   open     [--workspace DIR] [--reopen] [--base N] [--watch|--no-watch]
-           [--bind-source auto|orca|paseo|terminal|NAME] [--handle H] -- SOURCE
+           [--bind-source auto|orca|paseo|terminal|NAME|custom:NAME] [--handle H] -- SOURCE
   revise   --base N [--link] [open flags] -- SOURCE
   reopen   [--workspace DIR] -- SOURCE     reopen an ended review (owner-authorized)
   link     --review ID                     issue a fresh sign-in link
@@ -670,7 +670,7 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
       const bindSource = values['bind-source'];
       if (
         bindSource !== undefined &&
-        !/^(auto|orca|paseo|terminal|[a-z0-9][a-z0-9._-]{0,31})$/.test(bindSource)
+        !/^(auto|orca|paseo|terminal|(?:custom:)?[a-z0-9][a-z0-9._-]{0,31})$/.test(bindSource)
       ) {
         throw usage('--bind-source is auto, orca, paseo, terminal or a custom adapter name');
       }

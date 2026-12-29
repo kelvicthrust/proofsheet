@@ -119,7 +119,11 @@ export class Pickup {
       }
     }
     for (const entry of caller.custom ?? []) {
-      if (only === 'auto' || only === entry.id || only === `custom:${entry.id}`) {
+      if (
+        only === 'auto' ||
+        only === `custom:${entry.id}` ||
+        (only === entry.id && !['orca', 'paseo', 'terminal'].includes(only))
+      ) {
         claims.push({ kind: 'custom', id: entry.id, conversationId: entry.conversationId });
       }
     }
@@ -262,11 +266,10 @@ export class Pickup {
     if (!dispatch) return this.#settle(review, operationId, 'unavailable');
 
     const transport = transportOf(this.#adapters, route) as import('./pickup/providers.ts').Transport;
-    const useOrcaTerminal = route === 'orcaTerminal' && Boolean(this.#adapters.orcaTerminal);
     let outcome: ReturnType<typeof admission> = { state: 'unknown' };
     try {
       const sent = await bounded(this.#deadline(), (signal) =>
-        transport.send(sendRequest(source, review, useOrcaTerminal), signal),
+        transport.send(sendRequest(source, review), signal),
       );
       if (sent.late) {
         // Reconcile a late answer. The store may already be closed; the attempt then stays unknown.

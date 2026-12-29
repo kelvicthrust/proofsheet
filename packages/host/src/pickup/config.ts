@@ -3,7 +3,7 @@
 // (or explicit PROOFSHEET_PICKUP_* env vars). Supports built-in Orca, Paseo, terminal
 // mailbox/next-turn adapters, and arbitrary custom harness adapters for future clients
 // (Claude Desktop, ChatGPT Desktop, t3code, IDE bridges, etc.).
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { fail, parseStrict } from '../../../contracts/src/index.ts';
@@ -71,23 +71,40 @@ function parseCustom(value: unknown): Record<string, CustomHarnessRoute> {
   return result;
 }
 
+export function readPickupFile(path: string): Record<string, unknown> | undefined {
+  const before = lstatSync(path, { throwIfNoEntry: false });
+  if (!before) return undefined;
+  if (!before.isFile()) fail(422, 'pickup_config', 'Expected a regular pickup file.');
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const st = fstatSync(fd);
+    if (
+      !st.isFile() ||
+      st.nlink !== 1 ||
+      (st.mode & 0o7777) !== 0o600 ||
+      (process.getuid && st.uid !== process.getuid())
+    ) {
+      fail(422, 'pickup_config', `Expected an owner-only 0600 pickup file with one link: ${path}`);
+    }
+    const parsed = parseStrict(readFileSync(fd, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      fail(422, 'pickup_config', 'Pickup config must be a JSON object.');
+    }
+    return parsed as Record<string, unknown>;
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export function loadPickupConfig(
   root: string,
   env: NodeJS.ProcessEnv = process.env,
 ): PickupConfig | undefined {
   if (env.PROOFSHEET_PICKUP?.trim().toLowerCase() === 'off') return undefined;
   const path = pickupConfigPath(root, env);
-  const st = lstatSync(path, { throwIfNoEntry: false });
   let config: PickupConfig | undefined;
-  if (st) {
-    if (!st.isFile() || st.nlink !== 1 || (st.mode & 0o022) !== 0) {
-      fail(422, 'pickup_config', `Pickup config must be an owner-only unlinked regular file: ${path}`);
-    }
-    const parsed = parseStrict(readFileSync(path, 'utf8'));
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      fail(422, 'pickup_config', 'Pickup config must be a JSON object.');
-    }
-    const rec = parsed as Record<string, unknown>;
+  const rec = readPickupFile(path);
+  if (rec) {
     if (rec.v !== 1) fail(422, 'pickup_config', 'Pickup config requires v: 1.');
     const hostId = typeof rec.hostId === 'string' && rec.hostId.trim() ? rec.hostId.trim() : defaultHostId();
     if (!isToken(hostId)) fail(422, 'pickup_config', 'Pickup config hostId must be a safe token.');
@@ -151,6 +168,7 @@ export function detectCallerFromEnv(
   config: PickupConfig | undefined,
   cwd: string,
 ): Caller {
+  if (env.PROOFSHEET_PICKUP?.trim().toLowerCase() === 'off') return {};
   const caller: Caller = {};
   const orcaChat = env.ORCA_AGENT_SESSION_ID?.trim();
   if (orcaChat) caller.orca = { conversationId: orcaChat };

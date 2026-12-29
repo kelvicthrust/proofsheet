@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, writeFileSync, renameSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { canonical, fail } from '../../contracts/src/index.ts';
-import { defaultHostId, pickupConfigPath } from '../../host/src/pickup/config.ts';
+import { defaultHostId, pickupConfigPath, readPickupFile } from '../../host/src/pickup/config.ts';
 import { checkBinary } from '../../host/src/pickup/exec.ts';
 import { isToken } from '../../host/src/pickup/providers.ts';
 
@@ -197,7 +197,7 @@ export function runPickupSetup(options: {
   confirm?: string;
 }) {
   const file = pickupConfigPath(options.root, options.env);
-  const current = readJsonOrEmpty(file);
+  const current = readPickupFile(file) ?? {};
   const next = structuredClone(current);
   const hostId =
     options.hostId?.trim() || (typeof next.hostId === 'string' && next.hostId.trim()) || defaultHostId();
@@ -236,6 +236,7 @@ export function runPickupSetup(options: {
         fail(422, 'bin', (error as Error).message);
       }
       const label = options.label?.trim() || id;
+      if ([...label].length > 64) fail(422, 'label', 'Use at most 64 characters for the adapter label.');
       existingCustom[id] = { label, envVar, bin };
       next.custom = existingCustom;
     }

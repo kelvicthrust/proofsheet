@@ -484,6 +484,15 @@ test('Orca terminal mailbox normalization and custom harness adapter work end-to
     null,
   );
 
+  const terminalReview = fixture(t);
+  const terminal = fake('terminal');
+  terminal.seen = norm;
+  const orcaPickup = new Pickup(terminalReview.db, { hostId: 'mini', orcaTerminal: terminal.transport });
+  await bound(orcaPickup, terminalReview.review, { terminal: { conversationId: 'term_abc-123' } });
+  await orcaPickup.request(terminalReview.review, confirm(orcaPickup, terminalReview.review));
+  assert.equal(terminal.sent[0]?.operation, 'orchestration.send');
+  if (terminal.sent[0]?.provider === 'orcaTerminal') assert.equal(terminal.sent[0].recipient, 'term_abc-123');
+
   // Custom harness adapter (e.g. Claude Desktop / t3code / ChatGPT Desktop) works without schema changes.
   const { db, review } = fixture(t);
   const custom = fake('structured');
@@ -592,4 +601,94 @@ test('pickup.json loader, caller detection, and setup pickup enforce strict perm
     confirm: undoPreview.confirmation,
   });
   assert.equal(loadPickupConfig(root, {})?.custom, undefined);
+});
+
+test('pickup loader and setup reject shared configuration', async (t) => {
+  const { chmodSync, writeFileSync } = await import('node:fs');
+  const { loadPickupConfig } = await import('../packages/host/src/pickup/config.ts');
+  const { runPickupSetup } = await import('../packages/cli/src/setup.ts');
+  const root = mkdtempSync(join(tmpdir(), 'ps-mode-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = join(root, 'pickup.json');
+  writeFileSync(file, '{"v":1}', { mode: 0o600 });
+  for (const mode of [0o644, 0o640, 0o660]) {
+    chmodSync(file, mode);
+    assert.throws(() => loadPickupConfig(root, {}), { status: 422 });
+    assert.throws(() => runPickupSetup({ root, env: {}, harness: 'orca', undo: true }), { status: 422 });
+  }
+  chmodSync(file, 0o600);
+  assert.throws(
+    () =>
+      runPickupSetup({
+        root,
+        env: {},
+        harness: 'custom',
+        id: 'demo',
+        envVar: 'DEMO_ID',
+        label: 'x'.repeat(65),
+        bin: process.execPath,
+      }),
+    { status: 422 },
+  );
+});
+
+test('custom executable receives pinned inspect and send JSON on stdin', async (t) => {
+  const { writeFileSync } = await import('node:fs');
+  const { createAdapters } = await import('../packages/host/src/pickup/exec.ts');
+  const root = mkdtempSync(join(tmpdir(), 'ps-stdio-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const bin = join(root, 'adapter');
+  writeFileSync(
+    bin,
+    `#!${process.execPath}
+const req = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+if (req.harnessId !== 'demo' || req.conversationId !== 'thread1') process.exit(1);
+if (req.operation === 'inspect') {
+  console.log(JSON.stringify({ ...req, providerInstance: 'daemon', generation: 'v1', workspaceId: '/work',
+    label: 'Demo', state: 'active', chat: 'structured', exactRecipient: true }));
+} else if (req.operation === 'send' && req.generation === 'v1' && req.providerInstance === 'daemon'
+  && req.message.startsWith('Resume Proofsheet review ')) console.log('{"outcome":"admitted"}');
+`,
+    { mode: 0o700 },
+  );
+  const { db, review } = fixture(t);
+  const pickup = new Pickup(
+    db,
+    createAdapters({ hostId: 'mini', custom: { demo: { bin, envVar: 'DEMO_ID', label: 'Demo' } } }),
+  );
+  await bound(pickup, review, { custom: [{ id: 'demo', conversationId: 'thread1' }] });
+  assert.equal((await pickup.request(review, confirm(pickup, review))).state, 'requested');
+});
+
+for (const mailbox of ['term_ordinary', 'custom:ordinary']) {
+  test(`ordinary terminal mailbox ${mailbox} keeps its verified transport`, async (t) => {
+    const { db, review } = fixture(t);
+    const terminal = fake('terminal');
+    terminal.seen = { mailbox };
+    const pickup = new Pickup(db, { hostId: 'mini', mailbox: terminal.transport });
+    await bound(pickup, review, { terminal: { conversationId: 'shell-1' } });
+    assert.equal((await pickup.request(review, confirm(pickup, review))).state, 'requested');
+    assert.equal(terminal.inspected[1]?.provider, 'terminal');
+    assert.equal(terminal.sent[0]?.provider, 'terminal');
+    if (terminal.sent[0]?.provider === 'terminal') assert.equal(terminal.sent[0].recipient, mailbox);
+  });
+}
+
+test('caller opt-out and explicit provider selection cannot authorize another adapter', async (t) => {
+  const { detectCallerFromEnv, hasCallerClaim } = await import('../packages/host/src/pickup/config.ts');
+  const env = { PROOFSHEET_PICKUP: 'off', ORCA_AGENT_SESSION_ID: 'chat1' };
+  assert.equal(hasCallerClaim(detectCallerFromEnv(env, undefined, process.cwd())), false);
+  const { db, review } = fixture(t);
+  const custom = fake();
+  const pickup = new Pickup(db, {
+    hostId: 'mini',
+    custom: { orca: { label: 'Custom', envVar: 'DEMO_ID', transport: custom.transport } },
+  });
+  await assert.rejects(
+    pickup.prove(review, { custom: [{ id: 'orca', conversationId: 'thread1' }] }, 'orca'),
+    { status: 409 },
+  );
+  assert.equal(custom.inspected.length, 0);
+  await pickup.prove(review, { custom: [{ id: 'orca', conversationId: 'thread1' }] }, 'custom:orca');
+  assert.equal(custom.inspected.length, 1);
 });

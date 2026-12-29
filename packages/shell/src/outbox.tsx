@@ -685,7 +685,10 @@ export function Outbox({
                 onChange={(e) => setAutoNotify(e.target.checked)}
               />
               <span>
-                Notify “<bdi>{boundTarget.label}</bdi>” in {boundTarget.source} if agent isn’t listening
+                Notify “<bdi>{boundTarget.label}</bdi>” in {boundTarget.source} if agent isn’t listening.
+                {state.recontact.delivery === 'nextTurn'
+                  ? ' Reserve pickup for the next turn.'
+                  : ` Send by ${state.recontact.delivery === 'queue' ? 'queue' : 'mailbox'}. This may use model credit.`}
               </span>
             </label>
           )}
@@ -698,7 +701,12 @@ export function Outbox({
               data-action="send"
               aria-describedby="obSum"
               disabled={!count || Boolean(snap.pending) || blocked}
-              onClick={() => void controller.actions.send(false, Boolean(boundTarget && autoNotify))}
+              onClick={() =>
+                void controller.actions.send(
+                  false,
+                  boundTarget && autoNotify ? state.recontact.binding : undefined,
+                )
+              }
             >
               {snap.preparing
                 ? 'Sending…'

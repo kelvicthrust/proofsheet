@@ -77,8 +77,9 @@ export type Adapters = {
 
 export function routeOf(kind: Kind, delivery: Delivery, mailbox?: string | null): RouteKey {
   if (kind === 'terminal' && delivery === 'mailbox' && mailbox) {
-    if (mailbox.startsWith('custom:')) return mailbox as `custom:${string}`;
-    if (mailbox.startsWith('term_')) return 'orcaTerminal';
+    // '#' is outside the mailbox token grammar, including for existing V1 bindings.
+    if (mailbox.startsWith('#custom:')) return mailbox.slice(1) as `custom:${string}`;
+    if (mailbox.startsWith('#orcaTerminal:')) return 'orcaTerminal';
   }
   return delivery === 'queue' ? (kind === 'orca' ? 'orca' : 'paseo') : delivery;
 }
@@ -88,7 +89,6 @@ export function transportOf(
   route: RouteKey,
 ): Pick<Transport, 'inspect'> | Transport | undefined {
   if (route.startsWith('custom:')) return adapters.custom?.[route.slice('custom:'.length)]?.transport;
-  if (route === 'orcaTerminal') return adapters.orcaTerminal ?? adapters.mailbox;
   return adapters[route as Route];
 }
 
@@ -155,6 +155,7 @@ export function observed(
   if (route !== 'nextTurn' && x.exactRecipient !== true) return null;
   const mailbox = custom ? route : route === 'mailbox' || route === 'orcaTerminal' ? x.mailbox : null;
   if (mailbox !== null && !isToken(mailbox)) return null;
+  if (route === 'orcaTerminal' && mailbox !== conversationId) return null;
   return {
     kind: chat ? route : 'terminal',
     delivery: chat ? 'queue' : route === 'nextTurn' ? 'nextTurn' : 'mailbox',
@@ -163,7 +164,7 @@ export function observed(
     providerInstance,
     conversationId,
     generation,
-    mailbox,
+    mailbox: custom ? '#' + route : route === 'orcaTerminal' ? '#orcaTerminal:' + conversationId : mailbox,
     label,
   };
 }
@@ -187,7 +188,7 @@ export function sameSource(a: Source, b: Source) {
   );
 }
 
-export function sendRequest(source: Source, review: string, useOrcaTerminal = false): SendRequest {
+export function sendRequest(source: Source, review: string): SendRequest {
   const message = `Resume Proofsheet review ${review} on this host and check outstanding feedback.`;
   const { hostId, providerInstance, conversationId, generation } = source;
   const target = { hostId, providerInstance, conversationId, generation, message };
@@ -199,20 +200,20 @@ export function sendRequest(source: Source, review: string, useOrcaTerminal = fa
       operation: 'send',
       argv: ['send', conversationId, '--behavior', 'queue', '--no-wait', '--json', message],
     };
-  if (source.mailbox?.startsWith('custom:')) {
+  if (source.mailbox?.startsWith('#custom:')) {
     return {
       ...target,
       provider: 'custom',
-      harnessId: source.mailbox.slice('custom:'.length),
+      harnessId: source.mailbox.slice('#custom:'.length),
       operation: 'send',
     };
   }
-  if (useOrcaTerminal && source.mailbox?.startsWith('term_')) {
+  if (source.mailbox?.startsWith('#orcaTerminal:')) {
     return {
       ...target,
       provider: 'orcaTerminal',
       operation: 'orchestration.send',
-      recipient: source.mailbox,
+      recipient: source.conversationId,
     };
   }
   return { ...target, provider: 'terminal', operation: 'mailbox.send', recipient: source.mailbox! };

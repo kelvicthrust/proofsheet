@@ -661,10 +661,49 @@ if (args[0] === 'agent' && args[1] === 'show') {
     await expect(toggle).toBeChecked();
     await expect(page.locator('.ob-notify')).toContainText('Harbor review thread');
 
+    // A new binding issued during Send needs fresh confirmation even for the same label.
+    let requests = 0;
+    page.on('request', (request) => {
+      if (request.url().endsWith('/reconnect')) requests++;
+    });
+    await page.route(
+      '**/batches',
+      async (route) => {
+        await host.invoke('unbind', { review });
+        await host.invoke('open', {
+          path: file,
+          workspace: work,
+          watch: false,
+          grant: false,
+          bindSource: 'orca',
+          caller: { orca: { conversationId: 'sess-demo' }, workspace: work },
+        });
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await page.locator('#obMsg').fill('Pending across a binding change');
+    await page.locator('#obSend').click();
+    await expect(page.locator('#outbox [data-batch]')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
+    expect(requests).toBe(0);
+
+    const { lease } = await host.invoke('claim', { review, owner: 'listener' });
+    await expect(page.locator('#activityPill')).toContainText(/Agent working/i);
+    await page.locator('#obMsg').fill('Listener is active');
+    await page.locator('#obSend').click();
+    await expect(page.locator('#outbox [data-batch]')).toHaveCount(2);
+    await expect(page.locator('#obMsg')).toHaveValue('');
+    await expect(page.locator('#activityPill')).toContainText(/Agent working/i);
+    expect(requests).toBe(0);
+    await host.invoke('release', { review, lease });
+    await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
+
     // 1. Uncheck toggle -> Send commits batch WITHOUT firing automatic pickup!
     await toggle.uncheck();
     await page.locator('#obMsg').fill('First note without auto-notify');
     await page.locator('#obSend').click();
+    await expect(page.locator('#outbox [data-batch]')).toHaveCount(3);
     await expect(page.locator('#outbox')).toContainText(/Saved on host/i, { timeout: 6000 });
     await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
     expect(readFileSync(fakeOrca, 'utf8').length).toBeGreaterThan(0);
@@ -682,6 +721,7 @@ if (args[0] === 'agent' && args[1] === 'show') {
     await toggle.check();
     await page.locator('#obMsg').fill('Second note with auto-notify');
     await page.locator('#obSend').click();
+    await expect(page.locator('#outbox [data-batch]')).toHaveCount(4);
     await expect(page.locator('#activityPill')).toContainText(/Pickup requested/i, { timeout: 6000 });
     const logged = readFileSync(logFile, 'utf8').trim().split('\n');
     expect(logged.length).toBe(1);
@@ -689,6 +729,12 @@ if (args[0] === 'agent' && args[1] === 'show') {
     expect(argv).not.toContain('--now');
     expect(argv.join(' ')).toContain(`Resume Proofsheet review ${review}`);
     expect(argv.join(' ')).not.toContain('Second note with auto-notify');
+    await toggle.uncheck();
+    await page.locator('#obMsg').fill('No pickup for this batch');
+    await page.locator('#obSend').click();
+    await expect(page.locator('#outbox [data-batch]')).toHaveCount(5);
+    await expect(page.locator('#activityPill')).toContainText(/Sent · waiting for agent/);
+    expect(requests).toBe(1);
     expect(errors).toEqual([]);
   } finally {
     await page.close();

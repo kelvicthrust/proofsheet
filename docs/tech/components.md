@@ -31,7 +31,7 @@ Keep browser reachability, listener presence and item delivery independent. When
 | --- | --- |
 | Host unavailable | Pending on this device for persisted unsent work. Offer retry and copy recovery instructions. Disable host-dependent pickup. |
 | Host reachable, listener absent | Allow Send. After receipt show “Saved on host · waiting for agent” and Copy resume message. No alert that a submission failed merely because the agent is absent. |
-| Source eligible | Show **Reconnect to original source**. Confirm the source type, verified label, delivery method, batch and possible model usage. Cancel has no side effects. No action on page load or Send. |
+| Source eligible | In Outbox compose show the opt-out auto-notify checkbox pinned to the verified source label, delivery method and possible model usage (checked by default when bound); after Send (if unchecked or for a prior batch) show **Reconnect to original source** with confirmation. Cancel or unchecking has no side effects. No action on page load, timers, reopening or unchecked Send. |
 | Request queued or uncertain | Show “Pickup requested”, “Waiting for next terminal turn” or “Could not confirm request” as appropriate. Keep the receipt. Offer copy and check status without resending. |
 | Listener active or review ended | Hide the reconnect action. Show live presence or the final-work recovery path. Only a receipt, acknowledgement or disposition can change the corresponding item status. |
 

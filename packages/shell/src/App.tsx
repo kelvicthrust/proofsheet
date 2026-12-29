@@ -372,10 +372,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
               : 'idle';
   const notifying =
     activity === 'waiting' && (Boolean(snap.reconnect?.busy) || state.recontact.state === 'pending');
-  const requested =
-    activity === 'waiting' &&
-    !notifying &&
-    (state.recontact.state === 'requested' || snap.reconnect?.state === 'requested');
+  const requested = activity === 'waiting' && !notifying && state.recontact.state === 'requested';
   const activityLabel =
     activity === 'retry'
       ? 'Delivery needs retry'
