@@ -5,9 +5,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, writeFileSync, renameSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { canonical, fail } from '../../contracts/src/index.ts';
+import { defaultHostId, pickupConfigPath, readPickupFile } from '../../host/src/pickup/config.ts';
+import { checkBinary } from '../../host/src/pickup/exec.ts';
+import { isToken } from '../../host/src/pickup/providers.ts';
 
 export type SetupKind = 'hooks' | 'plugin';
 export type Harness = 'claude' | 'codex' | 'opencode' | 'copilot' | 'vscode' | 'cursor';
+export type PickupHarness = 'orca' | 'paseo' | 'mailbox' | 'nextTurn' | 'custom';
 
 const HOOK_MARKER = 'proofsheet-session-hook-v1';
 
@@ -162,4 +166,118 @@ export function runSetup(options: {
   writeFileSync(tmp, JSON.stringify(next, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
   renameSync(tmp, file);
   return { ...summary, confirmation, applied: true };
+}
+
+function detectOrcaBinary(env: NodeJS.ProcessEnv): string {
+  const candidates = [
+    env.ORCA_CLI_COMMAND?.trim(),
+    '/Applications/Orca.app/Contents/Resources/bin/orca',
+  ].filter((c): c is string => Boolean(c));
+  for (const candidate of candidates) {
+    try {
+      checkBinary(candidate);
+      return candidate;
+    } catch {
+      // Keep checking remaining candidates.
+    }
+  }
+  fail(422, 'binary', 'Could not locate a verified Orca CLI binary. Pass --bin /absolute/path/to/orca.');
+}
+
+export function runPickupSetup(options: {
+  root: string;
+  env: NodeJS.ProcessEnv;
+  harness: PickupHarness;
+  bin?: string;
+  id?: string;
+  envVar?: string;
+  label?: string;
+  hostId?: string;
+  undo?: boolean;
+  confirm?: string;
+}) {
+  const file = pickupConfigPath(options.root, options.env);
+  const current = readPickupFile(file) ?? {};
+  const next = structuredClone(current);
+  const hostId =
+    options.hostId?.trim() || (typeof next.hostId === 'string' && next.hostId.trim()) || defaultHostId();
+  if (!isToken(hostId)) fail(422, 'hostId', 'hostId must be a safe token.');
+  next.v = 1;
+  next.hostId = hostId;
+
+  const { harness } = options;
+  if (!['orca', 'paseo', 'mailbox', 'nextTurn', 'custom'].includes(harness)) {
+    fail(422, 'harness', `Pickup setup supports orca, paseo, mailbox, nextTurn or custom (not ${harness}).`);
+  }
+
+  if (harness === 'custom') {
+    const id = options.id?.trim();
+    if (!id || !/^[a-z0-9][a-z0-9._-]{0,31}$/.test(id)) {
+      fail(422, 'id', 'Custom pickup setup requires --id NAME (lowercase alphanumeric, dots, dashes).');
+    }
+    const existingCustom =
+      next.custom && typeof next.custom === 'object' && !Array.isArray(next.custom)
+        ? { ...(next.custom as Record<string, unknown>) }
+        : {};
+    if (options.undo) {
+      delete existingCustom[id];
+      if (Object.keys(existingCustom).length === 0) delete next.custom;
+      else next.custom = existingCustom;
+    } else {
+      const envVar = options.envVar?.trim();
+      if (!envVar || !/^[A-Z][A-Z0-9_]{1,63}$/.test(envVar)) {
+        fail(422, 'env', 'Custom pickup setup requires --env UPPERCASE_ENV_VAR.');
+      }
+      const bin = options.bin?.trim();
+      if (!bin) fail(422, 'bin', 'Custom pickup setup requires --bin /absolute/path/to/adapter.');
+      try {
+        checkBinary(bin);
+      } catch (error) {
+        fail(422, 'bin', (error as Error).message);
+      }
+      const label = options.label?.trim() || id;
+      if ([...label].length > 64) fail(422, 'label', 'Use at most 64 characters for the adapter label.');
+      existingCustom[id] = { label, envVar, bin };
+      next.custom = existingCustom;
+    }
+  } else if (options.undo) {
+    delete next[harness];
+  } else {
+    const bin = options.bin?.trim() || (harness === 'orca' ? detectOrcaBinary(options.env) : '');
+    if (!bin) fail(422, 'bin', `Pickup setup for ${harness} requires --bin /absolute/path.`);
+    try {
+      checkBinary(bin);
+    } catch (error) {
+      fail(422, 'bin', (error as Error).message);
+    }
+    next[harness] = { bin };
+  }
+
+  const summary = {
+    kind: 'pickup' as const,
+    harness,
+    ...(options.id ? { id: options.id.trim() } : {}),
+    action: options.undo ? ('undo' as const) : ('apply' as const),
+    file,
+    beforeDigest: digest(current),
+    afterDigest: digest(next),
+  };
+  const confirmation = digest(summary);
+
+  if (!options.confirm) {
+    return {
+      ...summary,
+      confirmation,
+      applied: false,
+      preview: next,
+    };
+  }
+  if (options.confirm !== confirmation)
+    fail(409, 'changed', 'Configuration changed since preview. Run setup pickup preview again.');
+
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = join(dirname(file), '.proofsheet-' + randomUUID());
+  writeFileSync(tmp, JSON.stringify(next, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+  renameSync(tmp, file);
+  return { ...summary, confirmation, applied: true, restartRequired: true };
 }

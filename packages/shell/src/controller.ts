@@ -324,7 +324,7 @@ export function createController(review: string, grant: string | null) {
     if (snap.pending) void attempt();
   }
 
-  async function attempt() {
+  async function attempt(fromSend = false) {
     const pending = snap.pending;
     if (!pending || !session || !snap.state || attempting.has(pending.batchId) || snap.storageError) return;
     attempting.add(pending.batchId);
@@ -402,6 +402,24 @@ export function createController(review: string, grant: string | null) {
         await loadLocal();
         channel?.postMessage('changed');
         await refresh();
+        // Recovery can reconcile receipts, but only the original Send can initiate pickup.
+        if (
+          fromSend &&
+          applied &&
+          pending.notifyBinding &&
+          !outcome.receipt.ended &&
+          session === current &&
+          snap.state
+        ) {
+          const offer = pickupOffer(snap.state);
+          if (
+            offer &&
+            offer.batchId === pending.batchId &&
+            offer.binding === pending.notifyBinding &&
+            offer.epoch === pending.epoch
+          )
+            void actions.reconnect(offer);
+        }
       } else if (outcome.kind === 'rejected') {
         const applied = await db.release(
           key,
@@ -590,7 +608,7 @@ export function createController(review: string, grant: string | null) {
     entries.forEach((entry) => enter(entry, draft));
   }
 
-  async function send(end = false) {
+  async function send(end = false, notifyBinding?: string) {
     if (
       !session ||
       !writable() ||
@@ -646,6 +664,7 @@ export function createController(review: string, grant: string | null) {
         files: frozen.files,
         messageFiles: message.files ?? [],
         end,
+        ...(notifyBinding && !end ? { notifyBinding } : {}),
       };
       const nextMessageStamp = crypto.randomUUID();
       // Freeze the selection at activation. A refresh while local writes finish
@@ -678,7 +697,7 @@ export function createController(review: string, grant: string | null) {
       }
       await loadLocal();
       channel?.postMessage('changed');
-      if (ok && isPending(pending.batchId)) void attempt();
+      if (ok && isPending(pending.batchId)) void attempt(true);
       else if (!ok)
         set({
           notice:

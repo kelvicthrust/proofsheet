@@ -195,7 +195,7 @@ export async function startHost(opts: {
     throw error;
   }
   async function publish(a: Args, automatic = false) {
-    if (a.bindSource && !opts.pickup)
+    if (a.bindSource && !a.bindOptional && !opts.pickup)
       fail(403, 'unverified', 'Live source binding is disabled. Use Copy resume message.');
     if (typeof a.path !== 'string' || typeof a.workspace !== 'string')
       fail(422, 'path', 'Source and workspace required.');
@@ -218,11 +218,16 @@ export async function startHost(opts: {
     const review = result.review;
     let recontact: unknown;
     if (a.bindSource && opts.pickup) {
-      recontact = await local('bindSource', {
-        review,
-        only: a.bindSource,
-        caller: a.caller ?? {},
-      });
+      try {
+        recontact = await local('bindSource', {
+          review,
+          only: a.bindSource,
+          caller: a.caller ?? {},
+        });
+      } catch (error) {
+        const status = (error as { status?: number })?.status;
+        if (!a.bindOptional || ![403, 409, 410, 422].includes(status ?? 0)) throw error;
+      }
     }
     stopWatch(review);
     active.delete(review);

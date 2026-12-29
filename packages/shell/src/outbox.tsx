@@ -327,6 +327,19 @@ export function Outbox({
   const state = snap.state!;
   const box = useRef<HTMLDivElement>(null);
   const readOnly = state.closed !== 'open' || state.revision !== state.head;
+  const boundTarget =
+    state.recontact.mode !== 'copy' && state.recontact.binding && state.recontact.targetLabel?.trim()
+      ? {
+          source:
+            state.recontact.mode === 'orca'
+              ? 'Orca Chat'
+              : state.recontact.mode === 'paseo'
+                ? 'Paseo chat'
+                : 'original chat',
+          label: state.recontact.targetLabel.trim(),
+        }
+      : null;
+  const [autoNotify, setAutoNotify] = useState(true);
   const version = (d: Draft) =>
     d.questionId ? state.questions.find((q) => q.id === d.questionId)?.version : undefined;
   const all = Object.values(snap.drafts).map((r) => r.data);
@@ -663,6 +676,22 @@ export function Outbox({
             }
           />
           <Attachments controller={controller} snap={snap} files={attached} readOnly={snap.preparing} />
+          {boundTarget && (
+            <label className="ob-notify">
+              <input
+                type="checkbox"
+                checked={autoNotify}
+                disabled={snap.preparing}
+                onChange={(e) => setAutoNotify(e.target.checked)}
+              />
+              <span>
+                Notify “<bdi>{boundTarget.label}</bdi>” in {boundTarget.source} if agent isn’t listening.
+                {state.recontact.delivery === 'nextTurn'
+                  ? ' Reserve pickup for the next turn.'
+                  : ` Send by ${state.recontact.delivery === 'queue' ? 'queue' : 'mailbox'}. This may use model credit.`}
+              </span>
+            </label>
+          )}
           <div className="o-s">
             <p id="obSum">{summary}</p>
             <button
@@ -672,7 +701,12 @@ export function Outbox({
               data-action="send"
               aria-describedby="obSum"
               disabled={!count || Boolean(snap.pending) || blocked}
-              onClick={() => void controller.actions.send()}
+              onClick={() =>
+                void controller.actions.send(
+                  false,
+                  boundTarget && autoNotify ? state.recontact.binding : undefined,
+                )
+              }
             >
               {snap.preparing
                 ? 'Sending…'

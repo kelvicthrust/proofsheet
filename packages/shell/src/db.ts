@@ -20,6 +20,8 @@ export type Pending = {
   messageId?: string;
   originalMessage?: Message;
   end?: boolean;
+  /** Request host-verified pickup automatically once this batch commits if no listener is active. */
+  notifyBinding?: string;
 };
 export type Sent = { receipt: Receipt; message: string; reserved: Reserved[]; body: string };
 /** Image bytes, stored once per review and digest. Drafts hold references. */

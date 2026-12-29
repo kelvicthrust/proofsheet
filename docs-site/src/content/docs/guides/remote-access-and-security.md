@@ -42,6 +42,6 @@ Important safeguards:
 
 Three higher-risk capabilities are implemented behind strict boundaries and remain **disabled by default**:
 
-- **Live confirmed pickup (`pickup`):** Never starts an arbitrary shell or writes to an unverified thread. Requires explicit local adapter configuration and owner confirmation targeting only the verified original conversation.
+- **Live confirmed pickup (`pickup`):** Disabled by default until explicitly enabled on the host via `proofsheet setup pickup --harness <orca|paseo|mailbox|nextTurn|custom> --confirm <hash>` (writing an owner-only `0600` `PROOFSHEET_HOME/pickup.json` with verified absolute, non-writable binaries). Never launches a shell or types into raw PTYs; sends only a fixed resume message targeting the verified original conversation, and falls back cleanly to **Copy resume message** if the destination is unavailable or drifted.
 - **External hosted sharing (`share`):** Disabled unless an authorized `PROOFSHEET_SHARE_API_URL` is configured. Site update keys are stored locally under `PROOFSHEET_HOME/share-credentials/` as opaque credential handles (`0600`) rather than printed to stdout.
 - **Updates (`update`):** `update --check` is strictly read-only (no network telemetry or self-modification).

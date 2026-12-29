@@ -4,7 +4,8 @@
 
 export type Kind = 'orca' | 'paseo' | 'terminal';
 export type Delivery = 'queue' | 'mailbox' | 'nextTurn';
-export type Route = 'orca' | 'paseo' | 'mailbox' | 'nextTurn';
+export type Route = 'orca' | 'orcaTerminal' | 'paseo' | 'mailbox' | 'nextTurn';
+export type RouteKey = Route | `custom:${string}`;
 
 export type Source = {
   kind: Kind;
@@ -20,8 +21,10 @@ export type Source = {
 
 export type InspectRequest = { hostId: string; conversationId: string } & (
   | { provider: 'orca'; operation: 'agent.show' }
+  | { provider: 'orcaTerminal'; operation: 'terminal.list' }
   | { provider: 'paseo'; operation: 'inspect'; argv: string[] }
   | { provider: 'terminal'; operation: 'mailbox.inspect' | 'conversation.inspect' }
+  | { provider: 'custom'; harnessId: string; operation: 'inspect' }
 );
 
 export type SendRequest = {
@@ -32,8 +35,10 @@ export type SendRequest = {
   message: string;
 } & (
   | { provider: 'orca'; operation: 'agent.send'; steer: false }
+  | { provider: 'orcaTerminal'; operation: 'orchestration.send'; recipient: string }
   | { provider: 'paseo'; operation: 'send'; argv: string[] }
   | { provider: 'terminal'; operation: 'mailbox.send'; recipient: string }
+  | { provider: 'custom'; harnessId: string; operation: 'send' }
 );
 
 // Contract for a verified transport.
@@ -53,17 +58,38 @@ export type Transport = {
 };
 
 // Every route is off unless hostId and its transport are both supplied.
+export type CustomAdapter = {
+  label: string;
+  envVar: string;
+  transport: Transport;
+};
+
 export type Adapters = {
   hostId?: string;
   orca?: Transport;
+  orcaTerminal?: Transport;
   paseo?: Transport;
   mailbox?: Transport;
   nextTurn?: Pick<Transport, 'inspect'>;
+  custom?: Record<string, CustomAdapter>;
   deadlineMs?: number;
 };
 
-export function routeOf(kind: Kind, delivery: Delivery): Route {
+export function routeOf(kind: Kind, delivery: Delivery, mailbox?: string | null): RouteKey {
+  if (kind === 'terminal' && delivery === 'mailbox' && mailbox) {
+    // '#' is outside the mailbox token grammar, including for existing V1 bindings.
+    if (mailbox.startsWith('#custom:')) return mailbox.slice(1) as `custom:${string}`;
+    if (mailbox.startsWith('#orcaTerminal:')) return 'orcaTerminal';
+  }
   return delivery === 'queue' ? (kind === 'orca' ? 'orca' : 'paseo') : delivery;
+}
+
+export function transportOf(
+  adapters: Adapters,
+  route: RouteKey,
+): Pick<Transport, 'inspect'> | Transport | undefined {
+  if (route.startsWith('custom:')) return adapters.custom?.[route.slice('custom:'.length)]?.transport;
+  return adapters[route as Route];
 }
 
 // Provider identifiers travel as single arguments: no leading dash, whitespace or control bytes.
@@ -71,11 +97,16 @@ export function isToken(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9_/][A-Za-z0-9._:@/-]*$/.test(value);
 }
 
-export function inspectRequest(route: Route, hostId: string, conversationId: string): InspectRequest {
+export function inspectRequest(route: RouteKey, hostId: string, conversationId: string): InspectRequest {
   const target = { hostId, conversationId };
-  switch (route) {
+  if (route.startsWith('custom:')) {
+    return { ...target, provider: 'custom', harnessId: route.slice('custom:'.length), operation: 'inspect' };
+  }
+  switch (route as Route) {
     case 'orca':
       return { ...target, provider: 'orca', operation: 'agent.show' };
+    case 'orcaTerminal':
+      return { ...target, provider: 'orcaTerminal', operation: 'terminal.list' };
     case 'paseo':
       return {
         ...target,
@@ -91,16 +122,24 @@ export function inspectRequest(route: Route, hostId: string, conversationId: str
 }
 
 // Returns null unless every identity and safety field is positively established.
-export function observed(route: Route, hostId: string, conversationId: string, raw: unknown): Source | null {
+export function observed(
+  route: RouteKey,
+  hostId: string,
+  conversationId: string,
+  raw: unknown,
+): Source | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const x = raw as Record<string, unknown>;
   const chat = route === 'orca' || route === 'paseo';
+  const custom = route.startsWith('custom:');
   const { workspaceId, providerInstance, generation, label } = x;
   if (
     x.hostId !== hostId ||
     x.conversationId !== conversationId ||
     x.state !== 'active' ||
-    x.chat !== (chat ? 'structured' : 'terminal') ||
+    (custom
+      ? x.chat !== 'structured' && x.chat !== 'terminal'
+      : x.chat !== (chat ? 'structured' : 'terminal')) ||
     typeof workspaceId !== 'string' ||
     !workspaceId ||
     !isToken(providerInstance) ||
@@ -114,17 +153,18 @@ export function observed(route: Route, hostId: string, conversationId: string, r
     return null;
   // A lookup cannot protect against reuse between lookup and send.
   if (route !== 'nextTurn' && x.exactRecipient !== true) return null;
-  const mailbox = route === 'mailbox' ? x.mailbox : null;
+  const mailbox = custom ? route : route === 'mailbox' || route === 'orcaTerminal' ? x.mailbox : null;
   if (mailbox !== null && !isToken(mailbox)) return null;
+  if (route === 'orcaTerminal' && mailbox !== conversationId) return null;
   return {
     kind: chat ? route : 'terminal',
-    delivery: chat ? 'queue' : route,
+    delivery: chat ? 'queue' : route === 'nextTurn' ? 'nextTurn' : 'mailbox',
     hostId,
     workspaceId,
     providerInstance,
     conversationId,
     generation,
-    mailbox,
+    mailbox: custom ? '#' + route : route === 'orcaTerminal' ? '#orcaTerminal:' + conversationId : mailbox,
     label,
   };
 }
@@ -160,6 +200,22 @@ export function sendRequest(source: Source, review: string): SendRequest {
       operation: 'send',
       argv: ['send', conversationId, '--behavior', 'queue', '--no-wait', '--json', message],
     };
+  if (source.mailbox?.startsWith('#custom:')) {
+    return {
+      ...target,
+      provider: 'custom',
+      harnessId: source.mailbox.slice('#custom:'.length),
+      operation: 'send',
+    };
+  }
+  if (source.mailbox?.startsWith('#orcaTerminal:')) {
+    return {
+      ...target,
+      provider: 'orcaTerminal',
+      operation: 'orchestration.send',
+      recipient: source.conversationId,
+    };
+  }
   return { ...target, provider: 'terminal', operation: 'mailbox.send', recipient: source.mailbox! };
 }
 

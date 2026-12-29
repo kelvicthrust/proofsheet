@@ -53,7 +53,7 @@ Publish
            [--rotate-password] [--unpublish] [--confirm HASH] -- SOURCE
   validate [--workspace DIR] -- SOURCE     check a source without starting the service
   open     [--workspace DIR] [--reopen] [--base N] [--watch|--no-watch]
-           [--bind-source auto|orca|paseo|terminal] [--handle H] -- SOURCE
+           [--bind-source auto|orca|paseo|terminal|NAME|custom:NAME] [--handle H] -- SOURCE
   revise   --base N [--link] [open flags] -- SOURCE
   reopen   [--workspace DIR] -- SOURCE     reopen an ended review (owner-authorized)
   link     --review ID                     issue a fresh sign-in link
@@ -75,7 +75,8 @@ Manage
   backup   --out DIR                       create a verified SQLite + blob backup
   restore  --from DIR [--to STATE_DIR] [--rotate-identity] [--confirm HASH]
   update   [--check]                       check installed version and protocol
-  setup    hooks|plugin --harness NAME --target DIR [--undo] [--confirm HASH]
+  setup    hooks|plugin|pickup --harness NAME [--target DIR] [--bin PATH]
+           [--id NAME --env VAR --label TEXT] [--host-id NAME] [--undo] [--confirm HASH]
   unbind   --review ID
   pickup   --review ID --input FILE|-      check or claim a next-turn terminal ticket
   server   [--port N]                      run the service in the foreground
@@ -86,7 +87,8 @@ Manage
 No browser is opened; open and link print the address.
 Environment: PROOFSHEET_HOME, PROOFSHEET_PORT, PROOFSHEET_PUBLIC_URL,
 PROOFSHEET_ALLOWED_HOSTS, PROOFSHEET_NO_OPEN, PROOFSHEET_IDLE_TIMEOUT_MS,
-PROOFSHEET_DISCONNECT_GRACE_MS, PROOFSHEET_SHARE_API_URL.
+PROOFSHEET_DISCONNECT_GRACE_MS, PROOFSHEET_SHARE_API_URL,
+PROOFSHEET_PICKUP, PROOFSHEET_PICKUP_CONFIG, PROOFSHEET_PICKUP_ORCA_BIN.
 Exit: 0 ok, 2 usage or invalid, 3 denied, 4 conflict or ended, 5 unavailable
 or uncertain, 6 incompatible protocol.`;
 
@@ -118,6 +120,11 @@ const OPTIONS = {
   'bind-source': { type: 'string' },
   harness: { type: 'string' },
   target: { type: 'string' },
+  bin: { type: 'string' },
+  id: { type: 'string' },
+  env: { type: 'string' },
+  label: { type: 'string' },
+  'host-id': { type: 'string' },
   site: { type: 'string' },
   'password-file': { type: 'string' },
   credential: { type: 'string' },
@@ -193,7 +200,7 @@ const COMMANDS: Record<string, Flag[]> = {
   backup: ['out'],
   restore: ['from', 'to', 'rotate-identity', 'confirm'],
   update: ['check'],
-  setup: ['harness', 'target', 'undo', 'confirm'],
+  setup: ['harness', 'target', 'bin', 'id', 'env', 'label', 'host-id', 'undo', 'confirm'],
   unbind: LOCATOR,
   pickup: [...LOCATOR, 'input'],
   server: ['port'],
@@ -432,7 +439,24 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
     };
   }
   if (command === 'setup') {
-    if (source !== 'hooks' && source !== 'plugin') throw usage('Specify `setup hooks` or `setup plugin`');
+    if (source === 'pickup') {
+      if (!values.harness) throw usage('setup pickup requires --harness orca|paseo|mailbox|nextTurn|custom');
+      const { runPickupSetup } = await import('./setup.ts');
+      return runPickupSetup({
+        root,
+        env: io.env,
+        harness: values.harness as import('./setup.ts').PickupHarness,
+        bin: values.bin,
+        id: values.id,
+        envVar: values.env,
+        label: values.label,
+        hostId: values['host-id'],
+        undo: values.undo,
+        confirm: values.confirm,
+      });
+    }
+    if (source !== 'hooks' && source !== 'plugin')
+      throw usage('Specify `setup hooks`, `setup plugin` or `setup pickup`');
     if (!values.harness || !values.target) throw usage('setup requires --harness NAME and --target DIR');
     const { runSetup } = await import('./setup.ts');
     return runSetup({
@@ -600,8 +624,10 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
 
   const settings = settingsFrom(values, io.env);
   let serviceVersion: string | undefined;
+  let servicePickupConfigured = false;
   const through = (service: Running): Call => {
     serviceVersion = service.info.version;
+    servicePickupConfigured = Boolean(service.info.pickupConfigured);
     return (name, args) => exchange(root, service.manifest, name, args);
   };
   const start = async () => through(await ensureService(root, settings, io.env));
@@ -642,12 +668,26 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
       if (command === 'revise' && base === undefined) throw usage('revise requires --base N');
       if (values.watch && values['no-watch']) throw usage('Choose --watch or --no-watch');
       const bindSource = values['bind-source'];
-      if (bindSource !== undefined && !/^(auto|orca|paseo|terminal)$/.test(bindSource)) {
-        throw usage('--bind-source is auto, orca, paseo or terminal');
+      if (
+        bindSource !== undefined &&
+        !/^(auto|orca|paseo|terminal|(?:custom:)?[a-z0-9][a-z0-9._-]{0,31})$/.test(bindSource)
+      ) {
+        throw usage('--bind-source is auto, orca, paseo, terminal or a custom adapter name');
       }
       const target = await locateSource(source as string, values.workspace, io.cwd);
       const lease = values.handle === undefined ? undefined : (await held()).lease;
       const call = await start();
+      const { detectCallerFromEnv, hasCallerClaim, loadPickupConfig } =
+        await import('../../host/src/pickup/config.ts');
+      let pickupConfig: import('../../host/src/pickup/exec.ts').PickupConfig | undefined;
+      try {
+        pickupConfig = loadPickupConfig(root, io.env);
+      } catch {
+        // Explicit server validation handles malformed pickup config; keep open non-throwing unless strict.
+      }
+      const caller = detectCallerFromEnv(io.env, pickupConfig, io.cwd);
+      const autoBind = bindSource === undefined && servicePickupConfigured && hasCallerClaim(caller);
+      const effectiveBind = bindSource ?? (autoBind ? 'auto' : undefined);
       const isReopen = command === 'reopen' || values.reopen === true;
       const opened = (await call('open', {
         grant: command === 'open' || command === 'reopen' || values.link === true,
@@ -657,7 +697,9 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
         ...(lease === undefined ? {} : { lease }),
         ...(values.watch ? { watch: true } : {}),
         ...(values['no-watch'] ? { watch: false } : {}),
-        ...(bindSource === undefined ? {} : { bindSource }),
+        ...(effectiveBind === undefined
+          ? {}
+          : { bindSource: effectiveBind, caller, ...(autoBind ? { bindOptional: true } : {}) }),
       })) as { review: string; url: string };
       // Only an explicit open, reopen or link hands out a sign-in grant.
       const url = command === 'revise' && !values.link ? opened.url.replace(/#.*$/, '') : opened.url;
@@ -892,10 +934,13 @@ async function serve(argv: string[], io: Io, root: string, json: boolean): Promi
     rawIdle === '0' || rawIdle?.toLowerCase() === 'off'
       ? 0
       : integer(rawIdle || undefined, 'idle timeout', 1);
+  const { loadPickupConfig } = await import('../../host/src/pickup/config.ts');
+  const pickup = loadPickupConfig(root, io.env);
   const service = await startService({
     root,
     ...settingsFrom(values, io.env),
     idleTimeoutMs: idle ?? 30 * 60_000,
+    ...(pickup ? { pickup } : {}),
     startHost: async (options) => (await import('../../host/src/index.ts')).startHost(options),
   });
   if (!service) {
