@@ -2,6 +2,7 @@
 // at-most-once contact ledger. Lives in the single writer worker and never
 // writes transcript events or review versions.
 import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { isAbsolute, relative } from 'node:path';
 import {
   validateReconnect,
   type Recontact,
@@ -19,9 +20,10 @@ import {
   sameIdentity,
   sameSource,
   sendRequest,
+  transportOf,
   type Adapters,
   type Kind,
-  type Route,
+  type RouteKey,
   type Source,
 } from './pickup/providers.ts';
 export type { Adapters, Transport, InspectRequest, SendRequest, Kind } from './pickup/providers.ts';
@@ -31,12 +33,23 @@ export type Caller = {
   orca?: { conversationId: string };
   paseo?: { conversationId: string };
   terminal?: { conversationId: string; capability?: string };
+  custom?: { id: string; conversationId: string }[];
+  /** Physical cwd of the local CLI invocation (never from browser). */
+  workspace?: string;
+  /** Physical verified session scratch directory (never from browser). */
+  scratchDir?: string;
 };
 // Opaque, single-use and only valid on the instance that verified it.
 export type SourceProof = Readonly<{ review: string }>;
 export type PickupResult = { ticket: { operationId: string; review: string } | null; lease?: string };
 
-type Proven = { epoch: number; source: Source; capabilityHash: string | null };
+type Proven = {
+  epoch: number;
+  source: Source;
+  capabilityHash: string | null;
+  callerWorkspace?: string;
+  callerScratchDir?: string;
+};
 type Binding = Source & {
   binding: string;
   serviceId: string;
@@ -90,20 +103,45 @@ export class Pickup {
   }
 
   // Verify at handoff. `auto` fails closed when more than one provider claims the caller.
-  async prove(review: string, caller: Caller, only: 'auto' | Kind = 'auto'): Promise<SourceProof> {
+  async prove(review: string, caller: Caller, only: 'auto' | Kind | string = 'auto'): Promise<SourceProof> {
     const { epoch } = this.#db.read(review, (h) => h);
-    const claims = (['orca', 'paseo', 'terminal'] as const).filter(
-      (k) => caller[k] && (only === 'auto' || only === k),
-    );
-    const [kind] = claims;
-    if (claims.length !== 1 || !kind) unverified();
-    const { conversationId } = caller[kind]!;
+    type Claim =
+      | { kind: Kind; conversationId: string; capability?: string }
+      | { kind: 'custom'; id: string; conversationId: string };
+    const claims: Claim[] = [];
+    for (const k of ['orca', 'paseo', 'terminal'] as const) {
+      if (caller[k] && (only === 'auto' || only === k)) {
+        claims.push({
+          kind: k,
+          conversationId: caller[k]!.conversationId,
+          ...(k === 'terminal' ? { capability: caller.terminal!.capability } : {}),
+        });
+      }
+    }
+    for (const entry of caller.custom ?? []) {
+      if (only === 'auto' || only === entry.id || only === `custom:${entry.id}`) {
+        claims.push({ kind: 'custom', id: entry.id, conversationId: entry.conversationId });
+      }
+    }
+    const [selected] = claims;
+    if (claims.length !== 1 || !selected) unverified();
+    const { conversationId } = selected;
     if (!isToken(conversationId)) unverified();
-    const capability = kind === 'terminal' ? caller.terminal!.capability : undefined;
+    const capability = selected.kind === 'terminal' ? selected.capability : undefined;
     if (capability !== undefined && !/^[A-Za-z0-9_-]{43}$/.test(capability))
       fail(422, 'capability', 'Supply 32 random bytes as base64url.');
-    const routes: Route[] =
-      kind === 'terminal' ? ['mailbox', ...(capability ? ['nextTurn' as const] : [])] : [kind];
+    const routes: RouteKey[] =
+      selected.kind === 'custom'
+        ? [`custom:${selected.id}`]
+        : selected.kind === 'terminal'
+          ? [
+              ...(conversationId.startsWith('term_') && this.#adapters.orcaTerminal
+                ? (['orcaTerminal'] as const)
+                : []),
+              'mailbox',
+              ...(capability ? (['nextTurn'] as const) : []),
+            ]
+          : [selected.kind];
     for (const route of routes) {
       const source = await this.#inspect(route, conversationId);
       if (!source) continue;
@@ -112,6 +150,8 @@ export class Pickup {
         epoch,
         source,
         capabilityHash: route === 'nextTurn' ? hash(capability) : null,
+        callerWorkspace: caller.workspace,
+        callerScratchDir: caller.scratchDir,
       });
       return proof;
     }
@@ -123,7 +163,7 @@ export class Pickup {
     const proven = this.#proofs.get(proof);
     if (!proven || proof.review !== review) fail(403, 'proof', 'Verify the source on this host again.');
     this.#proofs.delete(proof);
-    const { epoch, source, capabilityHash } = proven;
+    const { epoch, source, capabilityHash, callerWorkspace, callerScratchDir } = proven;
     this.#db.write(review, (h) => {
       if (h.closed !== 'open' || h.epoch !== epoch)
         fail(410, 'epoch', 'The review epoch changed. Verify the source again.');
@@ -131,7 +171,7 @@ export class Pickup {
         'SELECT workspace FROM reviews WHERE review=?',
         review,
       )!;
-      if (source.workspaceId !== workspace)
+      if (!workspaceMatches(source.workspaceId, workspace, callerWorkspace, callerScratchDir))
         fail(403, 'workspace', 'The source belongs to another workspace.');
       const prior = this.#binding(h);
       if (prior && (prior.enabled || !sameIdentity(prior, source))) return;
@@ -192,7 +232,7 @@ export class Pickup {
     const reserved = this.#db.write(review, (h) => this.#reserve(h, command));
     if ('result' in reserved) return reserved.result;
     const source = reserved.row;
-    const route = routeOf(source.kind, source.delivery);
+    const route = routeOf(source.kind, source.delivery, source.mailbox);
     const seen = await this.#inspect(route, source.conversationId);
     if (!seen || !sameSource(seen, source)) return this.#settle(review, operationId, 'unavailable');
     try {
@@ -221,11 +261,12 @@ export class Pickup {
     });
     if (!dispatch) return this.#settle(review, operationId, 'unavailable');
 
-    const transport = this.#adapters[route as 'orca' | 'paseo' | 'mailbox']!;
+    const transport = transportOf(this.#adapters, route) as import('./pickup/providers.ts').Transport;
+    const useOrcaTerminal = route === 'orcaTerminal' && Boolean(this.#adapters.orcaTerminal);
     let outcome: ReturnType<typeof admission> = { state: 'unknown' };
     try {
       const sent = await bounded(this.#deadline(), (signal) =>
-        transport.send(sendRequest(source, review), signal),
+        transport.send(sendRequest(source, review, useOrcaTerminal), signal),
       );
       if (sent.late) {
         // Reconcile a late answer. The store may already be closed; the attempt then stays unknown.
@@ -366,9 +407,9 @@ export class Pickup {
     });
   }
 
-  async #inspect(route: Route, conversationId: string): Promise<Source | null> {
+  async #inspect(route: RouteKey, conversationId: string): Promise<Source | null> {
     const { hostId } = this.#adapters,
-      transport = this.#adapters[route];
+      transport = transportOf(this.#adapters, route);
     if (!hostId || !transport) return null;
     try {
       const seen = await bounded(this.#deadline(), (signal) =>
@@ -389,7 +430,7 @@ export class Pickup {
     return (
       row.serviceId === this.#db.serviceId &&
       row.hostId === this.#adapters.hostId &&
-      this.#adapters[routeOf(row.kind, row.delivery)] !== undefined
+      transportOf(this.#adapters, routeOf(row.kind, row.delivery, row.mailbox)) !== undefined
     );
   }
   #binding(h: Head) {
@@ -449,4 +490,23 @@ function admission(value: unknown): { state: State; requestId?: string } {
   if (x.outcome === 'refused') return { state: 'unavailable' };
   if (x.outcome !== 'admitted') return { state: 'unknown' };
   return { state: 'requested', ...(isToken(x.requestId) ? { requestId: x.requestId } : {}) };
+}
+
+function sameOrInside(child: string, parent: string): boolean {
+  if (!isAbsolute(child) || !isAbsolute(parent)) return false;
+  const rel = relative(parent, child);
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+}
+
+function workspaceMatches(
+  sourceWorkspace: string,
+  reviewWorkspace: string,
+  callerWorkspace?: string,
+  callerScratchDir?: string,
+): boolean {
+  if (sourceWorkspace === reviewWorkspace) return true;
+  if (!callerWorkspace || !sameOrInside(callerWorkspace, sourceWorkspace)) return false;
+  if (sameOrInside(reviewWorkspace, sourceWorkspace)) return true;
+  if (callerScratchDir && sameOrInside(reviewWorkspace, callerScratchDir)) return true;
+  return false;
 }

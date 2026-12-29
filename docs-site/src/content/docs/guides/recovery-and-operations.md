@@ -17,7 +17,7 @@ Proofsheet is engineered so a closed tab, dropped Wi-Fi connection, server resta
 | --- | --- |
 | **Browser tab closes or network drops mid-edit** | Unsent drafts, notes, and the Outbox queue persist in IndexedDB keyed by origin, review, and revision. |
 | **Response lost after clicking Send** | The browser saves a randomly generated `batchId` with the frozen batch before sending. On retry it checks for a receipt first and reuses the same ID and body if it needs to resend. |
-| **Agent exited or absent when you submit** | The host commits the batch to SQLite immediately and displays *Saved on host · waiting for agent*, plus a copyable resume message. |
+| **Agent exited or absent when you submit** | The host commits the batch to SQLite immediately and displays *Saved on host · waiting for agent*, plus a copyable resume message. When live pickup is configured (`setup pickup`), Outbox can automatically notify the verified original Orca Chat, Orca terminal mailbox, Paseo chat, or custom harness adapter on Send (never interrupting a running turn). |
 | **Agent crashes after reading items** | `poll` and `resume` read without deleting. Unacknowledged items redeliver on the next `resume --claim`; acknowledged items stay visible until addressed via `reply`. |
 | **Competing agent or stale tab** | Leases fence write operations (`claim`, `renew`, `release`, explicit `--takeover`). Optimistic version checks reject stale edits and show conflicts explicitly. |
 | **Ending a review** | **End review…** closes the review epoch after confirmation without losing unsent drafts on this device (the HTTP batch API also supports atomic `end: true` closure). Reopening requires explicit `reopen` (new epoch). |

@@ -586,3 +586,113 @@ test('Markdown tables and nested lists survive re-renders without duplication, a
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('Outbox auto-notify toggle automatically requests verified pickup on Send and respects opt-out', async ({
+  context,
+}) => {
+  const { chmodSync, mkdirSync, realpathSync } = await import('node:fs');
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'ps-autonotify-')));
+  const home = join(root, 'state');
+  const work = join(root, 'work');
+  mkdirSync(home, { mode: 0o700 });
+  mkdirSync(work, { mode: 0o700 });
+  const logFile = join(root, 'orca-send.log');
+  const fakeOrca = join(root, 'fake-orca');
+  writeFileSync(
+    fakeOrca,
+    `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === 'agent' && args[1] === 'show') {
+  console.log(JSON.stringify({
+    ok: true,
+    result: {
+      orcaSessionId: 'sess-demo',
+      kind: 'chat',
+      places: [{
+        orcaSessionId: 'sess-demo',
+        kind: 'chat',
+        hostId: 'local',
+        worktreeId: 'wt-1::' + ${JSON.stringify(work)},
+        paneKey: 'pane-1',
+        title: 'Harbor review thread'
+      }]
+    },
+    _meta: { runtimeId: 'rt-1' }
+  }));
+} else if (args[0] === 'agent' && args[1] === 'send') {
+  fs.appendFileSync(${JSON.stringify(logFile)}, JSON.stringify(args) + '\\n');
+  console.log(JSON.stringify({ ok: true, result: { requestId: 'req-42' } }));
+} else {
+  process.exit(1);
+}
+`,
+    { mode: 0o700 },
+  );
+  chmodSync(fakeOrca, 0o700);
+
+  const { startHost } = await import('../../packages/host/src/index.ts');
+  const host = await startHost({
+    root: home,
+    port: 0,
+    pickup: { hostId: 'mini', orca: { bin: fakeOrca } },
+  });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    const packet = JSON.parse(readFileSync('docs/tech/packet.example.json', 'utf8'));
+    packet.documents[0].blocks = [packet.documents[0].blocks[0]];
+    packet.assets = [];
+    const file = join(work, 'test.json');
+    writeFileSync(file, JSON.stringify(packet));
+    const { url, review } = await host.invoke('open', {
+      path: file,
+      workspace: work,
+      watch: false,
+      bindSource: 'orca',
+      caller: { orca: { conversationId: 'sess-demo' }, workspace: work },
+    });
+
+    await page.goto(url);
+    await page.locator('#outboxBtn').click();
+    const toggle = page.locator('.ob-notify input[type="checkbox"]');
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toBeChecked();
+    await expect(page.locator('.ob-notify')).toContainText('Harbor review thread');
+
+    // 1. Uncheck toggle -> Send commits batch WITHOUT firing automatic pickup!
+    await toggle.uncheck();
+    await page.locator('#obMsg').fill('First note without auto-notify');
+    await page.locator('#obSend').click();
+    await expect(page.locator('#outbox')).toContainText(/Saved on host/i, { timeout: 6000 });
+    await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
+    expect(readFileSync(fakeOrca, 'utf8').length).toBeGreaterThan(0);
+    await expect
+      .poll(() => {
+        try {
+          return readFileSync(logFile, 'utf8');
+        } catch {
+          return '';
+        }
+      })
+      .toBe('');
+
+    // 2. Re-check toggle -> Send commits batch AND automatically dispatches fixed Orca send!
+    await toggle.check();
+    await page.locator('#obMsg').fill('Second note with auto-notify');
+    await page.locator('#obSend').click();
+    await expect(page.locator('#activityPill')).toContainText(/Pickup requested/i, { timeout: 6000 });
+    const logged = readFileSync(logFile, 'utf8').trim().split('\n');
+    expect(logged.length).toBe(1);
+    const argv = JSON.parse(logged[0]!) as string[];
+    expect(argv).not.toContain('--now');
+    expect(argv.join(' ')).toContain(`Resume Proofsheet review ${review}`);
+    expect(argv.join(' ')).not.toContain('Second note with auto-notify');
+    expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+    await host.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -73,7 +73,7 @@ before returning a private URL.
 Do not enable, offer as live, or attempt these without explicit owner authorization:
 
 - Opening a browser automatically (`open` prints the private link; set `PROOFSHEET_NO_OPEN=1` or `--no-open` to keep it explicit).
-- Live confirmed pickup into real Orca, Paseo or terminal chats. The local pickup pipeline, `pickup --input` command, and fake-executable verification exist, but production pickup routes stay disabled by default. Give the owner the resume message to paste until live pickup is authorized.
+- Live confirmed pickup into Orca Chat, Orca terminals, Paseo, or custom harnesses (`pickup.json`). Pickup routes stay disabled by default until the owner explicitly opts in on their machine via `proofsheet setup pickup --harness <name> --confirm <hash>` (supporting `orca`, `paseo`, `mailbox`, `nextTurn`, and `custom` adapters for any future harness such as Claude Desktop, ChatGPT Desktop, or t3code). When unconfigured, give the owner the copyable resume message.
 - Live external hosted sharing (`share` stays disabled unless an authorized `PROOFSHEET_SHARE_API_URL` is set) and managed self-upgrades (`update --check` is read-only; `update` stays disabled).
 - Creating a private network route. `PROOFSHEET_PUBLIC_URL` and `PROOFSHEET_ALLOWED_HOSTS` (exact hosts only; wildcards rejected) only configure an HTTPS route that someone already set up and verified as private.
 - Global installation or switching the default review workflow from Lavish (`setup hooks` / `setup plugin` require an explicit `--target DIR` and `--confirm HASH`).

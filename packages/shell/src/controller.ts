@@ -402,6 +402,10 @@ export function createController(review: string, grant: string | null) {
         await loadLocal();
         channel?.postMessage('changed');
         await refresh();
+        if (pending.autoNotify && !outcome.receipt.ended && session === current && snap.state) {
+          const offer = pickupOffer(snap.state);
+          if (offer && offer.batchId === pending.batchId) void actions.reconnect(offer);
+        }
       } else if (outcome.kind === 'rejected') {
         const applied = await db.release(
           key,
@@ -590,7 +594,7 @@ export function createController(review: string, grant: string | null) {
     entries.forEach((entry) => enter(entry, draft));
   }
 
-  async function send(end = false) {
+  async function send(end = false, autoNotify = false) {
     if (
       !session ||
       !writable() ||
@@ -646,6 +650,7 @@ export function createController(review: string, grant: string | null) {
         files: frozen.files,
         messageFiles: message.files ?? [],
         end,
+        ...(autoNotify && !end ? { autoNotify: true } : {}),
       };
       const nextMessageStamp = crypto.randomUUID();
       // Freeze the selection at activation. A refresh while local writes finish

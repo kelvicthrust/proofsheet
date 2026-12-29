@@ -370,6 +370,12 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
             : state.unreadCount > 0
               ? 'replied'
               : 'idle';
+  const notifying =
+    activity === 'waiting' && (Boolean(snap.reconnect?.busy) || state.recontact.state === 'pending');
+  const requested =
+    activity === 'waiting' &&
+    !notifying &&
+    (state.recontact.state === 'requested' || snap.reconnect?.state === 'requested');
   const activityLabel =
     activity === 'retry'
       ? 'Delivery needs retry'
@@ -377,11 +383,15 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
         ? 'Sending feedback…'
         : activity === 'working'
           ? 'Agent working…'
-          : activity === 'waiting'
-            ? `Sent · waiting for agent (${awaitingAgent})`
-            : activity === 'replied'
-              ? `Agent replied (${state.unreadCount} unread)`
-              : '';
+          : notifying
+            ? 'Notifying agent…'
+            : requested
+              ? `Pickup requested · waiting (${awaitingAgent})`
+              : activity === 'waiting'
+                ? `Sent · waiting for agent (${awaitingAgent})`
+                : activity === 'replied'
+                  ? `Agent replied (${state.unreadCount} unread)`
+                  : '';
   const activeContext = packet.questions.find((q) => q.id === active);
 
   const editDraft = (draft: Draft) => {

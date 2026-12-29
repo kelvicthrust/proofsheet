@@ -371,3 +371,225 @@ test('next turn: ticket survives restart and only its conversation can claim it'
   next.unbind(review);
   assert.throws(() => next.pickup(review, args), { status: 403 });
 });
+
+test('scratch-dir workspace containment allows verified scratch packets and rejects other worktrees', async (t) => {
+  const { mkdirSync, realpathSync } = await import('node:fs');
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'proofsheet-scratch-ws-')));
+  const repoA = join(root, 'repo-a');
+  const repoB = join(root, 'repo-b');
+  const scratch = join(root, 'chat-scratch');
+  const outside = join(root, 'other-dir');
+  for (const d of [repoA, repoB, scratch, outside]) mkdirSync(d, { mode: 0o700 });
+  const file = join(root, 'history.sqlite');
+  const db = new Database(file, () => Date.UTC(2026, 11, 22));
+  t.after(() => {
+    db.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const digest = createHash('sha256')
+    .update(canonical({ packet, blobs: {} }))
+    .digest('hex');
+
+  const scratchReview = publish(db, {
+    workspace: join(scratch, 'rev1'),
+    path: join(scratch, 'rev1', 'p.json'),
+    packet,
+    blobs: {},
+    digest,
+  }).review;
+  const outsideReview = publish(db, {
+    workspace: outside,
+    path: join(outside, 'p.json'),
+    packet,
+    blobs: {},
+    digest,
+  }).review;
+
+  const orca = fake('structured');
+  orca.seen = { workspaceId: repoA };
+  const pickup = new Pickup(db, { hostId: 'mini', orca: orca.transport });
+
+  // Allowed: packet in verified scratchDir while CLI cwd is inside repoA.
+  const okProof = await pickup.prove(scratchReview, {
+    orca: { conversationId: 'chat-a' },
+    workspace: repoA,
+    scratchDir: scratch,
+  });
+  assert.equal(pickup.bind(scratchReview, okProof).mode, 'orca');
+
+  // Denied: CLI cwd is in repoB (wrong worktree), even with scratchDir set.
+  const wrongCwdProof = await pickup.prove(scratchReview, {
+    orca: { conversationId: 'chat-a' },
+    workspace: repoB,
+    scratchDir: scratch,
+  });
+  assert.throws(() => pickup.bind(scratchReview, wrongCwdProof), { status: 403 });
+
+  // Denied: packet lives outside both repoA and scratchDir.
+  const outsideProof = await pickup.prove(outsideReview, {
+    orca: { conversationId: 'chat-a' },
+    workspace: repoA,
+    scratchDir: scratch,
+  });
+  assert.throws(() => pickup.bind(outsideReview, outsideProof), { status: 403 });
+});
+
+test('Orca terminal mailbox normalization and custom harness adapter work end-to-end', async (t) => {
+  const { normalizeOrcaTerminalInspect, normalizeOrcaTerminalSend } =
+    await import('../packages/host/src/pickup/exec.ts');
+  const rawList = {
+    ok: true,
+    result: {
+      terminals: [
+        {
+          handle: 'term_abc-123',
+          incarnationId: 'inc-1',
+          worktreePath: '/work',
+          title: 'Build shell',
+          connected: true,
+          orphaned: false,
+          executionHostId: 'local',
+          verdict: 'live',
+        },
+      ],
+      truncated: false,
+    },
+    _meta: { runtimeId: 'rt-1' },
+  };
+  const norm = normalizeOrcaTerminalInspect(
+    { hostId: 'mini', conversationId: 'term_abc-123', provider: 'orcaTerminal', operation: 'terminal.list' },
+    rawList,
+  ) as Record<string, unknown>;
+  assert.equal(norm.workspaceId, '/work');
+  assert.equal(norm.generation, 'inc-1');
+  assert.equal(norm.mailbox, 'term_abc-123');
+  assert.deepEqual(normalizeOrcaTerminalSend({ ok: true, result: { messageId: 'msg-9' } }), {
+    outcome: 'admitted',
+    requestId: 'msg-9',
+  });
+  assert.deepEqual(normalizeOrcaTerminalSend({ ok: false, error: { code: 'refused' } }), {
+    outcome: 'refused',
+  });
+  // Orphaned terminal fails closed.
+  assert.equal(
+    normalizeOrcaTerminalInspect(
+      {
+        hostId: 'mini',
+        conversationId: 'term_abc-123',
+        provider: 'orcaTerminal',
+        operation: 'terminal.list',
+      },
+      { ...rawList, result: { terminals: [{ ...rawList.result.terminals[0], orphaned: true }] } },
+    ),
+    null,
+  );
+
+  // Custom harness adapter (e.g. Claude Desktop / t3code / ChatGPT Desktop) works without schema changes.
+  const { db, review } = fixture(t);
+  const custom = fake('structured');
+  custom.seen = { label: 'Claude Desktop · Policy thread' };
+  const pickup = new Pickup(db, {
+    hostId: 'mini',
+    custom: {
+      'claude-desktop': {
+        label: 'Claude Desktop',
+        envVar: 'CLAUDE_DESKTOP_THREAD_ID',
+        transport: custom.transport,
+      },
+    },
+  });
+  const view = await bound(pickup, review, {
+    custom: [{ id: 'claude-desktop', conversationId: 'cd-thread-42' }],
+  });
+  assert.equal(view.mode, 'terminal');
+  assert.equal(view.delivery, 'mailbox');
+  assert.equal(view.targetLabel, 'Claude Desktop · Policy thread');
+  assert.doesNotMatch(JSON.stringify(view), /cd-thread-42/);
+  const res = await pickup.request(review, confirm(pickup, review));
+  assert.equal(res.state, 'requested');
+  assert.equal(custom.sent.length, 1);
+  assert.equal(custom.sent[0]?.provider, 'custom');
+  if (custom.sent[0]?.provider === 'custom') assert.equal(custom.sent[0].harnessId, 'claude-desktop');
+});
+
+test('pickup.json loader, caller detection, and setup pickup enforce strict permissions and preview/confirm/undo', async (t) => {
+  const { chmodSync, symlinkSync, writeFileSync } = await import('node:fs');
+  const { detectCallerFromEnv, loadPickupConfig } = await import('../packages/host/src/pickup/config.ts');
+  const { runPickupSetup } = await import('../packages/cli/src/setup.ts');
+  const root = mkdtempSync(join(tmpdir(), 'proofsheet-pickup-cfg-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  // Disabled by default when pickup.json is absent.
+  assert.equal(loadPickupConfig(root, {}), undefined);
+
+  const fakeBin = join(root, 'fake-adapter');
+  writeFileSync(fakeBin, '#!/bin/sh\necho "{}"\n', { mode: 0o700 });
+  const linkBin = join(root, 'link-adapter');
+  symlinkSync(fakeBin, linkBin);
+
+  // Setup pickup rejects symlinks and relative paths.
+  assert.throws(() => runPickupSetup({ root, env: {}, harness: 'orca', bin: linkBin }), { status: 422 });
+  assert.throws(() => runPickupSetup({ root, env: {}, harness: 'orca', bin: 'relative/orca' }), {
+    status: 422,
+  });
+
+  // Preview -> confirm writes 0600 pickup.json for Orca + custom harness.
+  const previewOrca = runPickupSetup({ root, env: {}, harness: 'orca', bin: fakeBin, hostId: 'mini' });
+  assert.equal(previewOrca.applied, false);
+  const appliedOrca = runPickupSetup({
+    root,
+    env: {},
+    harness: 'orca',
+    bin: fakeBin,
+    hostId: 'mini',
+    confirm: previewOrca.confirmation,
+  });
+  assert.equal(appliedOrca.applied, true);
+
+  const previewCustom = runPickupSetup({
+    root,
+    env: {},
+    harness: 'custom',
+    id: 't3code',
+    envVar: 'T3CODE_SESSION_ID',
+    label: 't3code',
+    bin: fakeBin,
+  });
+  runPickupSetup({
+    root,
+    env: {},
+    harness: 'custom',
+    id: 't3code',
+    envVar: 'T3CODE_SESSION_ID',
+    label: 't3code',
+    bin: fakeBin,
+    confirm: previewCustom.confirmation,
+  });
+
+  const loaded = loadPickupConfig(root, {});
+  assert.equal(loaded?.hostId, 'mini');
+  assert.equal(loaded?.orca?.bin, fakeBin);
+  assert.equal(loaded?.custom?.t3code?.envVar, 'T3CODE_SESSION_ID');
+  assert.equal(loadPickupConfig(root, { PROOFSHEET_PICKUP: 'off' }), undefined);
+
+  // Caller detection extracts custom harness envVar cleanly.
+  const caller = detectCallerFromEnv({ T3CODE_SESSION_ID: 'sess-77' }, loaded, root);
+  assert.deepEqual(caller.custom, [{ id: 't3code', conversationId: 'sess-77' }]);
+
+  // Group-writable pickup.json fails closed.
+  chmodSync(join(root, 'pickup.json'), 0o660);
+  assert.throws(() => loadPickupConfig(root, {}), { status: 422 });
+  chmodSync(join(root, 'pickup.json'), 0o600);
+
+  // Undo removes the custom harness cleanly.
+  const undoPreview = runPickupSetup({ root, env: {}, harness: 'custom', id: 't3code', undo: true });
+  runPickupSetup({
+    root,
+    env: {},
+    harness: 'custom',
+    id: 't3code',
+    undo: true,
+    confirm: undoPreview.confirmation,
+  });
+  assert.equal(loadPickupConfig(root, {})?.custom, undefined);
+});

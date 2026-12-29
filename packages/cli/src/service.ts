@@ -4,6 +4,7 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { chmod, lstat, rm } from 'node:fs/promises';
 import { createServer, type Server, type Socket } from 'node:net';
+import type { PickupConfig } from '../../host/src/pickup/exec.ts';
 import { CliError, envelope } from './errors.ts';
 import { encodeFrame, FrameDecoder, PROTOCOL, VERSION } from './protocol.ts';
 import { acquireLock, prepareRoot, readManifest, socketPath, writeManifest, type Manifest } from './state.ts';
@@ -21,6 +22,7 @@ export type StartHost = (options: {
   port: number;
   publicOrigin?: string;
   allowedHosts?: string[];
+  pickup?: PickupConfig;
 }) => Promise<Host>;
 
 export type ServiceOptions = {
@@ -34,6 +36,8 @@ export type ServiceOptions = {
   publicOrigin?: string;
   /** Explicit additional allowed Host headers (no wildcards). */
   allowedHosts?: string[];
+  /** Explicit host-local pickup binary configuration (disabled when omitted). */
+  pickup?: PickupConfig;
 };
 
 export type Service = {
@@ -159,6 +163,7 @@ export async function startService(options: ServiceOptions): Promise<Service | u
           port: host?.port,
           origin: host?.origin,
           publicOrigin,
+          pickupConfigured: Boolean(options.pickup),
         };
       } else if (command === 'stop') {
         stopRequested = true;
@@ -249,6 +254,7 @@ export async function startService(options: ServiceOptions): Promise<Service | u
       port: options.port || savedPort,
       ...(publicOrigin ? { publicOrigin } : {}),
       ...(options.allowedHosts?.length ? { allowedHosts: options.allowedHosts } : {}),
+      ...(options.pickup ? { pickup: options.pickup } : {}),
     });
     await listen(server, path);
     await chmod(path, 0o600);

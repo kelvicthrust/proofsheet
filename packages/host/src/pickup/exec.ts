@@ -13,13 +13,20 @@ export type RouteBinary = {
   argsPrefix?: string[];
 };
 
+export type CustomHarnessRoute = RouteBinary & {
+  label: string;
+  envVar: string;
+};
+
 export type PickupConfig = {
   hostId: string;
   deadlineMs?: number;
   orca?: RouteBinary;
+  orcaTerminal?: RouteBinary;
   paseo?: RouteBinary;
   mailbox?: RouteBinary;
   nextTurn?: RouteBinary;
+  custom?: Record<string, CustomHarnessRoute>;
 };
 
 const MAX_STDOUT = 256 * 1024;
@@ -34,7 +41,7 @@ function safeEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
-function checkBinary(bin: string): void {
+export function checkBinary(bin: string): void {
   if (!isAbsolute(bin)) throw new Error('Pickup binary must be an absolute path.');
   const info = lstatSync(bin);
   if (!info.isFile() || (info.mode & 0o022) !== 0)
@@ -46,6 +53,8 @@ function argvForInspect(request: InspectRequest): string[] {
   switch (request.provider) {
     case 'orca':
       return ['agent', 'show', '--id', request.conversationId, '--json'];
+    case 'orcaTerminal':
+      return ['terminal', 'list', '--json'];
     case 'paseo':
       return [...request.argv];
     case 'terminal':
@@ -55,6 +64,8 @@ function argvForInspect(request: InspectRequest): string[] {
         request.conversationId,
         '--json',
       ];
+    case 'custom':
+      return ['inspect', request.conversationId, '--json'];
   }
 }
 
@@ -63,10 +74,27 @@ function argvForSend(request: SendRequest): string[] {
     case 'orca':
       // Orca `agent send` queues behind a running turn by default (never pass `--now`).
       return ['agent', 'send', '--id', request.conversationId, '--text', request.message, '--json'];
+    case 'orcaTerminal':
+      // Verified Orca terminal mailbox — never injects raw PTY keystrokes (`terminal send`).
+      return [
+        'orchestration',
+        'send',
+        '--to',
+        request.recipient,
+        '--type',
+        'question',
+        '--subject',
+        'Proofsheet feedback ready',
+        '--body',
+        request.message,
+        '--json',
+      ];
     case 'paseo':
       return [...request.argv];
     case 'terminal':
       return ['mailbox', 'send', request.recipient, '--json', request.message];
+    case 'custom':
+      return ['send', request.conversationId, '--json', request.message];
   }
 }
 
@@ -208,15 +236,94 @@ async function runBinary(route: RouteBinary, argv: string[], signal: AbortSignal
   });
 }
 
+/**
+ * Normalizes real Orca CLI (`orca terminal list --json`) envelopes into the
+ * Observation shape expected by `observed()` for an exact terminal handle.
+ */
+export function normalizeOrcaTerminalInspect(request: InspectRequest, raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null) return raw;
+  const envelope = raw as Record<string, unknown>;
+  if (!('ok' in envelope)) return raw;
+  if (envelope.ok !== true || typeof envelope.result !== 'object' || envelope.result === null) return null;
+  const result = envelope.result as Record<string, unknown>;
+  const meta =
+    typeof envelope._meta === 'object' && envelope._meta !== null
+      ? (envelope._meta as Record<string, unknown>)
+      : {};
+  const runtimeId = typeof meta.runtimeId === 'string' ? meta.runtimeId : '';
+  const terminals = Array.isArray(result.terminals) ? result.terminals : [];
+  if (!isToken(runtimeId)) return null;
+  const matches = terminals.filter(
+    (entry): entry is Record<string, unknown> =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      (entry as Record<string, unknown>).handle === request.conversationId,
+  );
+  if (matches.length !== 1) return null;
+  const term = matches[0]!;
+  if (
+    term.executionHostId !== 'local' ||
+    term.verdict !== 'live' ||
+    term.orphaned === true ||
+    term.connected !== true
+  )
+    return null;
+  const workspaceId = typeof term.worktreePath === 'string' ? term.worktreePath : '';
+  const generation = typeof term.incarnationId === 'string' ? term.incarnationId : '';
+  if (!isAbsolute(workspaceId) || !isToken(generation)) return null;
+  const rawTitle = typeof term.title === 'string' ? term.title : 'Orca terminal';
+  if (rawTitle.includes(request.conversationId)) return null;
+  const label = [...rawTitle.replace(/\p{Cc}/gu, ' ').trim()].slice(0, 96).join('') || 'Orca terminal';
+  return {
+    hostId: request.hostId,
+    workspaceId,
+    providerInstance: runtimeId,
+    conversationId: request.conversationId,
+    generation,
+    label,
+    state: 'active',
+    chat: 'terminal',
+    exactRecipient: true,
+    mailbox: request.conversationId,
+  };
+}
+
+/**
+ * Normalizes real Orca CLI (`orca orchestration send --json`) envelopes into
+ * `{ outcome: 'admitted' | 'refused', requestId? }`, passing normalized
+ * fixtures through unchanged.
+ */
+export function normalizeOrcaTerminalSend(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null) return raw;
+  const rec = raw as Record<string, unknown>;
+  if (!('ok' in rec)) return raw;
+  const result = rec.result as Record<string, unknown> | null;
+  const id = isToken(result?.messageId)
+    ? result.messageId
+    : isToken(result?.requestId)
+      ? result.requestId
+      : isToken(result?.id)
+        ? result.id
+        : undefined;
+  if (rec.ok === true && !rec.error && id) return { outcome: 'admitted', requestId: id };
+  const error = rec.error as Record<string, unknown> | null;
+  if (rec.ok === false && error?.code === 'refused' && !rec.result) return { outcome: 'refused' };
+  return null;
+}
+
 function transportFor(route: RouteBinary): Transport {
   return {
     inspect: async (request, signal) => {
       const raw = await runBinary(route, argvForInspect(request), signal);
-      return request.provider === 'orca' ? normalizeOrcaInspect(request, raw) : raw;
+      if (request.provider === 'orca') return normalizeOrcaInspect(request, raw);
+      if (request.provider === 'orcaTerminal') return normalizeOrcaTerminalInspect(request, raw);
+      return raw;
     },
     send: async (request, signal) => {
       const raw = await runBinary(route, argvForSend(request), signal);
-      return request.provider === 'orca' ? normalizeOrcaSend(raw) : raw;
+      if (request.provider === 'orca') return normalizeOrcaSend(raw);
+      if (request.provider === 'orcaTerminal') return normalizeOrcaTerminalSend(raw);
+      return raw;
     },
   };
 }
@@ -227,11 +334,23 @@ export function createAdapters(config?: PickupConfig): Adapters {
     hostId: config.hostId,
     ...(config.deadlineMs !== undefined ? { deadlineMs: config.deadlineMs } : {}),
   };
-  for (const name of ['orca', 'paseo', 'mailbox', 'nextTurn'] as Route[]) {
+  for (const name of ['orca', 'orcaTerminal', 'paseo', 'mailbox', 'nextTurn'] as Route[]) {
     const route = config[name];
     if (!route) continue;
     if (name === 'nextTurn') adapters.nextTurn = { inspect: transportFor(route).inspect };
     else adapters[name] = transportFor(route);
+  }
+  // Configuring Orca enables both Orca Chat (`agent send`) and Orca Terminal (`orchestration send`).
+  if (config.orca && !adapters.orcaTerminal) adapters.orcaTerminal = transportFor(config.orca);
+  if (config.custom) {
+    adapters.custom = {};
+    for (const [id, route] of Object.entries(config.custom)) {
+      adapters.custom[id] = {
+        label: route.label,
+        envVar: route.envVar,
+        transport: transportFor(route),
+      };
+    }
   }
   return adapters;
 }
