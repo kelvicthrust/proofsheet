@@ -95,6 +95,8 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   const [composing, setComposing] = useState<Draft | null>(null);
   const [selection, setSelection] = useState<Target | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [protoMenuOpen, setProtoMenuOpen] = useState(false);
+  const protoWrap = useRef<HTMLDivElement>(null);
   const [back, setBack] = useState<number | null>(null);
   const view = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -419,58 +421,74 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     }
   };
 
+  useEffect(() => {
+    if (!protoMenuOpen) return;
+    const onPointer = (event: globalThis.MouseEvent) => {
+      if (protoWrap.current && !protoWrap.current.contains(event.target as Node)) setProtoMenuOpen(false);
+    };
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setProtoMenuOpen(false);
+    };
+    const onBlur = () => setProtoMenuOpen(false);
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [protoMenuOpen]);
+
   return (
     <>
-      <nav
-        className="nav"
-        id="nav"
-        aria-label="Contents"
-        data-top={atTop && surface === 'document' ? '' : undefined}
-      >
-        <button type="button" className="tool" id="tocBtn" aria-label="Contents" popoverTarget="toc">
-          <svg className="i" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
-          </svg>
-          <span>Contents</span>
-        </button>
-        <div id="toc" popover="auto">
-          {packet.documents.map((d) => (
-            <div key={d.id}>
-              <button
-                type="button"
-                aria-current={activeSection === null ? 'location' : undefined}
-                onClick={() => {
-                  hide('toc');
-                  setParams({ revision: String(state.revision), document: d.id }, { replace: true });
-                  reveal(d.blocks[0]!.id);
-                }}
-              >
-                {d.title}
-              </button>
-              {d.blocks.map(
-                (b) =>
-                  b.kind === 'heading' && (
-                    <button
-                      type="button"
-                      key={b.id}
-                      aria-current={activeSection === b.id ? 'location' : undefined}
-                      onClick={() => {
-                        hide('toc');
-                        setParams(
-                          { revision: String(state.revision), document: d.id, block: b.id },
-                          { replace: true },
-                        );
-                        reveal(b.id);
-                      }}
-                    >
-                      {b.title}
-                    </button>
-                  ),
-              )}
-            </div>
-          ))}
-        </div>
-      </nav>
+      {surface === 'document' && (
+        <nav className="nav" id="nav" aria-label="Contents" data-top={atTop ? '' : undefined}>
+          <button type="button" className="tool" id="tocBtn" aria-label="Contents" popoverTarget="toc">
+            <svg className="i" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
+            </svg>
+            <span>Contents</span>
+          </button>
+          <div id="toc" popover="auto">
+            {packet.documents.map((d) => (
+              <div key={d.id}>
+                <button
+                  type="button"
+                  aria-current={activeSection === null ? 'location' : undefined}
+                  onClick={() => {
+                    hide('toc');
+                    setParams({ revision: String(state.revision), document: d.id }, { replace: true });
+                    reveal(d.blocks[0]!.id);
+                  }}
+                >
+                  {d.title}
+                </button>
+                {d.blocks.map(
+                  (b) =>
+                    b.kind === 'heading' && (
+                      <button
+                        type="button"
+                        key={b.id}
+                        aria-current={activeSection === b.id ? 'location' : undefined}
+                        onClick={() => {
+                          hide('toc');
+                          setParams(
+                            { revision: String(state.revision), document: d.id, block: b.id },
+                            { replace: true },
+                          );
+                          reveal(b.id);
+                        }}
+                      >
+                        {b.title}
+                      </button>
+                    ),
+                )}
+              </div>
+            ))}
+          </div>
+        </nav>
+      )}
       <header className="top">
         <span className="logo">
           <ProofsheetMark size={24} />
@@ -496,24 +514,107 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
         )}
         {previews.length > 0 && (
           <nav className="tabs" id="tabs" aria-label="Review material">
-            {(['document', 'prototype'] as const).map((name) => (
+            <button
+              type="button"
+              data-surface="document"
+              aria-current={surface === 'document' ? 'page' : undefined}
+              onClick={() => {
+                setProtoMenuOpen(false);
+                setSurface('document');
+              }}
+            >
+              Document
+            </button>
+            {previews.length === 1 ? (
               <button
                 type="button"
-                key={name}
-                data-surface={name}
-                aria-current={surface === name ? 'page' : undefined}
-                onClick={() => setSurface(name)}
+                data-surface="prototype"
+                aria-current={surface === 'prototype' ? 'page' : undefined}
+                onClick={() => setSurface('prototype')}
               >
-                {name === 'document' ? (
-                  'Document'
-                ) : (
-                  <>
-                    Prototype
-                    {previews.length > 1 && <span className="tab-n">{previews.length}</span>}
-                  </>
-                )}
+                Prototype
               </button>
-            ))}
+            ) : (
+              <div className="tab-proto" ref={protoWrap}>
+                <button
+                  type="button"
+                  data-surface="prototype"
+                  aria-current={surface === 'prototype' ? 'page' : undefined}
+                  aria-haspopup="menu"
+                  aria-expanded={protoMenuOpen}
+                  aria-controls="protoMenu"
+                  onClick={() => {
+                    if (surface !== 'prototype') {
+                      setSurface('prototype');
+                      setProtoMenuOpen(true);
+                    } else {
+                      setProtoMenuOpen((open) => !open);
+                    }
+                  }}
+                >
+                  Prototype
+                  <span className="tab-n">{previews.length}</span>
+                  <svg
+                    className={`tab-caret${protoMenuOpen ? ' open' : ''}`}
+                    viewBox="0 0 12 12"
+                    width="11"
+                    height="11"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2.5 4.25L6 7.75l3.5-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+                {protoMenuOpen && (
+                  <div className="proto-menu" id="protoMenu" role="menu" aria-label="Choose prototype">
+                    {previews.map((p, index) => {
+                      const active = current?.id === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          data-proto-option={p.id}
+                          onClick={() => {
+                            setPreview(p.id);
+                            setSurface('prototype');
+                            setProtoMenuOpen(false);
+                          }}
+                        >
+                          <span className="proto-idx">{index + 1}</span>
+                          <span className="proto-name">{p.title}</span>
+                          {active && (
+                            <svg
+                              className="proto-check"
+                              viewBox="0 0 14 14"
+                              width="13"
+                              height="13"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M2.5 7.4l3 3L11.5 4"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </nav>
         )}
         <span className="brk" />
@@ -713,6 +814,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
                     annotate={annotate}
                     openPreview={(id) => {
                       setPreview(id);
+                      setProtoMenuOpen(false);
                       setSurface('prototype');
                     }}
                     tag={
@@ -760,26 +862,6 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
         >
           {current && (
             <div className="proto">
-              {previews.length > 1 && (
-                <div className="proto-bar">
-                  <label className="proto-label" htmlFor="protoSelect">
-                    Prototype
-                  </label>
-                  <select
-                    id="protoSelect"
-                    className="sel proto-sel"
-                    aria-label="Choose prototype"
-                    value={current.id}
-                    onChange={(e) => setPreview(e.target.value)}
-                  >
-                    {previews.map((p, index) => (
-                      <option key={p.id} value={p.id}>
-                        {index + 1} / {previews.length} · {p.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
               <Preview
                 key={`${state.revision}:${current.id}`}
                 controller={controller}

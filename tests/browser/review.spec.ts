@@ -409,12 +409,20 @@ test('multi-prototype tab shows count badge, dropdown selector, expanded frame, 
     const { url } = await host.invoke('open', { path, workspace: root, watch: false });
 
     await page.goto(url);
+    await expect(page.locator('#tocBtn')).toBeVisible();
     const protoTab = page.locator('[data-surface="prototype"]');
     await expect(protoTab.locator('.tab-n')).toHaveText('2');
     await protoTab.click();
 
-    const select = page.locator('#protoSelect');
-    await expect(select).toBeVisible();
+    // Floating Document Contents button must stay hidden on the Prototype tab (no overlap).
+    await expect(page.locator('#tocBtn')).toHaveCount(0);
+    // Prototype switcher lives directly under the Prototype tab in the top navbar.
+    const menu = page.locator('#protoMenu');
+    await expect(menu).toBeVisible();
+    const tabBox = await protoTab.boundingBox();
+    const menuBox = await menu.boundingBox();
+    expect(tabBox && menuBox && menuBox.y >= tabBox.y + tabBox.height - 2).toBe(true);
+    await expect(menu.locator('[data-proto-option="proto-1"]')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#view-prototype iframe').contentFrame().locator('#h')).toHaveText(
       'First Proto',
     );
@@ -423,10 +431,17 @@ test('multi-prototype tab shows count badge, dropdown selector, expanded frame, 
     const box = await page.locator('#view-prototype .frame').boundingBox();
     expect(box && box.height).toBeGreaterThan(700);
 
-    await select.selectOption('proto-2');
+    await menu.locator('[data-proto-option="proto-2"]').click();
+    await expect(menu).toHaveCount(0);
     await expect(page.locator('#view-prototype iframe').contentFrame().locator('#h')).toHaveText(
       'Second Proto',
     );
+
+    // Re-opening from the active Prototype tab shows the current selection and closes on Escape.
+    await protoTab.click();
+    await expect(menu.locator('[data-proto-option="proto-2"]')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
 
     // Open in new tab uses a script-free wrapper with a sandboxed opaque iframe.
     const [popup] = await Promise.all([

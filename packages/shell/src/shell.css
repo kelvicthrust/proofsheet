@@ -759,10 +759,24 @@ body.rail-collapsed #moreMenu {
   width: 24px;
   height: 24px;
 }
-.tabs button {
+.tabs > button,
+.tab-proto > button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+.tab-proto {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+}
+.tab-caret {
+  flex: none;
+  color: var(--ink-3);
+  transition: transform 0.16s var(--ease);
+}
+.tab-caret.open {
+  transform: rotate(180deg);
 }
 .tabs .tab-n {
   min-width: 18px;
@@ -779,6 +793,76 @@ body.rail-collapsed #moreMenu {
   background: var(--wash);
   color: var(--mark-d);
 }
+.tabs [aria-current='page'] .tab-caret {
+  color: var(--mark-d);
+}
+.proto-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 40;
+  min-width: 250px;
+  max-width: min(380px, calc(100vw - 24px));
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--rule-2);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.proto-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ink-2);
+  font: 500 13.5px/1.3 var(--sans);
+  text-align: left;
+}
+.proto-menu button::after {
+  display: none;
+}
+.proto-menu button:hover {
+  background: var(--side);
+  color: var(--ink);
+}
+.proto-menu button[aria-checked='true'] {
+  background: var(--wash);
+  color: var(--mark-d);
+  font-weight: 600;
+}
+.proto-idx {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--side);
+  color: var(--ink-3);
+  font: 650 11px/1 var(--sans);
+}
+.proto-menu button[aria-checked='true'] .proto-idx {
+  background: #fff;
+  color: var(--mark-d);
+}
+.proto-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proto-check {
+  flex: none;
+  color: var(--mark-d);
+}
 .proto {
   max-width: none;
   padding: 10px 14px 14px;
@@ -786,18 +870,4 @@ body.rail-collapsed #moreMenu {
 }
 .proto .frame {
   max-height: none;
-}
-.proto-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.proto-label {
-  font: 600 13px/1 var(--sans);
-  color: var(--ink-2);
-}
-.proto-sel {
-  max-width: min(460px, 100%);
-  font-weight: 550;
 }

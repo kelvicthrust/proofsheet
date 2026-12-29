@@ -16,7 +16,7 @@ import {
   type Settings,
 } from './client.ts';
 import { CliError, envelope, exitCode, statusOf, usage } from './errors.ts';
-import { MAX_WAIT_MS, waitForWork, type Work } from './poll.ts';
+import { DEFAULT_WAIT_MS, MAX_WAIT_MS, waitForWork, type Work } from './poll.ts';
 import { PROTOCOL, VERSION } from './protocol.ts';
 import { startService } from './service.ts';
 import {
@@ -764,7 +764,8 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
       };
     }
     case 'poll': {
-      const timeoutMs = integer(values['timeout-ms'], '--timeout-ms', 0) ?? MAX_WAIT_MS;
+      const explicitTimeout = integer(values['timeout-ms'], '--timeout-ms', 0);
+      const timeoutMs = explicitTimeout ?? DEFAULT_WAIT_MS;
       if (timeoutMs > MAX_WAIT_MS) throw usage(`--timeout-ms is at most ${MAX_WAIT_MS}`);
       if ((values.owner === undefined) === (values.handle === undefined)) {
         throw usage('poll needs either --owner NAME or --handle H');
@@ -803,6 +804,9 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
           review,
           lease,
           timeoutMs,
+          ...(explicitTimeout === undefined
+            ? { extendOnConnectMs: DEFAULT_WAIT_MS, hardMaxMs: MAX_WAIT_MS }
+            : {}),
           disconnectMs: integer(io.env.PROOFSHEET_DISCONNECT_GRACE_MS, 'disconnect grace', 0),
           signal: controller.signal,
         });

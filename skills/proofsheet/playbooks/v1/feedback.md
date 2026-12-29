@@ -6,8 +6,10 @@
 proofsheet poll --review ID --owner "my-agent" --json
 ```
 
-The default and maximum wait is 300000 ms (`--timeout-ms` shortens it). Post the
-handoff to the owner before you start.
+The default wait is 3600000 ms (60 minutes) and extends once when the browser
+opens so the reviewer gets a full 60 minutes of live review time (up to a
+7200000 ms / 2-hour ceiling; `--timeout-ms` sets an explicit wait up to
+7200000 ms). Post the handoff to the owner before you start.
 
 | `status` | Meaning | Do |
 | --- | --- | --- |
