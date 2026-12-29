@@ -172,7 +172,13 @@ export function normalizeOrcaSend(raw: unknown, expectedConversationId?: string)
   // The envelope ID correlates the CLI call. Only the provider request ID can be tracked.
   const result = rec.result as Record<string, unknown> | null;
   if (rec.ok === true && !rec.error) {
-    if (isToken(result?.requestId)) return { outcome: 'admitted', requestId: result.requestId };
+    // Only legacy replies without a receipt can prove admission with a flat ID.
+    if (
+      isToken(result?.requestId) &&
+      result.receipt === undefined &&
+      (result.status === undefined || result.status === 'accepted')
+    )
+      return { outcome: 'admitted', requestId: result.requestId };
     const receipt =
       typeof result?.receipt === 'object' && result.receipt !== null
         ? (result.receipt as Record<string, unknown>)

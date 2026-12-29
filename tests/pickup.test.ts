@@ -721,6 +721,16 @@ test('Orca send normalization accepts real nested chat receipts and rejects mism
   });
   // Session mismatch, non-admitted delivery, or bare CLI envelope ID must fail closed.
   assert.equal(normalizeOrcaSend(realReceipt, 'other-session'), null);
+  // A legacy request ID cannot override a contradictory provider receipt.
+  const mixed = { ...realReceipt.result, requestId: realReceipt.result.receipt.requestId };
+  assert.equal(normalizeOrcaSend({ ok: true, result: mixed }, 'other-session'), null);
+  assert.equal(
+    normalizeOrcaSend(
+      { ok: true, result: { ...mixed, receipt: { ...mixed.receipt, delivery: 'rejected' } } },
+      'chat-session-1',
+    ),
+    null,
+  );
   assert.equal(
     normalizeOrcaSend(
       {
@@ -741,4 +751,8 @@ test('Orca send normalization accepts real nested chat receipts and rejects mism
     requestId: 'msg-nested-7',
   });
   assert.equal(normalizeOrcaTerminalSend({ id: 'cli-envelope-2', ok: true, result: {} }), null);
+  assert.deepEqual(normalizeOrcaTerminalSend({ ok: true, result: { receipt: { requestId: 'req-8' } } }), {
+    outcome: 'admitted',
+    requestId: 'req-8',
+  });
 });
