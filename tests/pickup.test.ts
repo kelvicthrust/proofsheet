@@ -892,11 +892,13 @@ test('pickup detection distinguishes competing terminal claims and the Orca term
   assert.equal(both.recommended, null);
   assert.deepEqual(both.detected.map((d) => d.surface).sort(), ['orca-terminal', 'terminal-mailbox']);
   assert.doesNotMatch(JSON.stringify(both), /term_private|private-id/);
+  const orcaBin = join(root, 'orca-adapter');
+  writeFileSync(orcaBin, '#!/bin/sh\nexit 1\n', { mode: 0o700 });
   const bin = join(root, 'terminal-adapter');
   writeFileSync(bin, '#!/bin/sh\nexit 1\n', { mode: 0o700 });
   writeFileSync(
     join(root, 'pickup.json'),
-    JSON.stringify({ v: 1, orca: { bin: process.execPath }, orcaTerminal: { bin } }),
+    JSON.stringify({ v: 1, orca: { bin: orcaBin }, orcaTerminal: { bin } }),
     { mode: 0o600 },
   );
   const terminal = detectPickupSetup({ root, cwd: root, env: { ORCA_TERMINAL_HANDLE: 'term_private' } });

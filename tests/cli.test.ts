@@ -447,11 +447,14 @@ test('pickup detection rejects empty mutation flags without creating home', asyn
 });
 
 test('detect requires restart when a running pickup host lacks the newly configured harness', async (t) => {
-  const { root, defer } = await temporaryRoot(t);
+  const { root, directory, defer } = await temporaryRoot(t);
+  const { writeFileSync } = await import('node:fs');
   const { runPickupSetup } = await import('../packages/cli/src/setup.ts');
   const { loadPickupConfig } = await import('../packages/host/src/pickup/config.ts');
+  const fakeBin = join(directory, 'fake-adapter');
+  writeFileSync(fakeBin, '#!/bin/sh\necho "{}"\n', { mode: 0o700 });
   function enable(harness: 'orca' | 'paseo') {
-    const options = { root, env: {}, harness, bin: process.execPath };
+    const options = { root, env: {}, harness, bin: fakeBin };
     runPickupSetup({ ...options, confirm: runPickupSetup(options).confirmation });
   }
   enable('orca');
