@@ -110,3 +110,11 @@ test('blank lines preserve nested lists and parent numbering', () => {
     [['First'], ['Second']],
   );
 });
+
+test('indented headings after tables retain all text across pipe boundaries', () => {
+  const blocks = parseMarkdown('  A | B\n  - | -\n  a | b\n  ## Plan | Risks | Decisions');
+  assert.deepEqual(blocks, [
+    { kind: 'table', headers: ['A', 'B'], align: [null, null], rows: [['a', 'b']] },
+    { kind: 'heading', level: 2, text: 'Plan | Risks | Decisions' },
+  ]);
+});

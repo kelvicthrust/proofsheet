@@ -31,7 +31,7 @@ export type InlineNode =
   | { kind: 'em'; children: InlineNode[] }
   | { kind: 'link'; href: string; children: InlineNode[] };
 
-const HEADING_RE = /^(#{1,6})\s+(.*)$/;
+const HEADING_RE = /^ {0,3}(#{1,6})\s+(.*)$/;
 const HR_RE = /^\s{0,3}(?:-\s*){3,}$|^\s{0,3}(?:\*\s*){3,}$|^\s{0,3}(?:_\s*){3,}$/;
 const FENCE_RE = /^(\s*)(`{3,}|~{3,})([^\n]*)$/;
 const LIST_RE = /^(\s*)(?:([-*+])|(\d{1,9})\.)\s+(.*)$/;
