@@ -14,6 +14,7 @@ import { BlockView, Preview, rangeTarget, type Target } from './content.tsx';
 import { createController, type Controller, type Snapshot } from './controller.ts';
 import { newDraft, type Anchor, type Draft } from './drafts.ts';
 import { Gate, ProofsheetMark } from './Gate.tsx';
+import { PrototypeMenu } from './PrototypeMenu.tsx';
 import { clipScalar, domOutline, normalizeTitle } from './outline.ts';
 import { Outbox, resumeMessage } from './outbox.tsx';
 import { Editor, groupOf, NotesPane, questionKey, QuestionsPane } from './rail.tsx';
@@ -95,8 +96,6 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   const [composing, setComposing] = useState<Draft | null>(null);
   const [selection, setSelection] = useState<Target | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [protoMenuOpen, setProtoMenuOpen] = useState(false);
-  const protoWrap = useRef<HTMLDivElement>(null);
   const [back, setBack] = useState<number | null>(null);
   const view = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -215,7 +214,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     };
     toc.addEventListener('beforetoggle', place);
     return () => toc.removeEventListener('beforetoggle', place);
-  }, []);
+  }, [surface]);
 
   // A new revision or review view starts where the address points, else where this tab left off.
   const place = `proofsheet:view:${state.serviceId}:${state.review}:${state.epoch}:${state.revision}`;
@@ -421,25 +420,6 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     }
   };
 
-  useEffect(() => {
-    if (!protoMenuOpen) return;
-    const onPointer = (event: globalThis.MouseEvent) => {
-      if (protoWrap.current && !protoWrap.current.contains(event.target as Node)) setProtoMenuOpen(false);
-    };
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') setProtoMenuOpen(false);
-    };
-    const onBlur = () => setProtoMenuOpen(false);
-    document.addEventListener('mousedown', onPointer);
-    document.addEventListener('keydown', onKey);
-    window.addEventListener('blur', onBlur);
-    return () => {
-      document.removeEventListener('mousedown', onPointer);
-      document.removeEventListener('keydown', onKey);
-      window.removeEventListener('blur', onBlur);
-    };
-  }, [protoMenuOpen]);
-
   return (
     <>
       {surface === 'document' && (
@@ -518,103 +498,20 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
               type="button"
               data-surface="document"
               aria-current={surface === 'document' ? 'page' : undefined}
-              onClick={() => {
-                setProtoMenuOpen(false);
-                setSurface('document');
-              }}
+              onClick={() => setSurface('document')}
             >
               Document
             </button>
-            {previews.length === 1 ? (
-              <button
-                type="button"
-                data-surface="prototype"
-                aria-current={surface === 'prototype' ? 'page' : undefined}
-                onClick={() => setSurface('prototype')}
-              >
-                Prototype
-              </button>
-            ) : (
-              <div className="tab-proto" ref={protoWrap}>
-                <button
-                  type="button"
-                  data-surface="prototype"
-                  aria-current={surface === 'prototype' ? 'page' : undefined}
-                  aria-haspopup="menu"
-                  aria-expanded={protoMenuOpen}
-                  aria-controls="protoMenu"
-                  onClick={() => {
-                    if (surface !== 'prototype') {
-                      setSurface('prototype');
-                      setProtoMenuOpen(true);
-                    } else {
-                      setProtoMenuOpen((open) => !open);
-                    }
-                  }}
-                >
-                  Prototype
-                  <span className="tab-n">{previews.length}</span>
-                  <svg
-                    className={`tab-caret${protoMenuOpen ? ' open' : ''}`}
-                    viewBox="0 0 12 12"
-                    width="11"
-                    height="11"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M2.5 4.25L6 7.75l3.5-3.5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-                {protoMenuOpen && (
-                  <div className="proto-menu" id="protoMenu" role="menu" aria-label="Choose prototype">
-                    {previews.map((p, index) => {
-                      const active = current?.id === p.id;
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          role="menuitemradio"
-                          aria-checked={active}
-                          data-proto-option={p.id}
-                          onClick={() => {
-                            setPreview(p.id);
-                            setSurface('prototype');
-                            setProtoMenuOpen(false);
-                          }}
-                        >
-                          <span className="proto-idx">{index + 1}</span>
-                          <span className="proto-name">{p.title}</span>
-                          {active && (
-                            <svg
-                              className="proto-check"
-                              viewBox="0 0 14 14"
-                              width="13"
-                              height="13"
-                              aria-hidden="true"
-                            >
-                              <path
-                                d="M2.5 7.4l3 3L11.5 4"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              />
-                            </svg>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
+            <PrototypeMenu
+              previews={previews}
+              selectedId={current?.id}
+              active={surface === 'prototype'}
+              onActivate={() => setSurface('prototype')}
+              onSelect={(id) => {
+                setPreview(id);
+                setSurface('prototype');
+              }}
+            />
           </nav>
         )}
         <span className="brk" />
@@ -814,7 +711,6 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
                     annotate={annotate}
                     openPreview={(id) => {
                       setPreview(id);
-                      setProtoMenuOpen(false);
                       setSurface('prototype');
                     }}
                     tag={

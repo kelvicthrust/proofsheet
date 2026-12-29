@@ -267,6 +267,19 @@ test('an idle poll releases its lease; parked items do not end the wait', async 
   assert.equal((await cli('poll', '--review', 'r1', '--owner', 'a', '--timeout-ms', '7200001')).status, 2);
 });
 
+test('an explicit zero timeout returns immediately even with a connected browser', async (t) => {
+  let resumed = false;
+  const { cli } = await running(t, (command) => {
+    if (command === 'claim') return { review: 'r1', lease: 'secret-lease' };
+    if (command !== 'resume') return { ok: true };
+    const items = resumed ? [{ id: 'late', version: 1, status: 'received' }] : [];
+    resumed = true;
+    return { review: 'r1', closed: 'open', browsers: 1, items };
+  });
+  const result = await cli('poll', '--review', 'r1', '--owner', 'agent', '--timeout-ms', '0');
+  assert.equal(result.body.result.status, 'idle');
+});
+
 test('poll extends once when a browser connects and stays bounded by hardMaxMs', async () => {
   const { DEFAULT_WAIT_MS, MAX_WAIT_MS, waitForWork } = await import('../packages/cli/src/poll.ts');
   assert.equal(DEFAULT_WAIT_MS, 3_600_000);
