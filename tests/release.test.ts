@@ -520,10 +520,27 @@ describe('publish-release-npm', () => {
         /OIDC trusted publisher/,
       );
 
-      // Downgrade check
+      // Downgrade and prerelease bootstrap checks
+      assert.equal(
+        checkLatestTag('proofsheet-cli', { 'dist-tags': { latest: '0.0.0-stage' }, versions: {} }, '0.1.0'),
+        '0.0.0-stage',
+      );
+      assert.equal(
+        checkLatestTag('proofsheet-cli', { 'dist-tags': { latest: '0.1.0-rc.1' }, versions: {} }, '0.1.0'),
+        '0.1.0-rc.1',
+      );
       assert.throws(
         () => checkLatestTag('proofsheet-cli', { 'dist-tags': { latest: '0.2.0' }, versions: {} }, '0.1.0'),
         /Refusing to promote 0\.1\.0/,
+      );
+      assert.throws(
+        () =>
+          checkLatestTag('proofsheet-cli', { 'dist-tags': { latest: '0.2.0-rc.1' }, versions: {} }, '0.1.0'),
+        /Refusing to promote 0\.1\.0/,
+      );
+      assert.throws(
+        () => checkLatestTag('proofsheet-cli', { 'dist-tags': { latest: 'invalid' }, versions: {} }, '0.1.0'),
+        /Unexpected npm latest tag version/,
       );
     } finally {
       rmSync(fx.dir, { recursive: true, force: true });
