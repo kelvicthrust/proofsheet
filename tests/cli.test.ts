@@ -426,3 +426,53 @@ test('setup pickup --detect checks live service reload status and rejects invali
   assert.equal(after.body.result.status, 'restart_required');
   assert.equal(after.body.result.restartRequired, true);
 });
+
+test('pickup detection rejects empty mutation flags without creating home', async (t) => {
+  const { root, directory } = await temporaryRoot(t);
+  const detect = (kind: string, ...flags: string[]) =>
+    main(['setup', kind, '--detect', '--json', ...flags], {
+      env: { PROOFSHEET_HOME: root },
+      cwd: directory,
+      stdout: () => {},
+      stderr: () => {},
+      stdin: async () => '',
+    });
+  assert.equal(await detect('pickup'), 0);
+  for (const flag of ['harness', 'bin', 'id', 'env', 'label', 'host-id', 'confirm', 'target']) {
+    assert.equal(await detect('pickup', '--' + flag + '='), 2, flag);
+  }
+  assert.equal(await detect('pickup', '--undo'), 2);
+  for (const kind of ['plugin', 'hooks']) assert.equal(await detect(kind), 2);
+  await assert.rejects(stat(root), { code: 'ENOENT' });
+});
+
+test('detect requires restart when a running pickup host lacks the newly configured harness', async (t) => {
+  const { root, defer } = await temporaryRoot(t);
+  const { runPickupSetup } = await import('../packages/cli/src/setup.ts');
+  const { loadPickupConfig } = await import('../packages/host/src/pickup/config.ts');
+  function enable(harness: 'orca' | 'paseo') {
+    const options = { root, env: {}, harness, bin: process.execPath };
+    runPickupSetup({ ...options, confirm: runPickupSetup(options).confirmation });
+  }
+  enable('orca');
+  const service = await startService({
+    root,
+    startHost: fakeHost(),
+    idleTimeoutMs: 60_000,
+    pickup: loadPickupConfig(root, {}),
+  });
+  assert.ok(service);
+  defer(() => service.stop());
+  enable('paseo');
+  let out = '';
+  const status = await main(['setup', 'pickup', '--detect', '--json'], {
+    env: { PROOFSHEET_HOME: root, PASEO_CONVERSATION_ID: 'paseo-private' },
+    cwd: root,
+    stdout: (text) => (out += text),
+    stderr: () => {},
+    stdin: async () => '',
+  });
+  assert.equal(status, 0);
+  assert.equal(JSON.parse(out).result.status, 'restart_required');
+  assert.doesNotMatch(out, /paseo-private/);
+});

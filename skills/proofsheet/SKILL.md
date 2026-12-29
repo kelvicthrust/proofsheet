@@ -10,7 +10,7 @@ metadata:
 
 The owner reviews in a browser. You publish a source, hand over the link, and
 later read what they sent. The service stores feedback even when no agent is
-listening. It never starts an agent turn.
+listening. Only owner-enabled pickup can request another agent turn.
 
 ## Current guidance lives in the CLI
 
@@ -73,9 +73,9 @@ before returning a private URL.
 Do not enable, offer as live, or attempt these without explicit owner authorization:
 
 - Opening a browser automatically (`open` prints the private link; set `PROOFSHEET_NO_OPEN=1` or `--no-open` to keep it explicit).
-- Live confirmed pickup into Orca Chat, Orca terminals, Paseo, or custom harnesses (`pickup.json`). Pickup routes stay disabled by default until the owner explicitly confirms one-time setup on their machine (`proofsheet setup pickup --harness <name> --confirm <hash>`). When preparing a handoff and `open` does not bind a pickup route (`recontact.mode === "copy"`), run the read-only `proofsheet setup pickup --detect --json` check (which prints no session IDs or secrets):
-  - If `status === "setup_available"`, offer **once** in plain language to enable automatic pickup for the detected harness (sharing `recommended.previewCommand` and noting that automatic pickup may start a model turn and use model credit). Only after the owner explicitly says yes, run preview → `--confirm <hash>` and restart the service (`proofsheet stop`) if `serviceRunning` is true.
-  - If `status === "restart_required"`, tell the owner `pickup.json` is already configured and restarting the host (`proofsheet stop`) will activate it.
+- Live confirmed pickup into Orca Chat, Orca terminals, Paseo, or custom harnesses (`pickup.json`). Pickup routes stay disabled by default until the owner explicitly confirms one-time setup on their machine (`proofsheet setup pickup --harness <name> --confirm <hash>`). When preparing a handoff and `open --json` omits `result.recontact` or reports `result.recontact.mode === "copy"`, run the read-only `proofsheet setup pickup --detect --json` check (which prints no session IDs or secrets):
+  - If `status === "setup_available"`, offer **once** in plain language to enable automatic pickup for the detected harness (sharing `recommended.previewCommand` and noting that automatic pickup may start a model turn and use model credit). Only after the owner explicitly says yes, run preview → `--confirm <hash>` and follow [Handoff](playbooks/v1/handoff.md) to reload the service and verify binding.
+  - If `status === "restart_required"`, tell the owner `pickup.json` is already configured and the host needs to restart before the next `open`. Get approval before stopping it.
   - If `status === "disabled"`, `"none"`, or `"ambiguous"`, do not nag — keep using bounded `poll` and the copyable resume message (mention `--harness custom` only if the owner asks how to bridge another desktop or IDE client such as Claude Desktop, ChatGPT Desktop, or t3code).
 - Live external hosted sharing (`share` stays disabled unless an authorized `PROOFSHEET_SHARE_API_URL` is set) and managed self-upgrades (`update --check` is read-only; `update` stays disabled).
 - Creating a private network route. `PROOFSHEET_PUBLIC_URL` and `PROOFSHEET_ALLOWED_HOSTS` (exact hosts only; wildcards rejected) only configure an HTTPS route that someone already set up and verified as private.

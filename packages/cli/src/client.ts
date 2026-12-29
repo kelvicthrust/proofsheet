@@ -20,7 +20,14 @@ export type Settings = { port?: number; publicOrigin?: string; allowedHosts?: st
 
 export type Running = {
   manifest: Manifest;
-  info: { version: string; port: number; origin: string; publicOrigin?: string; pickupConfigured?: boolean };
+  info: {
+    version: string;
+    port: number;
+    origin: string;
+    publicOrigin?: string;
+    pickupConfigured?: boolean;
+    pickupDigest?: string | null;
+  };
 };
 
 export type Call = (command: string, args: Record<string, unknown>) => Promise<unknown>;

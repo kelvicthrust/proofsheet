@@ -9,11 +9,14 @@ import {
   defaultHostId,
   detectCallerFromEnv,
   loadPickupConfig,
+  pickupConfigDigest,
   pickupConfigPath,
   readPickupFile,
 } from '../../host/src/pickup/config.ts';
 import { checkBinary } from '../../host/src/pickup/exec.ts';
 import { isToken } from '../../host/src/pickup/providers.ts';
+import { findService } from './client.ts';
+import { usage } from './errors.ts';
 
 export type SetupKind = 'hooks' | 'plugin';
 export type Harness = 'claude' | 'codex' | 'opencode' | 'copilot' | 'vscode' | 'cursor';
@@ -174,6 +177,43 @@ export function runSetup(options: {
   return { ...summary, confirmation, applied: true };
 }
 
+export async function pickupCommand(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  cwd: string,
+  values: ReturnType<typeof import('./main.ts').parseCommand>['values'],
+) {
+  if (values.detect) {
+    if (Object.keys(values).some((flag) => flag !== 'detect' && flag !== 'json')) {
+      throw usage('--detect cannot be combined with setup mutation flags');
+    }
+    const service = await findService(root);
+    return detectPickupSetup({
+      root,
+      env,
+      cwd,
+      serviceRunning: Boolean(service),
+      servicePickupConfigured: Boolean(service?.info.pickupConfigured),
+      ...(service ? { servicePickupDigest: service.info.pickupDigest ?? null } : {}),
+    });
+  }
+  if (!values.harness)
+    throw usage('setup pickup requires --detect or --harness orca|paseo|mailbox|nextTurn|custom');
+
+  return runPickupSetup({
+    root,
+    env,
+    harness: values.harness as PickupHarness,
+    bin: values.bin,
+    id: values.id,
+    envVar: values.env,
+    label: values.label,
+    hostId: values['host-id'],
+    undo: values.undo,
+    confirm: values.confirm,
+  });
+}
+
 function tryDetectOrcaBinary(env: NodeJS.ProcessEnv): string | undefined {
   const candidates = [
     env.ORCA_CLI_COMMAND?.trim(),
@@ -238,6 +278,7 @@ export function detectPickupSetup(options: {
   cwd: string;
   serviceRunning?: boolean;
   servicePickupConfigured?: boolean;
+  servicePickupDigest?: string | null;
 }): PickupDetectResult {
   const file = pickupConfigPath(options.root, options.env);
   const serviceRunning = Boolean(options.serviceRunning);
@@ -271,11 +312,16 @@ export function detectPickupSetup(options: {
     for (const id of Object.keys(config.custom).sort()) configuredHarnesses.push(`custom:${id}`);
   }
   const configured = configuredHarnesses.length > 0;
-  const restartRequired = configured && serviceRunning && !servicePickupConfigured;
+  const currentPickupDigest = pickupConfigDigest(config);
+  const restartRequired =
+    serviceRunning &&
+    (options.servicePickupDigest !== undefined
+      ? options.servicePickupDigest !== currentPickupDigest
+      : configured && !servicePickupConfigured);
 
   const caller = detectCallerFromEnv(options.env, config, options.cwd);
   const detected: DetectedPickupHarness[] = [];
-  const orcaBin = config?.orca?.bin ?? config?.orcaTerminal?.bin ?? tryDetectOrcaBinary(options.env);
+  const orcaBin = config?.orca?.bin ?? tryDetectOrcaBinary(options.env);
 
   if (caller.orca) {
     const isConfigured = Boolean(config?.orca);
@@ -310,27 +356,26 @@ export function detectPickupSetup(options: {
     });
   }
 
-  if (caller.terminal) {
-    const isOrcaTerminal =
-      Boolean(options.env.ORCA_TERMINAL_HANDLE?.trim()) &&
-      !options.env.PROOFSHEET_TERMINAL_CONVERSATION_ID?.trim();
-    if (isOrcaTerminal) {
-      const isConfigured = Boolean(config?.orca || config?.orcaTerminal);
-      const needsBinaryPath = !isConfigured && !orcaBin;
-      detected.push({
-        harness: 'orcaTerminal',
-        setupHarness: 'orca',
-        surface: 'orca-terminal',
-        configured: isConfigured,
-        ...(orcaBin ? { binary: orcaBin } : {}),
-        needsBinaryPath,
-        previewCommand: isConfigured
-          ? null
-          : needsBinaryPath
-            ? 'proofsheet setup pickup --harness orca --bin /absolute/path/to/orca'
-            : 'proofsheet setup pickup --harness orca',
-      });
-    } else if (caller.terminal.capability) {
+  if (options.env.ORCA_TERMINAL_HANDLE?.trim()) {
+    const terminalBin = config?.orcaTerminal?.bin ?? orcaBin;
+    const isConfigured = Boolean(config?.orca || config?.orcaTerminal);
+    const needsBinaryPath = !isConfigured && !terminalBin;
+    detected.push({
+      harness: 'orcaTerminal',
+      setupHarness: 'orca',
+      surface: 'orca-terminal',
+      configured: isConfigured,
+      ...(terminalBin ? { binary: terminalBin } : {}),
+      needsBinaryPath,
+      previewCommand: isConfigured
+        ? null
+        : needsBinaryPath
+          ? 'proofsheet setup pickup --harness orca --bin /absolute/path/to/orca'
+          : 'proofsheet setup pickup --harness orca',
+    });
+  }
+  if (caller.terminal && options.env.PROOFSHEET_TERMINAL_CONVERSATION_ID?.trim()) {
+    if (caller.terminal.capability) {
       const isConfigured = Boolean(config?.nextTurn);
       detected.push({
         harness: 'nextTurn',

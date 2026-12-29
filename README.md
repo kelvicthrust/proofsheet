@@ -1,4 +1,4 @@
-# Proofsheet
+# <img src="docs-site/src/assets/logo.svg" alt="" width="32" height="32" align="absmiddle" /> Proofsheet
 
 Proofsheet is a private, host-local HTML review page that works alongside your coding agent chat. Your agent opens plans, comparisons, specs, diffs, diagrams, or interactive HTML prototypes on one stable review link; you click exact passages or modal controls to annotate them and submit decisions into a durable SQLite inbox that survives browser reloads, agent exits, and day-later returns.
 
@@ -58,7 +58,7 @@ Browser review tools often break down when reviews grow dense, span multiple tur
 | **Interactive previews & annotations** | Sandboxed preview origin with parent-layer element, text-range, table-cell, SVG, and region targeting above native `<dialog>` modals, plus file/image attachments and fallback pins when content changes. |
 | **Whiteboards & diagnostics** | Mermaid-to-Excalidraw editable boards (`flowchart`, `sequence`, `class`, `er`, `state`), local `.excalidrawlib` icon libraries (`proofsheet libraries`), scene conflict resolution, and viewport layout diagnostics gates. |
 | **Lifecycle & recovery** | Single-writer SQLite store, lease fencing (`claim` / `renew` / `release` / `--takeover`), bounded `poll`, `reopen`, preview-then-confirm `remove`, consistent `backup` and digest-verified `restore --rotate-identity`. |
-| **Export & optional adapters** | Preview-then-confirm offline HTML `export` (strips conversation and credentials), read-only `update --check`, scoped `setup hooks` / `setup plugin` (`--target DIR --confirm HASH` / `--undo`), plus fail-closed `pickup` and `share` adapters disabled by default. |
+| **Export & optional adapters** | Preview-then-confirm offline HTML `export` (strips conversation and credentials), read-only `update --check`, scoped `setup hooks` / `setup plugin` (`--target DIR --confirm HASH` / `--undo`), read-only harness detector `setup pickup --detect`, and fail-closed opt-in `pickup` integrations (Orca Chat, Orca terminal mailbox, Paseo, terminal mailbox/next-turn, and custom executable adapters) plus disabled-by-default `share`. |
 
 ---
 
@@ -67,11 +67,14 @@ Browser review tools often break down when reviews grow dense, span multiple tur
 Proofsheet ships its canonical agent skill at [skills/proofsheet/SKILL.md](skills/proofsheet/SKILL.md) and built-in authoring guides directly in the CLI:
 
 ```sh
-npx -y proofsheet-cli design          # Authoring & layout guide
-npx -y proofsheet-cli playbook        # List all 8 playbooks
-npx -y proofsheet-cli playbook plan   # Print a specific playbook
-npx -y proofsheet-cli --help          # CLI command overview
+npx -y proofsheet-cli design                # Authoring & layout guide
+npx -y proofsheet-cli playbook              # List all 8 playbooks
+npx -y proofsheet-cli playbook plan         # Print a specific playbook
+npx -y proofsheet-cli setup pickup --detect # Inspect active harness pickup readiness (read-only)
+npx -y proofsheet-cli --help                # CLI command overview
 ```
+
+Automatic pickup integrations stay **disabled by default** until you explicitly confirm one-time host-local setup (`setup pickup --harness <orca|paseo|mailbox|nextTurn|custom> --confirm HASH`). Supported targets include **Orca Chat**, **Orca terminals** (via verified mailbox, never PTY typing), **Paseo**, **terminal mailbox / next-turn**, and **custom executable adapters** for other clients (Claude Desktop, ChatGPT Desktop, t3code, or IDE bridges).
 
 Key agent operating rules:
 - Run `resume` on every fresh turn before taking side effects.

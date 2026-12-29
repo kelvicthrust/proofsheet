@@ -441,44 +441,8 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
   }
   if (command === 'setup') {
     if (source === 'pickup') {
-      if (values.detect) {
-        if (
-          values.harness ||
-          values.bin ||
-          values.id ||
-          values.env ||
-          values.label ||
-          values['host-id'] ||
-          values.undo ||
-          values.confirm ||
-          values.target
-        ) {
-          throw usage('--detect cannot be combined with setup mutation flags');
-        }
-        const [{ detectPickupSetup }, service] = await Promise.all([import('./setup.ts'), findService(root)]);
-        return detectPickupSetup({
-          root,
-          env: io.env,
-          cwd: io.cwd,
-          serviceRunning: Boolean(service),
-          servicePickupConfigured: Boolean(service?.info.pickupConfigured),
-        });
-      }
-      if (!values.harness)
-        throw usage('setup pickup requires --detect or --harness orca|paseo|mailbox|nextTurn|custom');
-      const { runPickupSetup } = await import('./setup.ts');
-      return runPickupSetup({
-        root,
-        env: io.env,
-        harness: values.harness as import('./setup.ts').PickupHarness,
-        bin: values.bin,
-        id: values.id,
-        envVar: values.env,
-        label: values.label,
-        hostId: values['host-id'],
-        undo: values.undo,
-        confirm: values.confirm,
-      });
+      const { pickupCommand } = await import('./setup.ts');
+      return pickupCommand(root, io.env, io.cwd, values);
     }
     if (values.detect) throw usage('--detect only applies to setup pickup');
     if (source !== 'hooks' && source !== 'plugin')

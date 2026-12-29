@@ -880,3 +880,25 @@ test('setup pickup --detect inspects harness context read-only without leaking s
   assert.equal(plainClient.status, 'none');
   assert.equal(plainClient.recommended, null);
 });
+
+test('pickup detection distinguishes competing terminal claims and the Orca terminal binary', async (t) => {
+  const { writeFileSync } = await import('node:fs');
+  const { detectPickupSetup } = await import('../packages/cli/src/setup.ts');
+  const root = mkdtempSync(join(tmpdir(), 'ps-claims-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const env = { ORCA_TERMINAL_HANDLE: 'term_private', PROOFSHEET_TERMINAL_CONVERSATION_ID: 'private-id' };
+  const both = detectPickupSetup({ root, cwd: root, env });
+  assert.equal(both.status, 'ambiguous');
+  assert.equal(both.recommended, null);
+  assert.deepEqual(both.detected.map((d) => d.surface).sort(), ['orca-terminal', 'terminal-mailbox']);
+  assert.doesNotMatch(JSON.stringify(both), /term_private|private-id/);
+  const bin = join(root, 'terminal-adapter');
+  writeFileSync(bin, '#!/bin/sh\nexit 1\n', { mode: 0o700 });
+  writeFileSync(
+    join(root, 'pickup.json'),
+    JSON.stringify({ v: 1, orca: { bin: process.execPath }, orcaTerminal: { bin } }),
+    { mode: 0o600 },
+  );
+  const terminal = detectPickupSetup({ root, cwd: root, env: { ORCA_TERMINAL_HANDLE: 'term_private' } });
+  assert.equal(terminal.detected[0]?.binary, bin);
+});

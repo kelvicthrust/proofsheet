@@ -4,6 +4,7 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { chmod, lstat, rm } from 'node:fs/promises';
 import { createServer, type Server, type Socket } from 'node:net';
+import { pickupConfigDigest } from '../../host/src/pickup/config.ts';
 import type { PickupConfig } from '../../host/src/pickup/exec.ts';
 import { CliError, envelope } from './errors.ts';
 import { encodeFrame, FrameDecoder, PROTOCOL, VERSION } from './protocol.ts';
@@ -164,6 +165,7 @@ export async function startService(options: ServiceOptions): Promise<Service | u
           origin: host?.origin,
           publicOrigin,
           pickupConfigured: Boolean(options.pickup),
+          pickupDigest: pickupConfigDigest(options.pickup),
         };
       } else if (command === 'stop') {
         stopRequested = true;

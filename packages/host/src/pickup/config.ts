@@ -3,10 +3,11 @@
 // (or explicit PROOFSHEET_PICKUP_* env vars). Supports built-in Orca, Paseo, terminal
 // mailbox/next-turn adapters, and arbitrary custom harness adapters for future clients
 // (Claude Desktop, ChatGPT Desktop, t3code, IDE bridges, etc.).
+import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, openSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
-import { fail, parseStrict } from '../../../contracts/src/index.ts';
+import { canonical, fail, parseStrict } from '../../../contracts/src/index.ts';
 import type { Caller } from '../pickup.ts';
 import { checkBinary, type CustomHarnessRoute, type PickupConfig, type RouteBinary } from './exec.ts';
 import { isToken } from './providers.ts';
@@ -94,6 +95,11 @@ export function readPickupFile(path: string): Record<string, unknown> | undefine
   } finally {
     closeSync(fd);
   }
+}
+
+export function pickupConfigDigest(config: PickupConfig | undefined): string | null {
+  if (!config) return null;
+  return createHash('sha256').update(canonical(config)).digest('hex');
 }
 
 export function loadPickupConfig(

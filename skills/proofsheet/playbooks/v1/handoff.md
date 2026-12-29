@@ -51,7 +51,7 @@ A recommendation is never an answer. Keep IDs stable across revisions.
 
 ```sh
 proofsheet validate -- "plans/history policy.json"
-proofsheet open -- "plans/history policy.json"
+proofsheet open --json -- "plans/history policy.json"
 ```
 
 The workspace defaults to the source's directory. Pass `--workspace DIR` when
@@ -64,20 +64,25 @@ meant.
 
 ## 3. Hand over
 
+If `open --json` omits `result.recontact` or reports `result.recontact.mode === "copy"`,
+run the read-only `proofsheet setup pickup --detect --json` check once.
+
+- For `result.status === "setup_available"`, offer one-time setup once. Show
+  `result.recommended.previewCommand` and explain that pickup may start a model
+  turn and use model credit. Only after explicit owner approval, run the preview
+  with the verified executable path and repeat it with `--confirm HASH` using
+  the returned confirmation.
+- For `restart_required`, explain that the saved configuration needs a restart.
+  For either case, if the service is running, get approval to interrupt it
+  before running `proofsheet stop`. Repeat the original `open --json` from the
+  same harness and workspace to start the host and verify the binding. Use the
+  latest link because a new grant revokes the previous unused one.
+- For `disabled`, `none`, or `ambiguous`, or if binding still fails, use bounded
+  `poll` and the copyable resume message without further prompts.
+
 Send the owner the link and the resume message. The link works once and expires
 30 minutes after it was issued. `proofsheet link --review ID` issues another
 and revokes earlier unused ones.
-
-If `open --json` reports `recontact.mode === "copy"`, run the read-only
-`proofsheet setup pickup --detect --json` check once. When
-`status === "setup_available"`, offer once to run the one-time pickup setup for
-the detected harness (`recommended.previewCommand`), explaining that automatic
-pickup may start a model turn and use model credit; apply `--confirm <hash>`
-(and `proofsheet stop` if `serviceRunning` is true) only after the owner says
-yes. When `status === "restart_required"`, let the owner know `proofsheet stop`
-will load the saved `pickup.json`. When `status` is `"disabled"`, `"none"`, or
-`"ambiguous"`, stay on bounded `poll` and the copyable resume message without
-asking again.
 
 For a delayed review, stop here. For an interactive one, read
 [Feedback](feedback.md).

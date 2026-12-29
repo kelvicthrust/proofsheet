@@ -3,24 +3,23 @@ import { resumeMessage } from './outbox.tsx';
 
 export function ProofsheetMark({ size = 24 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 64 64" width={size} height={size} role="img" aria-label="Proofsheet">
-      <rect x="4" y="4" width="56" height="56" rx="14" fill="#171e3a" />
-      <rect x="12" y="13" width="31" height="39" rx="4" fill="#fdfdfe" />
-      <rect x="17" y="20" width="17" height="3.2" rx="1.6" fill="#c3cbd7" />
-      <rect x="16" y="27.5" width="23" height="6.5" rx="2" fill="#d9e0fd" />
-      <rect x="18" y="29.4" width="18" height="2.8" rx="1.4" fill="#2b40cf" />
-      <rect x="17" y="38.5" width="19" height="3.2" rx="1.6" fill="#c3cbd7" />
-      <rect x="17" y="44.5" width="12" height="3.2" rx="1.6" fill="#d8dee8" />
+    <svg viewBox="0 0 64 64" width={size} height={size} role="img" aria-label="Proofsheet" fill="none">
+      <rect x="6" y="7" width="38" height="49" rx="6" fill="#fdfdfe" stroke="#596580" strokeWidth="2.4" />
+      <rect x="13" y="16" width="18" height="3.6" rx="1.8" fill="#b8c2d1" />
+      <rect x="12" y="25" width="26" height="8" rx="2.4" fill="#d9e0fd" />
+      <rect x="14.5" y="27.3" width="21" height="3.4" rx="1.7" fill="#2b40cf" />
+      <rect x="13" y="38.5" width="22" height="3.6" rx="1.8" fill="#b8c2d1" />
+      <rect x="13" y="45.5" width="14" height="3.6" rx="1.8" fill="#cfd6e2" />
       <path
-        d="M34 15h17a4 4 0 0 1 4 4v11a4 4 0 0 1-4 4h-7.5L38 39.5V34h-4a4 4 0 0 1-4-4V19a4 4 0 0 1 4-4z"
+        d="M34 10h20a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5h-8.5L39 39.5V33h-5a5 5 0 0 1-5-5V15a5 5 0 0 1 5-5z"
         fill="#2b40cf"
-        stroke="#171e3a"
-        strokeWidth="2.6"
+        stroke="#fdfdfe"
+        strokeWidth="2.4"
         strokeLinejoin="round"
       />
-      <rect x="36" y="21.5" width="13" height="2.6" rx="1.3" fill="#fdfdfe" />
-      <rect x="36" y="26.5" width="8" height="2.6" rx="1.3" fill="#b7c6ff" />
-      <circle cx="48.5" cy="27.8" r="2.2" fill="#f27a4b" />
+      <rect x="36" y="17.5" width="16" height="3" rx="1.5" fill="#fdfdfe" />
+      <rect x="36" y="23.5" width="9.5" height="3" rx="1.5" fill="#b7c6ff" />
+      <circle cx="51" cy="25" r="2.7" fill="#f27a4b" />
     </svg>
   );
 }

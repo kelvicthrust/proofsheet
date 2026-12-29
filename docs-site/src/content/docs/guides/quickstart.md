@@ -47,6 +47,10 @@ I sent my Proofsheet feedback — pick it up and update the plan.
 
 Your agent runs `resume --claim`, acknowledges each item, applies the authorized changes, publishes Revision 2 on the same review page, and answers each note individually.
 
+:::tip[Optional automatic pickup for Orca, Paseo, and custom clients]
+Want clicking **Send** in the Outbox to automatically wake your chat when no listener is active? Proofsheet supports opt-in host-local pickup for **Orca Chat**, **Orca terminals**, **Paseo**, **terminal mailboxes**, and **custom executable bridges** (for desktop apps or IDEs). Run `npx -y proofsheet-cli setup pickup --detect --json` — or let the `/proofsheet` skill offer one-time setup automatically. See [Agent Integration](../agent-integration/#harness-aware-automatic-pickup-setup) for details.
+:::
+
 ## Opening a file directly (optional)
 
 You can also open any standalone HTML file or V1 `proofsheet.json` packet directly from your terminal without installing globally:
