@@ -404,6 +404,38 @@ export function QuestionsPane({
     const draft = snap.drafts[questionKey(q.id)]?.data;
     return !draft || draft.queued?.item.kind !== 'answer' || draft.queued.version !== draft.version;
   };
+  const nextAfterQueue = (queuedId: string) => {
+    const unqueued = (q: Question) => {
+      const draft = snap.drafts[questionKey(q.id)]?.data;
+      return !draft?.queued || draft.queued.version !== draft.version;
+    };
+    const byGroup = (target: 'now' | 'later') =>
+      state.packet.questions.filter(
+        (q) =>
+          groupOf(
+            q,
+            state.questions.find((s) => s.id === q.id),
+          ) === target,
+      );
+    const pickFrom = (list: Question[]): string | null => {
+      const idx = list.findIndex((q) => q.id === queuedId);
+      const ordered = idx >= 0 ? [...list.slice(idx + 1), ...list.slice(0, idx)] : list;
+      const next = ordered.find((q) => q.id !== queuedId && unqueued(q));
+      return next?.id ?? null;
+    };
+    const nextNow = pickFrom(byGroup('now'));
+    if (nextNow) {
+      setActive(nextNow);
+      return;
+    }
+    const nextLater = pickFrom(byGroup('later'));
+    if (nextLater) {
+      setLaterOpen(true);
+      setActive(nextLater);
+      return;
+    }
+    setActive(null);
+  };
   const later = state.packet.questions.filter(
     (q) =>
       groupOf(
@@ -569,6 +601,9 @@ export function QuestionsPane({
                             snap={snap}
                             draft={draft}
                             question={q}
+                            onQueued={
+                              group !== 'settled' ? () => nextAfterQueue(q.id) : () => setActive(null)
+                            }
                           />
                         </div>
                       )}

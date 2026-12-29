@@ -1,78 +1,148 @@
-import { lazy, Suspense } from 'react';
+import { Fragment, lazy, Suspense } from 'react';
 // Typed blocks. Author text is only ever rendered as React text nodes.
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import type { Block, State } from '../../contracts/src/index.ts';
 import type { Controller } from './controller.ts';
 import type { Anchor } from './drafts.ts';
+import {
+  parseInline,
+  parseMarkdown,
+  type InlineNode,
+  type ListBlock,
+  type MarkdownBlock,
+} from './markdown.ts';
 import { assemble, parsePick, standaloneTabDocument } from './preview.ts';
 
 const Board = lazy(() => import('./Board.tsx'));
 export type Target = { anchor: Anchor; where: string; quote: string };
 export type Annotate = (target: Target) => void;
 
-function inline(text: string): ReactNode[] {
-  return text
-    .split(
-      /(`[^`\n]+`|\*\*[^*\n]+\*\*|(?<!\*)\*[^*\n]+\*(?!\*)|(?<!\w)_[^_\n]+_(?!\w)|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g,
-    )
-    .map((part, i) => {
-      if (i % 2 === 0) return part;
-      if (part.startsWith('`')) return <code key={i}>{part.slice(1, -1)}</code>;
-      if (part.startsWith('**')) return <b key={i}>{part.slice(2, -2)}</b>;
-      if ((part.startsWith('*') && part.endsWith('*')) || (part.startsWith('_') && part.endsWith('_')))
-        return <em key={i}>{part.slice(1, -1)}</em>;
-      const split = part.indexOf('](');
-      return (
-        <a key={i} href={part.slice(split + 2, -1)} target="_blank" rel="noreferrer noopener">
-          {part.slice(1, split)}
-        </a>
-      );
-    });
+function renderInlineNodes(nodes: InlineNode[], prefix: string): ReactNode[] {
+  return nodes.map((node, i) => {
+    const key = `${prefix}-${i}`;
+    switch (node.kind) {
+      case 'text':
+        return <Fragment key={key}>{node.value}</Fragment>;
+      case 'code':
+        return <code key={key}>{node.value}</code>;
+      case 'bold':
+        return <b key={key}>{renderInlineNodes(node.children, key)}</b>;
+      case 'em':
+        return <em key={key}>{renderInlineNodes(node.children, key)}</em>;
+      case 'link':
+        return (
+          <a key={key} href={node.href} target="_blank" rel="noreferrer noopener">
+            {renderInlineNodes(node.children, key)}
+          </a>
+        );
+    }
+  });
 }
 
-function linesWithBreaks(lines: string[]): ReactNode[] {
-  return lines.flatMap((line, i) => (i === 0 ? inline(line) : [<br key={`br-${i}`} />, ...inline(line)]));
+function inline(text: string, prefix = 'in'): ReactNode[] {
+  return renderInlineNodes(parseInline(text), prefix);
+}
+
+function linesWithBreaks(lines: string[], prefix: string): ReactNode[] {
+  return lines.flatMap((line, i) =>
+    i === 0
+      ? inline(line, `${prefix}-l0`)
+      : [<br key={`${prefix}-br-${i}`} />, ...inline(line, `${prefix}-l${i}`)],
+  );
+}
+
+function renderList(block: ListBlock, prefix: string): ReactNode {
+  const Tag = block.ordered ? 'ol' : 'ul';
+  return (
+    <Tag
+      className="md-list"
+      key={prefix}
+      start={block.ordered && block.start !== 1 ? block.start : undefined}
+    >
+      {block.items.map((item, idx) => {
+        const itemKey = `${prefix}-i${idx}`;
+        return (
+          <li key={itemKey}>
+            {linesWithBreaks(item.lines, itemKey)}
+            {item.children.map((child, childIdx) => renderList(child, `${itemKey}-c${childIdx}`))}
+          </li>
+        );
+      })}
+    </Tag>
+  );
+}
+
+function renderBlocks(blocks: MarkdownBlock[], prefix: string): ReactNode[] {
+  return blocks.map((block, idx) => {
+    const key = `${prefix}-b${idx}`;
+    switch (block.kind) {
+      case 'code':
+        return (
+          <pre key={key} tabIndex={0}>
+            <code>{block.body}</code>
+          </pre>
+        );
+      case 'heading': {
+        const Tag = block.level <= 2 ? 'h3' : 'h4';
+        return (
+          <Tag key={key} className="md-h">
+            {inline(block.text, key)}
+          </Tag>
+        );
+      }
+      case 'hr':
+        return <hr key={key} className="md-hr" />;
+      case 'blockquote':
+        return (
+          <blockquote key={key} className="md-quote">
+            {renderBlocks(block.blocks, key)}
+          </blockquote>
+        );
+      case 'table':
+        return (
+          <div className={`md-table-wrap${block.headers.length >= 4 ? ' wide' : ''}`} key={key}>
+            <table className="md-table">
+              <thead>
+                <tr>
+                  {block.headers.map((h, c) => (
+                    <th
+                      key={`${key}-h${c}`}
+                      scope="col"
+                      style={block.align[c] ? { textAlign: block.align[c]! } : undefined}
+                    >
+                      {inline(h, `${key}-h${c}`)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {block.rows.map((row, r) => (
+                  <tr key={`${key}-r${r}`}>
+                    {row.map((cell, c) => (
+                      <td
+                        key={`${key}-r${r}-c${c}`}
+                        data-l={block.headers[c]}
+                        style={block.align[c] ? { textAlign: block.align[c]! } : undefined}
+                      >
+                        {inline(cell, `${key}-r${r}-c${c}`)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      case 'list':
+        return renderList(block, key);
+      case 'paragraph':
+        return <p key={key}>{linesWithBreaks(block.lines, key)}</p>;
+    }
+  });
 }
 
 export function Markdown({ source }: { source: string }) {
-  return source.split(/(```[\s\S]*?```)/g).flatMap((chunk, i) => {
-    if (i % 2)
-      return [
-        <pre key={i} tabIndex={0}>
-          <code>{chunk.slice(3, -3).replace(/^[^\n]*\n/, '')}</code>
-        </pre>,
-      ];
-    return chunk
-      .split(/\n{2,}/)
-      .filter((p) => p.trim())
-      .map((para, j) => {
-        const lines = para.split('\n');
-        if (lines.length === 1 && /^#{1,3}\s+/.test(lines[0]!)) {
-          return (
-            <p key={`${i}-${j}`}>
-              <b>{inline(lines[0]!.replace(/^#{1,3}\s+/, ''))}</b>
-            </p>
-          );
-        }
-        if (lines.every((l) => /^\s*[-*] /.test(l)))
-          return (
-            <ul className="md-list" key={`${i}-${j}`}>
-              {lines.map((l, k) => (
-                <li key={k}>{inline(l.replace(/^\s*[-*] /, ''))}</li>
-              ))}
-            </ul>
-          );
-        if (lines.every((l) => /^\s*\d+\.\s+/.test(l)))
-          return (
-            <ol className="md-list" key={`${i}-${j}`}>
-              {lines.map((l, k) => (
-                <li key={k}>{inline(l.replace(/^\s*\d+\.\s+/, ''))}</li>
-              ))}
-            </ol>
-          );
-        return <p key={`${i}-${j}`}>{linesWithBreaks(lines)}</p>;
-      });
-  });
+  return <>{renderBlocks(parseMarkdown(source), 'md')}</>;
 }
 
 function useBlob(controller: Controller, digest: string | undefined) {

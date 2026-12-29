@@ -69,6 +69,9 @@ test('one question, modal annotation, retry after lost reply, listener and revis
     await row.locator('input[type=radio]').first().check();
     await row.locator('textarea').fill('Show three');
     await row.locator('[data-action=queue]').click();
+    await expect(row.locator('.q-h')).toHaveAttribute('aria-expanded', 'false');
+    await row.locator('.q-h').click();
+    await expect(row.locator('textarea')).toHaveValue('Show three');
     await row.locator('textarea').fill('Show five');
     await expect(row.locator('[data-action=queue]')).toHaveText('Update queue');
     await row.locator('[data-action=queue]').click();
@@ -156,10 +159,21 @@ test('one question, modal annotation, retry after lost reply, listener and revis
     await expect(markRead).toBeVisible();
     const next = JSON.parse(readFileSync(file, 'utf8'));
     next.summary = 'History retained.';
+    next.documents[0].blocks[0].markdown = 'Keep five previous revisions.';
     writeFileSync(file, JSON.stringify(next));
     const revised = run('revise', '--base', '1', '--handle', work.handle, '--', file);
     expect(revised.revision).toBe(2);
     await expect(page.locator('#revision')).toBeVisible();
+    await page.locator('#obClose').click();
+    await page.locator('#revision').selectOption('2');
+    await expect(page.locator('#block-history')).toContainText('Keep five previous revisions.');
+    if (phone && (await page.locator('#sheetBar').isVisible())) await page.locator('#sheetBar').click();
+    const later = page.locator('[data-g="later"]');
+    if ((await later.getAttribute('aria-expanded')) === 'false') await later.click();
+    const approval = page.locator('[data-question="approve"]');
+    if ((await approval.locator('.q-h').getAttribute('aria-expanded')) === 'false')
+      await approval.locator('.q-h').click();
+    await expect(approval.getByRole('button', { name: 'Approve…' })).toBeEnabled();
     expect(errors).toEqual([]);
   } finally {
     await page.close();
@@ -428,6 +442,143 @@ test('multi-prototype tab shows count badge, dropdown selector, expanded frame, 
     await expect(popup.locator('script')).toHaveCount(0);
     expect(await popup.evaluate(() => window.opener === null && document.referrer === '')).toBe(true);
     await popup.close();
+    expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+    await host.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Markdown tables and nested lists survive re-renders without duplication, and Queue answer auto-advances', async ({
+  context,
+}) => {
+  const root = mkdtempSync(join(tmpdir(), 'ps-md-adv-'));
+  const { startHost } = await import('../../packages/host/src/index.ts');
+  const { mkdirSync } = await import('node:fs');
+  const home = join(root, 'state');
+  mkdirSync(home, { mode: 0o700 });
+  const host = await startHost({ root: home, port: 0 });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    const packet = JSON.parse(readFileSync('docs/tech/packet.example.json', 'utf8'));
+    packet.assets = [];
+    packet.documents = [
+      {
+        id: 'doc',
+        title: 'Rendering & Questions',
+        sources: [],
+        blocks: [
+          {
+            id: 'prose-md',
+            kind: 'prose',
+            markdown: [
+              '### Contract table',
+              '',
+              '| Principal | Action | Scope | Enforcement |',
+              '| --- | --- | --- | --- |',
+              '| CLI | `open --bind-source` | Single epoch | Fail-closed IPC |',
+              '| Browser | `POST /reconnect` | Active review | Fixed message |',
+              '',
+              '- **Verified live `orca agent show` envelope:** matches.',
+              '- **Caught two gaps:**',
+              '  1. **Scratch-dir mismatch:** `source.workspaceId` vs `ORCA_CHAT_SCRATCH_DIR`',
+              '  2. **Terminal routing:** `orca orchestration send`',
+              '- **Checked quoting:** safe.',
+            ].join('\n'),
+          },
+        ],
+      },
+    ];
+    packet.questions = [
+      {
+        id: 'Q1',
+        kind: 'single',
+        prompt: 'First blocking question',
+        why: 'Need answer 1',
+        context: 'prose-md',
+        required: true,
+        custom: false,
+        options: [
+          { value: 'a', label: 'Option A', consequence: 'Picks A' },
+          { value: 'a2', label: 'Option A2', consequence: 'Picks A2' },
+        ],
+      },
+      {
+        id: 'Q2',
+        kind: 'single',
+        prompt: 'Second blocking question',
+        why: 'Need answer 2',
+        context: 'prose-md',
+        required: true,
+        custom: false,
+        options: [
+          { value: 'b', label: 'Option B', consequence: 'Picks B' },
+          { value: 'b2', label: 'Option B2', consequence: 'Picks B2' },
+        ],
+      },
+      {
+        id: 'Q3',
+        kind: 'single',
+        prompt: 'Optional later question',
+        why: 'Can wait',
+        context: 'prose-md',
+        required: false,
+        custom: false,
+        options: [
+          { value: 'c', label: 'Option C', consequence: 'Picks C' },
+          { value: 'c2', label: 'Option C2', consequence: 'Picks C2' },
+        ],
+      },
+    ];
+    const path = join(root, 'test.json');
+    writeFileSync(path, JSON.stringify(packet));
+    const { url } = await host.invoke('open', { path, workspace: root, watch: false });
+
+    await page.goto(url);
+    const block = page.locator('[data-block="prose-md"]');
+    // Real GFM table rendered with 4 columns and wide breakout wrapper; zero raw pipe delimiters.
+    await expect(block.locator('.md-table-wrap.wide table.md-table')).toBeVisible();
+    await expect(block.locator('table.md-table thead th')).toHaveCount(4);
+    await expect(block.locator('table.md-table tbody tr')).toHaveCount(2);
+    await expect(block.locator('table.md-table tbody td[data-l="Principal"]').first()).toBeVisible();
+    await expect(block).not.toContainText('| --- |');
+
+    // Nested mixed list with bold+inline-code rendered cleanly.
+    await expect(block.locator('ul.md-list ol.md-list li')).toHaveCount(2);
+    await expect(block.locator('b code').first()).toHaveText('orca agent show');
+
+    // Queue Q1 -> automatically collapses Q1 and opens Q2!
+    if ((page.viewportSize()?.width ?? 1280) < 761 && (await page.locator('#sheetBar').isVisible())) {
+      await page.locator('#sheetBar').click();
+    }
+    const q1 = page.locator('[data-question="Q1"]');
+    const q2 = page.locator('[data-question="Q2"]');
+    const q3 = page.locator('[data-question="Q3"]');
+    if (!(await q1.locator('input[type=radio]').first().isVisible())) await q1.locator('.q-h').click();
+    await q1.locator('input[type=radio]').first().check();
+    await q1.locator('[data-action="queue"]').click();
+    await expect(q1.locator('.q-b')).toHaveCount(0);
+    await expect(q2.locator('.q-b')).toBeVisible();
+
+    // Queue Q2 -> automatically collapses Q2, expands Can wait, and opens Q3!
+    await q2.locator('input[type=radio]').first().check();
+    await q2.locator('[data-action="queue"]').click();
+    await expect(q2.locator('.q-b')).toHaveCount(0);
+    await expect(q3.locator('.q-b')).toBeVisible();
+
+    // Queue Q3 -> collapses cleanly with no active question left open.
+    await q3.locator('input[type=radio]').first().check();
+    await q3.locator('[data-action="queue"]').click();
+    await expect(q3.locator('.q-b')).toHaveCount(0);
+
+    // After multiple React re-renders, verify zero duplicate-key DOM corruption in the nested list!
+    const text = (await block.textContent()) ?? '';
+    expect(text.match(/Scratch-dir mismatch/g)?.length).toBe(1);
+    expect(text.match(/Terminal routing/g)?.length).toBe(1);
+    expect(text.match(/Checked quoting/g)?.length).toBe(1);
     expect(errors).toEqual([]);
   } finally {
     await page.close();
