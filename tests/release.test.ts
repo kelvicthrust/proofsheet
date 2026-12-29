@@ -347,6 +347,50 @@ describe('publish-release-npm', () => {
     return { dir, pkgPath, tarballBytes, integrity: tarballIntegrity(tarballBytes) };
   }
 
+  it('ignores build metadata for ordering and validates numeric prerelease identifiers', () => {
+    const check = (latest: string) =>
+      checkLatestTag('proofsheet-cli', { 'dist-tags': { latest }, versions: {} }, '0.1.0');
+    for (const tag of ['0.1.0+001', '0.1.0-0.01a+build.002']) assert.equal(check(tag), tag);
+    assert.throws(() => check('0.2.0-rc.1+001'), /Refusing to promote/);
+    for (const tag of ['', '0.1.0-00', '0.1.0-rc.01+build', '0.1.0+build..1']) {
+      assert.throws(() => check(tag), /Unexpected npm latest tag version/, tag);
+    }
+  });
+
+  it('rejects malformed latest before publishing and again before promotion', async () => {
+    const fx = makeFixture();
+    try {
+      for (const latest of [null, ['0.1.0'], '', '0.1.0-rc.01']) {
+        for (const retry of [false, true]) {
+          const calls: string[][] = [];
+          let downloaded = false;
+          await assert.rejects(
+            publishReleaseNpm('0.1.0', fx.dir, {
+              packageJsonPath: fx.pkgPath,
+              log: () => {},
+              runNpm: (args) => calls.push(args),
+              fetchImpl: async (input) => {
+                if (String(input).includes('/-/')) {
+                  downloaded = true;
+                  return new Response(fx.tarballBytes);
+                }
+                return Response.json({
+                  'dist-tags': { latest: retry && !downloaded ? '0.0.0-stage' : latest },
+                  versions: retry ? { '0.1.0': { dist: { integrity: fx.integrity } } } : {},
+                });
+              },
+            }),
+            /Unexpected npm latest tag version/,
+          );
+          assert.equal(downloaded, retry);
+          assert.deepEqual(calls, []);
+        }
+      }
+    } finally {
+      rmSync(fx.dir, { recursive: true, force: true });
+    }
+  });
+
   it('resumes @next only after verifying downloaded bytes and rechecking latest', async () => {
     const fx = makeFixture();
     try {
