@@ -5,7 +5,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, writeFileSync, renameSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { canonical, fail } from '../../contracts/src/index.ts';
-import { defaultHostId, pickupConfigPath, readPickupFile } from '../../host/src/pickup/config.ts';
+import {
+  defaultHostId,
+  detectCallerFromEnv,
+  loadPickupConfig,
+  pickupConfigPath,
+  readPickupFile,
+} from '../../host/src/pickup/config.ts';
 import { checkBinary } from '../../host/src/pickup/exec.ts';
 import { isToken } from '../../host/src/pickup/providers.ts';
 
@@ -168,7 +174,7 @@ export function runSetup(options: {
   return { ...summary, confirmation, applied: true };
 }
 
-function detectOrcaBinary(env: NodeJS.ProcessEnv): string {
+function tryDetectOrcaBinary(env: NodeJS.ProcessEnv): string | undefined {
   const candidates = [
     env.ORCA_CLI_COMMAND?.trim(),
     '/Applications/Orca.app/Contents/Resources/bin/orca',
@@ -181,7 +187,232 @@ function detectOrcaBinary(env: NodeJS.ProcessEnv): string {
       // Keep checking remaining candidates.
     }
   }
+  return undefined;
+}
+
+function detectOrcaBinary(env: NodeJS.ProcessEnv): string {
+  const found = tryDetectOrcaBinary(env);
+  if (found) return found;
   fail(422, 'binary', 'Could not locate a verified Orca CLI binary. Pass --bin /absolute/path/to/orca.');
+}
+
+export type DetectedPickupHarness = {
+  harness: PickupHarness | 'orcaTerminal';
+  setupHarness: PickupHarness;
+  surface: 'orca-chat' | 'orca-terminal' | 'paseo' | 'terminal-mailbox' | 'terminal-next-turn' | 'custom';
+  id?: string;
+  configured: boolean;
+  binary?: string;
+  needsBinaryPath: boolean;
+  previewCommand: string | null;
+};
+
+export type PickupDetectResult = {
+  kind: 'pickup';
+  action: 'detect';
+  disabled: boolean;
+  file: string;
+  configured: boolean;
+  configuredHarnesses: string[];
+  serviceRunning: boolean;
+  servicePickupConfigured: boolean;
+  restartRequired: boolean;
+  detected: DetectedPickupHarness[];
+  recommended: {
+    harness: PickupHarness;
+    surface: DetectedPickupHarness['surface'];
+    binary?: string;
+    needsBinaryPath: boolean;
+    previewCommand: string;
+  } | null;
+  status: 'disabled' | 'ready' | 'restart_required' | 'setup_available' | 'ambiguous' | 'none';
+};
+
+/**
+ * Strictly read-only inspection of the current caller harness and host pickup
+ * configuration. Never writes files and never returns raw session IDs or tokens.
+ */
+export function detectPickupSetup(options: {
+  root: string;
+  env: NodeJS.ProcessEnv;
+  cwd: string;
+  serviceRunning?: boolean;
+  servicePickupConfigured?: boolean;
+}): PickupDetectResult {
+  const file = pickupConfigPath(options.root, options.env);
+  const serviceRunning = Boolean(options.serviceRunning);
+  const servicePickupConfigured = Boolean(options.servicePickupConfigured);
+  const disabled = options.env.PROOFSHEET_PICKUP?.trim().toLowerCase() === 'off';
+  if (disabled) {
+    return {
+      kind: 'pickup',
+      action: 'detect',
+      disabled: true,
+      file,
+      configured: false,
+      configuredHarnesses: [],
+      serviceRunning,
+      servicePickupConfigured,
+      restartRequired: false,
+      detected: [],
+      recommended: null,
+      status: 'disabled',
+    };
+  }
+
+  const config = loadPickupConfig(options.root, options.env);
+  const configuredHarnesses: string[] = [];
+  if (config?.orca) configuredHarnesses.push('orca');
+  if (config?.orcaTerminal) configuredHarnesses.push('orcaTerminal');
+  if (config?.paseo) configuredHarnesses.push('paseo');
+  if (config?.mailbox) configuredHarnesses.push('mailbox');
+  if (config?.nextTurn) configuredHarnesses.push('nextTurn');
+  if (config?.custom) {
+    for (const id of Object.keys(config.custom).sort()) configuredHarnesses.push(`custom:${id}`);
+  }
+  const configured = configuredHarnesses.length > 0;
+  const restartRequired = configured && serviceRunning && !servicePickupConfigured;
+
+  const caller = detectCallerFromEnv(options.env, config, options.cwd);
+  const detected: DetectedPickupHarness[] = [];
+  const orcaBin = config?.orca?.bin ?? config?.orcaTerminal?.bin ?? tryDetectOrcaBinary(options.env);
+
+  if (caller.orca) {
+    const isConfigured = Boolean(config?.orca);
+    const needsBinaryPath = !isConfigured && !orcaBin;
+    detected.push({
+      harness: 'orca',
+      setupHarness: 'orca',
+      surface: 'orca-chat',
+      configured: isConfigured,
+      ...(orcaBin ? { binary: orcaBin } : {}),
+      needsBinaryPath,
+      previewCommand: isConfigured
+        ? null
+        : needsBinaryPath
+          ? 'proofsheet setup pickup --harness orca --bin /absolute/path/to/orca'
+          : 'proofsheet setup pickup --harness orca',
+    });
+  }
+
+  if (caller.paseo) {
+    const isConfigured = Boolean(config?.paseo);
+    detected.push({
+      harness: 'paseo',
+      setupHarness: 'paseo',
+      surface: 'paseo',
+      configured: isConfigured,
+      ...(config?.paseo?.bin ? { binary: config.paseo.bin } : {}),
+      needsBinaryPath: !isConfigured,
+      previewCommand: isConfigured
+        ? null
+        : 'proofsheet setup pickup --harness paseo --bin /absolute/path/to/paseo',
+    });
+  }
+
+  if (caller.terminal) {
+    const isOrcaTerminal =
+      Boolean(options.env.ORCA_TERMINAL_HANDLE?.trim()) &&
+      !options.env.PROOFSHEET_TERMINAL_CONVERSATION_ID?.trim();
+    if (isOrcaTerminal) {
+      const isConfigured = Boolean(config?.orca || config?.orcaTerminal);
+      const needsBinaryPath = !isConfigured && !orcaBin;
+      detected.push({
+        harness: 'orcaTerminal',
+        setupHarness: 'orca',
+        surface: 'orca-terminal',
+        configured: isConfigured,
+        ...(orcaBin ? { binary: orcaBin } : {}),
+        needsBinaryPath,
+        previewCommand: isConfigured
+          ? null
+          : needsBinaryPath
+            ? 'proofsheet setup pickup --harness orca --bin /absolute/path/to/orca'
+            : 'proofsheet setup pickup --harness orca',
+      });
+    } else if (caller.terminal.capability) {
+      const isConfigured = Boolean(config?.nextTurn);
+      detected.push({
+        harness: 'nextTurn',
+        setupHarness: 'nextTurn',
+        surface: 'terminal-next-turn',
+        configured: isConfigured,
+        ...(config?.nextTurn?.bin ? { binary: config.nextTurn.bin } : {}),
+        needsBinaryPath: !isConfigured,
+        previewCommand: isConfigured
+          ? null
+          : 'proofsheet setup pickup --harness nextTurn --bin /absolute/path/to/adapter',
+      });
+    } else {
+      const isConfigured = Boolean(config?.mailbox);
+      detected.push({
+        harness: 'mailbox',
+        setupHarness: 'mailbox',
+        surface: 'terminal-mailbox',
+        configured: isConfigured,
+        ...(config?.mailbox?.bin ? { binary: config.mailbox.bin } : {}),
+        needsBinaryPath: !isConfigured,
+        previewCommand: isConfigured
+          ? null
+          : 'proofsheet setup pickup --harness mailbox --bin /absolute/path/to/adapter',
+      });
+    }
+  }
+
+  if (caller.custom) {
+    for (const match of caller.custom) {
+      const route = config?.custom?.[match.id];
+      detected.push({
+        harness: 'custom',
+        setupHarness: 'custom',
+        surface: 'custom',
+        id: match.id,
+        configured: Boolean(route),
+        ...(route?.bin ? { binary: route.bin } : {}),
+        needsBinaryPath: false,
+        previewCommand: null,
+      });
+    }
+  }
+
+  let status: PickupDetectResult['status'];
+  let recommended: PickupDetectResult['recommended'] = null;
+  if (detected.length > 1) {
+    status = 'ambiguous';
+  } else if (detected.length === 0) {
+    status = 'none';
+  } else {
+    const only = detected[0]!;
+    if (!only.configured && only.previewCommand) {
+      status = 'setup_available';
+      recommended = {
+        harness: only.setupHarness,
+        surface: only.surface,
+        ...(only.binary ? { binary: only.binary } : {}),
+        needsBinaryPath: only.needsBinaryPath,
+        previewCommand: only.previewCommand,
+      };
+    } else if (restartRequired) {
+      status = 'restart_required';
+    } else {
+      status = 'ready';
+    }
+  }
+
+  return {
+    kind: 'pickup',
+    action: 'detect',
+    disabled: false,
+    file,
+    configured,
+    configuredHarnesses,
+    serviceRunning,
+    servicePickupConfigured,
+    restartRequired,
+    detected,
+    recommended,
+    status,
+  };
 }
 
 export function runPickupSetup(options: {

@@ -75,8 +75,8 @@ Manage
   backup   --out DIR                       create a verified SQLite + blob backup
   restore  --from DIR [--to STATE_DIR] [--rotate-identity] [--confirm HASH]
   update   [--check]                       check installed version and protocol
-  setup    hooks|plugin|pickup --harness NAME [--target DIR] [--bin PATH]
-           [--id NAME --env VAR --label TEXT] [--host-id NAME] [--undo] [--confirm HASH]
+  setup    hooks|plugin|pickup (--detect | --harness NAME [--target DIR] [--bin PATH]
+           [--id NAME --env VAR --label TEXT] [--host-id NAME] [--undo] [--confirm HASH])
   unbind   --review ID
   pickup   --review ID --input FILE|-      check or claim a next-turn terminal ticket
   server   [--port N]                      run the service in the foreground
@@ -141,6 +141,7 @@ const OPTIONS = {
   'no-gate': { type: 'boolean' },
   'rotate-identity': { type: 'boolean' },
   check: { type: 'boolean' },
+  detect: { type: 'boolean' },
   undo: { type: 'boolean' },
   public: { type: 'boolean' },
   private: { type: 'boolean' },
@@ -200,7 +201,7 @@ const COMMANDS: Record<string, Flag[]> = {
   backup: ['out'],
   restore: ['from', 'to', 'rotate-identity', 'confirm'],
   update: ['check'],
-  setup: ['harness', 'target', 'bin', 'id', 'env', 'label', 'host-id', 'undo', 'confirm'],
+  setup: ['detect', 'harness', 'target', 'bin', 'id', 'env', 'label', 'host-id', 'undo', 'confirm'],
   unbind: LOCATOR,
   pickup: [...LOCATOR, 'input'],
   server: ['port'],
@@ -440,7 +441,31 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
   }
   if (command === 'setup') {
     if (source === 'pickup') {
-      if (!values.harness) throw usage('setup pickup requires --harness orca|paseo|mailbox|nextTurn|custom');
+      if (values.detect) {
+        if (
+          values.harness ||
+          values.bin ||
+          values.id ||
+          values.env ||
+          values.label ||
+          values['host-id'] ||
+          values.undo ||
+          values.confirm ||
+          values.target
+        ) {
+          throw usage('--detect cannot be combined with setup mutation flags');
+        }
+        const [{ detectPickupSetup }, service] = await Promise.all([import('./setup.ts'), findService(root)]);
+        return detectPickupSetup({
+          root,
+          env: io.env,
+          cwd: io.cwd,
+          serviceRunning: Boolean(service),
+          servicePickupConfigured: Boolean(service?.info.pickupConfigured),
+        });
+      }
+      if (!values.harness)
+        throw usage('setup pickup requires --detect or --harness orca|paseo|mailbox|nextTurn|custom');
       const { runPickupSetup } = await import('./setup.ts');
       return runPickupSetup({
         root,
@@ -455,6 +480,7 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
         confirm: values.confirm,
       });
     }
+    if (values.detect) throw usage('--detect only applies to setup pickup');
     if (source !== 'hooks' && source !== 'plugin')
       throw usage('Specify `setup hooks`, `setup plugin` or `setup pickup`');
     if (!values.harness || !values.target) throw usage('setup requires --harness NAME and --target DIR');

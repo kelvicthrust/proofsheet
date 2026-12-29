@@ -68,6 +68,17 @@ Send the owner the link and the resume message. The link works once and expires
 30 minutes after it was issued. `proofsheet link --review ID` issues another
 and revokes earlier unused ones.
 
+If `open --json` reports `recontact.mode === "copy"`, run the read-only
+`proofsheet setup pickup --detect --json` check once. When
+`status === "setup_available"`, offer once to run the one-time pickup setup for
+the detected harness (`recommended.previewCommand`), explaining that automatic
+pickup may start a model turn and use model credit; apply `--confirm <hash>`
+(and `proofsheet stop` if `serviceRunning` is true) only after the owner says
+yes. When `status === "restart_required"`, let the owner know `proofsheet stop`
+will load the saved `pickup.json`. When `status` is `"disabled"`, `"none"`, or
+`"ambiguous"`, stay on bounded `poll` and the copyable resume message without
+asking again.
+
 For a delayed review, stop here. For an interactive one, read
 [Feedback](feedback.md).
 

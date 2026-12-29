@@ -756,3 +756,127 @@ test('Orca send normalization accepts real nested chat receipts and rejects mism
     requestId: 'req-8',
   });
 });
+
+test('setup pickup --detect inspects harness context read-only without leaking session IDs', async (t) => {
+  const { existsSync, writeFileSync } = await import('node:fs');
+  const { detectPickupSetup, runPickupSetup } = await import('../packages/cli/src/setup.ts');
+  const base = mkdtempSync(join(tmpdir(), 'ps-detect-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const root = join(base, 'uncreated-home');
+  const fakeBin = join(base, 'fake-orca');
+  writeFileSync(fakeBin, '#!/bin/sh\necho "{}"\n', { mode: 0o700 });
+
+  // 1. Orca Chat unconfigured -> setup_available, zero disk writes, zero session ID leakage.
+  const secretSession = 'secret-orca-session-999';
+  const orcaChat = detectPickupSetup({
+    root,
+    cwd: base,
+    env: { ORCA_AGENT_SESSION_ID: secretSession, ORCA_CLI_COMMAND: fakeBin },
+  });
+  assert.equal(existsSync(root), false);
+  assert.equal(orcaChat.status, 'setup_available');
+  assert.equal(orcaChat.configured, false);
+  assert.equal(orcaChat.recommended?.harness, 'orca');
+  assert.equal(orcaChat.recommended?.surface, 'orca-chat');
+  assert.equal(orcaChat.recommended?.binary, fakeBin);
+  assert.equal(orcaChat.recommended?.needsBinaryPath, false);
+  assert.equal(orcaChat.recommended?.previewCommand, 'proofsheet setup pickup --harness orca');
+  assert.equal(JSON.stringify(orcaChat).includes(secretSession), false);
+
+  // 2. Orca Terminal unconfigured -> recommends --harness orca (same adapter covers both).
+  const secretTerm = 'term_secret_handle_888';
+  const orcaTerm = detectPickupSetup({
+    root,
+    cwd: base,
+    env: { ORCA_TERMINAL_HANDLE: secretTerm, ORCA_CLI_COMMAND: fakeBin },
+  });
+  assert.equal(orcaTerm.status, 'setup_available');
+  assert.equal(orcaTerm.recommended?.harness, 'orca');
+  assert.equal(orcaTerm.recommended?.surface, 'orca-terminal');
+  assert.equal(JSON.stringify(orcaTerm).includes(secretTerm), false);
+
+  // 3. Apply setup pickup --harness orca -> both Orca Chat & Orca Terminal become ready (or restart_required).
+  const preview = runPickupSetup({ root, env: { ORCA_CLI_COMMAND: fakeBin }, harness: 'orca' });
+  runPickupSetup({
+    root,
+    env: { ORCA_CLI_COMMAND: fakeBin },
+    harness: 'orca',
+    confirm: preview.confirmation,
+  });
+  const readyChat = detectPickupSetup({
+    root,
+    cwd: base,
+    env: { ORCA_AGENT_SESSION_ID: secretSession },
+    serviceRunning: true,
+    servicePickupConfigured: true,
+  });
+  assert.equal(readyChat.status, 'ready');
+  assert.equal(readyChat.configured, true);
+  assert.deepEqual(readyChat.configuredHarnesses, ['orca']);
+  assert.equal(readyChat.recommended, null);
+
+  const needsRestart = detectPickupSetup({
+    root,
+    cwd: base,
+    env: { ORCA_TERMINAL_HANDLE: secretTerm },
+    serviceRunning: true,
+    servicePickupConfigured: false,
+  });
+  assert.equal(needsRestart.status, 'restart_required');
+  assert.equal(needsRestart.restartRequired, true);
+  assert.equal(needsRestart.recommended, null);
+
+  // 4. Paseo & terminal next-turn / mailbox detection.
+  const paseo = detectPickupSetup({
+    root,
+    cwd: base,
+    env: { PASEO_CONVERSATION_ID: 'secret-paseo-777' },
+  });
+  assert.equal(paseo.status, 'setup_available');
+  assert.equal(paseo.recommended?.harness, 'paseo');
+  assert.equal(paseo.recommended?.needsBinaryPath, true);
+  assert.equal(JSON.stringify(paseo).includes('secret-paseo-777'), false);
+
+  const nextTurn = detectPickupSetup({
+    root,
+    cwd: base,
+    env: {
+      PROOFSHEET_TERMINAL_CONVERSATION_ID: 'term-conv-1',
+      PROOFSHEET_TERMINAL_CAPABILITY: 'cap-secret-1',
+    },
+  });
+  assert.equal(nextTurn.status, 'setup_available');
+  assert.equal(nextTurn.recommended?.harness, 'nextTurn');
+  assert.equal(JSON.stringify(nextTurn).includes('cap-secret-1'), false);
+
+  const mailbox = detectPickupSetup({
+    root,
+    cwd: base,
+    env: { PROOFSHEET_TERMINAL_CONVERSATION_ID: 'term-conv-2' },
+  });
+  assert.equal(mailbox.status, 'setup_available');
+  assert.equal(mailbox.recommended?.harness, 'mailbox');
+
+  // 5. Multiple competing harnesses fail closed as ambiguous; opt-out returns disabled; plain client returns none.
+  const ambiguous = detectPickupSetup({
+    root,
+    cwd: base,
+    env: { ORCA_AGENT_SESSION_ID: secretSession, PASEO_CONVERSATION_ID: 'secret-paseo-777' },
+  });
+  assert.equal(ambiguous.status, 'ambiguous');
+  assert.equal(ambiguous.recommended, null);
+  assert.equal(ambiguous.detected.length, 2);
+
+  const disabled = detectPickupSetup({
+    root,
+    cwd: base,
+    env: { PROOFSHEET_PICKUP: 'off', ORCA_AGENT_SESSION_ID: secretSession },
+  });
+  assert.equal(disabled.status, 'disabled');
+  assert.equal(disabled.disabled, true);
+  assert.equal(disabled.recommended, null);
+
+  const plainClient = detectPickupSetup({ root, cwd: base, env: {} });
+  assert.equal(plainClient.status, 'none');
+  assert.equal(plainClient.recommended, null);
+});
