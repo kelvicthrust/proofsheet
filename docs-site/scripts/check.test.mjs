@@ -211,10 +211,19 @@ test('a symlink cannot be included as a public file', (t) => {
     /copy.html: unexpected link/);
 });
 
-test('Proofsheet site.policy.json privateText denylist blocks private hosts, credentials, and paths', (t) => {
+test('Proofsheet site.policy.json targets public GitHub Pages and private mode still blocks leaks', (t) => {
   const realPolicy = JSON.parse(readFileSync(new URL('../site.policy.json', import.meta.url), 'utf8'));
-  const singlePagePolicy = {
+  assert.equal(realPolicy.repositoryVisibility, 'public');
+  assert.equal(realPolicy.indexing, 'listed');
+  assert.equal(realPolicy.base, '/proofsheet');
+  assert.equal(realPolicy.siteUrl, 'https://kelvicthrust.github.io');
+  assert.deepEqual(realPolicy.privateText, []);
+
+  const privatePolicy = {
     ...realPolicy,
+    repositoryVisibility: 'private',
+    indexing: 'unlisted',
+    privateText: ['private-fixture-token'],
     pages: ['index.html', '404.html'],
     publicFiles: ['favicon.svg'],
   };
@@ -229,7 +238,7 @@ test('Proofsheet site.policy.json privateText denylist blocks private hosts, cre
       join(dist, 'index.html'),
       `<!doctype html><html><head><meta name="robots" content="noindex,nofollow"></head><body><main><p>${leaked}</p></main></body></html>`,
     );
-    const problems = check(dist, singlePagePolicy);
+    const problems = check(dist, privatePolicy);
     assert.match(problems.join('\n'), /private text/, `Expected privateText gate to reject ${leaked}`);
   }
 });

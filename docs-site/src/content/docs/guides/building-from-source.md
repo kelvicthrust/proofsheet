@@ -3,7 +3,7 @@ title: Building from Source
 description: Build Proofsheet from a repository checkout with Node 26.15 and pnpm, run the bundled field-guide example, and exercise the manual CLI loop and test suites.
 ---
 
-Most users should install the `/proofsheet` agent skill as shown in the [Quickstart](../quickstart/) and let `npx -y proofsheet-cli` handle the CLI automatically. Use this guide if you are contributing to Proofsheet, verifying a pre-release checkout, or running the manual CLI loop locally.
+Most users should install the `/proofsheet` agent skill as shown in the [Quickstart](../quickstart/) and let `npx -y proofsheet-cli` handle the CLI automatically. Use this guide if you are contributing to Proofsheet, hacking on a local checkout, or running the manual CLI loop locally.
 
 ## Prerequisites
 
