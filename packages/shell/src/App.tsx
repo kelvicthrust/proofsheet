@@ -13,6 +13,7 @@ import type { Block } from '../../contracts/src/index.ts';
 import { BlockView, Preview, rangeTarget, type Target } from './content.tsx';
 import { createController, type Controller, type Snapshot } from './controller.ts';
 import { newDraft, type Anchor, type Draft } from './drafts.ts';
+import { Gate, ProofsheetMark } from './Gate.tsx';
 import { clipScalar, domOutline, normalizeTitle } from './outline.ts';
 import { Outbox, resumeMessage } from './outbox.tsx';
 import { Editor, groupOf, NotesPane, questionKey, QuestionsPane } from './rail.tsx';
@@ -27,40 +28,12 @@ export function ReviewRoute({ grant }: { grant: string | null }) {
   useEffect(() => controller.start(), [controller]);
   if (snap.phase === 'ready' && snap.state) return <Shell key={review} controller={controller} snap={snap} />;
   return (
-    <main className="gate">
-      <h1>Proofsheet</h1>
-      {snap.phase === 'loading' && <p role="status">Opening the review…</p>}
-      {snap.phase === 'pair' && (
-        <>
-          <p role="alert">{snap.problem}</p>
-          <p>
-            Request a fresh sign-in link for this review. On the agent’s computer run{' '}
-            <code>proofsheet link --review {review}</code>. Saved feedback and unsent drafts are kept.
-          </p>
-        </>
-      )}
-      {snap.phase === 'error' && (
-        <>
-          <p role="alert">{snap.problem}</p>
-          <p>
-            Unsent work stays on this device. If the host is down, ask the agent to run{' '}
-            <code>proofsheet resume --review {review}</code>.
-          </p>
-          <p>
-            <button type="button" className="btn" onClick={controller.actions.check}>
-              Try again
-            </button>{' '}
-            <button
-              type="button"
-              className="btn alt"
-              onClick={() => void navigator.clipboard?.writeText(resumeMessage(review))}
-            >
-              Copy resume message
-            </button>
-          </p>
-        </>
-      )}
-    </main>
+    <Gate
+      review={review}
+      phase={snap.phase === 'ready' ? 'loading' : snap.phase}
+      problem={snap.problem}
+      retry={controller.actions.check}
+    />
   );
 }
 
@@ -355,8 +328,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   const urgent = outstanding.filter((q) => q.required);
   const notes = drafts.filter((d) => d.key.startsWith('n:')).length;
   const unsent =
-    drafts.filter((d) => d.queued).length +
-    (snap.messageSaved && (snap.message.text.trim() || snap.message.files?.length) ? 1 : 0);
+    drafts.filter((d) => d.queued).length + (snap.message.text.trim() || snap.message.files?.length ? 1 : 0);
   // Draft notes stay findable at the passage they are anchored to.
   const pins = (block: string) =>
     Object.values(snap.drafts)
@@ -381,6 +353,35 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
           ),
       );
   const stuck = snap.pending && snap.delivery !== 'sending';
+  const openReceived = state.openItems.filter((i) => i.status === 'received').length;
+  const openAcked = state.openItems.filter((i) => i.status === 'acknowledged').length;
+  const awaitingAgent = openReceived + openAcked;
+  const agentWorking = state.presence.listener === 'busy' && awaitingAgent > 0;
+  const activity: 'sending' | 'retry' | 'working' | 'waiting' | 'replied' | 'idle' = stuck
+    ? 'retry'
+    : snap.pending
+      ? 'sending'
+      : !snap.online || snap.parked
+        ? 'idle'
+        : agentWorking
+          ? 'working'
+          : awaitingAgent > 0
+            ? 'waiting'
+            : state.unreadCount > 0
+              ? 'replied'
+              : 'idle';
+  const activityLabel =
+    activity === 'retry'
+      ? 'Delivery needs retry'
+      : activity === 'sending'
+        ? 'Sending feedback…'
+        : activity === 'working'
+          ? 'Agent working…'
+          : activity === 'waiting'
+            ? `Sent · waiting for agent (${awaitingAgent})`
+            : activity === 'replied'
+              ? `Agent replied (${state.unreadCount} unread)`
+              : '';
   const activeContext = packet.questions.find((q) => q.id === active);
 
   const editDraft = (draft: Draft) => {
@@ -465,19 +466,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
       </nav>
       <header className="top">
         <span className="logo">
-          <svg viewBox="0 0 22 22" width="22" height="22" role="img" aria-label="Proofsheet">
-            <path d="M3.5 2.5h15v17h-15z" fill="#fff" stroke="#141a2b" strokeWidth="1.5" />
-            <rect
-              x="6.2"
-              y="5.4"
-              width="9.6"
-              height="5.4"
-              rx="1.2"
-              fill="#d9e0fd"
-              stroke="#2b40cf"
-              strokeWidth="1.4"
-            />
-          </svg>
+          <ProofsheetMark size={24} />
         </span>
         <span id="example" title={packet.title}>
           {packet.title}
@@ -508,12 +497,32 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
                 aria-current={surface === name ? 'page' : undefined}
                 onClick={() => setSurface(name)}
               >
-                {name === 'document' ? 'Document' : 'Prototype'}
+                {name === 'document' ? (
+                  'Document'
+                ) : (
+                  <>
+                    Prototype
+                    {previews.length > 1 && <span className="tab-n">{previews.length}</span>}
+                  </>
+                )}
               </button>
             ))}
           </nav>
         )}
         <span className="brk" />
+        {activity !== 'idle' && (
+          <button
+            type="button"
+            className="live-pill"
+            id="activityPill"
+            data-k={activity}
+            popoverTarget="outbox"
+            aria-label={activityLabel}
+          >
+            <span className="ob-dot" data-k={activity} aria-hidden="true" />
+            <span>{activityLabel}</span>
+          </button>
+        )}
         <button
           type="button"
           className="tool"
@@ -745,17 +754,23 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
           {current && (
             <div className="proto">
               {previews.length > 1 && (
-                <div className="seg" role="group" aria-label="Version">
-                  {previews.map((p) => (
-                    <button
-                      type="button"
-                      key={p.id}
-                      aria-pressed={p.id === current.id}
-                      onClick={() => setPreview(p.id)}
-                    >
-                      {p.title}
-                    </button>
-                  ))}
+                <div className="proto-bar">
+                  <label className="proto-label" htmlFor="protoSelect">
+                    Prototype
+                  </label>
+                  <select
+                    id="protoSelect"
+                    className="sel proto-sel"
+                    aria-label="Choose prototype"
+                    value={current.id}
+                    onChange={(e) => setPreview(e.target.value)}
+                  >
+                    {previews.map((p, index) => (
+                      <option key={p.id} value={p.id}>
+                        {index + 1} / {previews.length} · {p.title}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )}
               <Preview
@@ -947,11 +962,57 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
             id="outboxBtn"
             data-action="outbox"
             popoverTarget="outbox"
-            data-s={stuck ? 'retry' : unsent ? 'ready' : ''}
+            data-s={
+              stuck
+                ? 'retry'
+                : unsent
+                  ? 'ready'
+                  : activity === 'sending' || activity === 'working'
+                    ? 'working'
+                    : activity === 'waiting'
+                      ? 'waiting'
+                      : activity === 'replied'
+                        ? 'replied'
+                        : ''
+            }
           >
-            <span id="obLabel">{stuck ? 'Outbox: retry' : snap.pending ? 'Sending…' : 'Outbox'}</span>
+            {(activity === 'sending' ||
+              activity === 'working' ||
+              activity === 'waiting' ||
+              activity === 'replied') &&
+              !unsent &&
+              !stuck && <span className="ob-dot" data-k={activity} aria-hidden="true" />}
+            <span id="obLabel">
+              {stuck
+                ? 'Outbox: retry'
+                : snap.pending
+                  ? 'Sending…'
+                  : unsent
+                    ? 'Outbox'
+                    : activity === 'working'
+                      ? 'Agent working…'
+                      : activity === 'waiting'
+                        ? 'Sent'
+                        : activity === 'replied'
+                          ? 'Agent replied'
+                          : 'Outbox'}
+            </span>
             <span id="obSub">
-              {stuck ? 'Pending on this device' : unsent ? 'Review and send' : 'Nothing queued'}
+              {stuck
+                ? 'Pending on this device'
+                : snap.pending
+                  ? 'Saving on host'
+                  : unsent
+                    ? 'Review and send'
+                    : activity === 'working'
+                      ? openAcked > 0
+                        ? `${openAcked} ${openAcked === 1 ? 'item' : 'items'} in progress`
+                        : 'Reading your feedback'
+                      : activity === 'waiting'
+                        ? `Waiting for agent · ${awaitingAgent} open`
+                        : activity === 'replied'
+                          ? `${state.unreadCount} unread in conversation`
+                          : 'Nothing queued'}
             </span>
             {!snap.pending && unsent > 0 && (
               <span className="n" id="obCount">

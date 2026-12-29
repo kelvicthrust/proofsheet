@@ -60,7 +60,7 @@ function makeTemp(t: TestContext, prefix: string) {
   return dir;
 }
 
-test('26-hour open-review return and 299,999/300,000 ms grant deadlines on initial, replacement and history links', (t) => {
+test('26-hour open-review return and 1,799,999/1,800,000 ms grant deadlines on initial, replacement and history links', (t) => {
   const root = makeTemp(t, 'ps-m2-clock-');
   const file = join(root, 'db.sqlite');
   let now = Date.UTC(2026, 11, 22, 0, 0, 0);
@@ -86,27 +86,27 @@ test('26-hour open-review return and 299,999/300,000 ms grant deadlines on initi
   assert.equal(store.status(review).closed, 'open');
   assert.equal(store.status(review).head, 1);
 
-  // Initial fresh link: accept at 299,999 ms, session 12h lifetime starts at exchange (not issuance).
-  const freshAt299 = store.issue(review, origin);
-  now += 299_999;
-  const session = store.exchange(review, origin, freshAt299);
-  assert.throws(() => store.exchange(review, origin, freshAt299), { status: 401 });
+  // Initial fresh link: accept at 1,799,999 ms, session 12h lifetime starts at exchange (not issuance).
+  const freshAt1799 = store.issue(review, origin);
+  now += 1_799_999;
+  const session = store.exchange(review, origin, freshAt1799);
+  assert.throws(() => store.exchange(review, origin, freshAt1799), { status: 401 });
   // Session must still be valid at 43,199,999 ms after exchange (beyond 12h from grant issuance!).
   now += 43_199_999;
   assert.ok(store.authorize(review, origin, session.bearer, session.requestToken));
   now += 1;
   assert.throws(() => store.authorize(review, origin, session.bearer), { status: 401 });
 
-  // Replacement grant: revokes earlier unused grant; exact 300,000 ms fails, separate grant at 299,999 ms succeeds.
+  // Replacement grant: revokes earlier unused grant; exact 1,800,000 ms fails, separate grant at 1,799,999 ms succeeds.
   const superseded = store.issue(review, origin);
-  const replacement300 = store.issue(review, origin);
+  const replacement1800 = store.issue(review, origin);
   assert.throws(() => store.exchange(review, origin, superseded), { status: 401 });
-  now += 300_000;
-  assert.throws(() => store.exchange(review, origin, replacement300), { status: 401 });
+  now += 1_800_000;
+  assert.throws(() => store.exchange(review, origin, replacement1800), { status: 401 });
 
-  const replacement299 = store.issue(review, origin);
-  now += 299_999;
-  const s2 = store.exchange(review, origin, replacement299);
+  const replacement1799 = store.issue(review, origin);
+  now += 1_799_999;
+  const s2 = store.exchange(review, origin, replacement1799);
   assert.ok(store.authorize(review, origin, s2.bearer));
 
   // Save a batch with no waiting agent, then end and check history link exact deadlines.
@@ -125,13 +125,13 @@ test('26-hour open-review return and 299,999/300,000 ms grant deadlines on initi
   store = new Store(file, () => now);
   assert.deepEqual(store.receipt(review, 'B26'), receipt);
 
-  const hist300 = store.issue(review, origin);
-  now += 300_000;
-  assert.throws(() => store.exchange(review, origin, hist300), { status: 401 });
+  const hist1800 = store.issue(review, origin);
+  now += 1_800_000;
+  assert.throws(() => store.exchange(review, origin, hist1800), { status: 401 });
 
-  const hist299 = store.issue(review, origin);
-  now += 299_999;
-  const histSession = store.exchange(review, origin, hist299);
+  const hist1799 = store.issue(review, origin);
+  now += 1_799_999;
+  const histSession = store.exchange(review, origin, hist1799);
   assert.ok(store.authorize(review, origin, histSession.bearer));
 });
 

@@ -62,6 +62,6 @@ Anchor offsets are one-based Unicode scalar positions in normalized block text, 
 These are proposed production behaviors. Keep extensions consistent with the D7 shell. Confirm material visual departures before building them.
 
 - Conversation history, unread markers, item replies and reopen live in a history view reached from the Outbox. Retain separate personal notes. Collapsing or resizing the desktop rail keeps a visible count and a way back. On phones account for safe area, visual viewport and keyboard.
-- Approval uses explicit owner confirmation with scope, revision, digest, missing prerequisites and conflicts. End, Send & End and acceptance each have distinct actions. No toast alone may represent a terminal receipt.
+- Approval uses explicit owner confirmation with scope, revision, digest, missing prerequisites and conflicts. Sending feedback, ending a review (**End review…**, with atomic `batch.end` retained in the wire protocol) and acceptance each have distinct actions. No toast alone may represent a terminal receipt.
 - Attachments offer paste, drop, picker, thumbnail, remove and retry. Diagnostics and whiteboard actions prepare normal typed items. See [quality](quality.md) for their independent gates.
 - Add dark semantic tokens only after visual review. Check [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/), touch, both themes, keyboard, reduced motion, 200% zoom and 320–1440 px with identical content in the candidate and base revisions. Keep the light theme baseline unchanged during comparison.

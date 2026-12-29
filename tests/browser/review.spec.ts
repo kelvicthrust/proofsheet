@@ -205,10 +205,13 @@ test('diagram and screenshot queue survive reload and final send', async ({ page
     await page.goto(url);
     const board = page.locator('.board');
     await expect(board).toBeVisible();
+    await expect(board.locator('.board-svg')).toBeVisible({ timeout: 9000 });
+    await expect(board.locator('.board-canvas')).toHaveCount(0);
     await expect(board.getByText('Edit board')).toBeEnabled({ timeout: 9000 });
     const saved = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/boards/flow'));
     await board.getByText('Edit board').click();
-    await expect(board.getByText('Done editing')).toBeVisible();
+    await expect(board.getByText('Done editing')).toBeVisible({ timeout: 9000 });
+    await expect(board.locator('.board-canvas')).toBeVisible();
     await board.getByText('Queue feedback').click();
     expect((await saved).postDataJSON().base.scene.elements).toContainEqual(
       expect.objectContaining({ type: 'ellipse', width: 20, height: 20 }),
@@ -220,12 +223,211 @@ test('diagram and screenshot queue survive reload and final send', async ({ page
     await page.reload();
     await expect(page.locator('#obCount')).toHaveText('2');
     await page.locator('#outboxBtn').click();
-    await page.getByText('Send & End…').click();
-    await page.getByRole('button', { name: 'Send & End', exact: true }).click();
+    await expect(page.getByText('Send & End…')).toHaveCount(0);
+    await page.locator('#obSend').click();
+    await expect(page.locator('[data-receipt="host"]')).toBeVisible();
+    await expect(page.locator('#obCount')).toHaveCount(0);
+    await page.getByText('End review…').click();
+    await page.getByRole('button', { name: 'End without sending', exact: true }).click();
     await expect.poll(async () => (await host.invoke('status', { review })).closed).toBe('owner');
     const items = (await host.invoke('resume', { review })).items;
     expect(items.length).toBe(2);
     expect(items.map((i: any) => i.body.kind).sort()).toEqual(['board', 'message']);
+    expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+    await host.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Press-Room Proof Stamp gate avoids duplicate copy and typing in Outbox message never flickers Send', async ({
+  context,
+}) => {
+  const root = mkdtempSync(join(tmpdir(), 'ps-gf-'));
+  const { startHost } = await import('../../packages/host/src/index.ts');
+  const { mkdirSync } = await import('node:fs');
+  const home = join(root, 'state');
+  mkdirSync(home, { mode: 0o700 });
+  const host = await startHost({ root: home, port: 0 });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    const packet = JSON.parse(readFileSync('docs/tech/packet.example.json', 'utf8'));
+    packet.documents[0].blocks = [packet.documents[0].blocks[0]];
+    packet.assets = [];
+    const path = join(root, 'test.json');
+    writeFileSync(path, JSON.stringify(packet));
+    const { url, review } = await host.invoke('open', { path, workspace: root, watch: false });
+
+    // 1. Open valid session, type into Outbox message, and verify #obSend never disables or drops message text.
+    await page.goto(url);
+    await page.locator('#outboxBtn').click();
+    await page.evaluate(() => {
+      const w = window as unknown as { __flickers: string[] };
+      w.__flickers = [];
+      const sum = document.getElementById('obSum')!;
+      const btn = document.getElementById('obSend') as HTMLButtonElement;
+      const obs = new MutationObserver(() => {
+        if (sum.textContent?.includes('Saving on this device')) w.__flickers.push(`sum:${sum.textContent}`);
+        const msg = (document.getElementById('obMsg') as HTMLTextAreaElement).value.trim();
+        if (msg && btn.disabled) w.__flickers.push('btn:disabled');
+      });
+      obs.observe(sum, { childList: true, characterData: true, subtree: true });
+      obs.observe(btn, { attributes: true, attributeFilter: ['disabled'] });
+    });
+    await page.locator('#obMsg').pressSequentially('Checking zero flicker on every keystroke', { delay: 15 });
+    await expect(page.locator('#obSum')).toHaveText('Sends your message.');
+    await expect(page.locator('#obSend')).toBeEnabled();
+    expect(await page.evaluate(() => (window as unknown as { __flickers: string[] }).__flickers)).toEqual([]);
+
+    // 1b. Submit the message and verify live Waiting -> Agent working -> Agent replied indicators.
+    await page.locator('#obSend').click();
+    await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'waiting');
+    await expect(page.locator('#activityPill')).toContainText(/waiting for agent/i);
+
+    const { lease } = await host.invoke('claim', { review, owner: 'test-agent' });
+    const resumed = await host.invoke('resume', { review });
+    await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'working', { timeout: 5000 });
+    await expect(page.locator('#activityPill')).toContainText(/Agent working/i);
+
+    const item = resumed.items[0];
+    const acked = await host.invoke('ack', {
+      review,
+      lease,
+      operationId: 'op-ack-1',
+      items: [{ id: item.id, version: item.version }],
+    });
+    await host.invoke('release', { review, lease });
+    await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'waiting');
+    await expect(page.locator('#activityPill')).toContainText(/waiting for agent/i);
+    await expect(page.locator('.ob-presence')).toHaveCount(0);
+    const { lease: nextLease } = await host.invoke('claim', { review, owner: 'next-agent' });
+    await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'working');
+    await host.invoke('reply', {
+      review,
+      lease: nextLease,
+      operationId: 'op-reply-1',
+      input: {
+        text: 'Handled your message.',
+        items: [{ id: item.id, version: acked.items[0].version, outcome: 'answered' }],
+      },
+    });
+    await host.invoke('release', { review, lease: nextLease });
+    await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'replied', { timeout: 5000 });
+    await expect(page.locator('#activityPill')).toContainText(/Agent replied/i);
+    await expect(page.locator('details[data-section="sent-history"]')).toBeVisible();
+    await expect(page.locator('details[data-section="sent-history"]')).not.toHaveAttribute('open', '');
+
+    // 2. Open the already-spent single-use link in a fresh tab and verify the Press-Room Proof Stamp gate.
+    const gatePage = await context.newPage();
+    await gatePage.goto(url);
+    const sheet = gatePage.locator('.gate-sheet');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator('.gate-stamp')).toHaveText('Link Expired');
+    const text = (await sheet.textContent()) ?? '';
+    expect(text.match(/Request a fresh sign-in link/gi)?.length ?? 0).toBe(1);
+    await expect(sheet.getByRole('button', { name: 'Copy message for agent' })).toBeVisible();
+    await expect(sheet.locator('.gate-cmd code')).toHaveText(`proofsheet link --review ${review}`);
+    await gatePage.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    });
+    await sheet.getByRole('button', { name: 'Copy message for agent' }).click();
+    await expect(sheet.getByRole('status')).toContainText(
+      `Issue a fresh Proofsheet sign-in link for review ${review}`,
+    );
+    await expect(sheet).not.toContainText('Copied to clipboard');
+    await gatePage.close();
+    expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+    await host.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('multi-prototype tab shows count badge, dropdown selector, expanded frame, and sandboxed new tab', async ({
+  context,
+}) => {
+  const root = mkdtempSync(join(tmpdir(), 'ps-proto-'));
+  const { startHost } = await import('../../packages/host/src/index.ts');
+  const { mkdirSync } = await import('node:fs');
+  const home = join(root, 'state');
+  mkdirSync(home, { mode: 0o700 });
+  const host = await startHost({ root: home, port: 0 });
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1400, height: 960 });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    writeFileSync(
+      join(root, 'p1.html'),
+      '<!doctype html><html><body><h1 id="h">First Proto</h1></body></html>',
+    );
+    writeFileSync(
+      join(root, 'p2.html'),
+      `<!doctype html><html><body><h1 id="h">Second Proto</h1>
+       <script>
+         const heading = document.getElementById('h');
+         heading.dataset.origin = window.origin;
+         try {
+           void parent.document;
+           heading.dataset.parent = 'accessible';
+         } catch (error) {
+           heading.dataset.parent = error.name;
+         }
+       </script></body></html>`,
+    );
+    const packet = JSON.parse(readFileSync('docs/tech/packet.example.json', 'utf8'));
+    packet.documents[0].blocks = [
+      packet.documents[0].blocks[0],
+      { id: 'proto-1', kind: 'preview', title: 'Alpha Prototype', asset: 'a1', resources: [] },
+      { id: 'proto-2', kind: 'preview', title: 'Beta Prototype', asset: 'a2', resources: [] },
+    ];
+    packet.assets = [
+      { id: 'a1', path: 'p1.html', mediaType: 'text/html' },
+      { id: 'a2', path: 'p2.html', mediaType: 'text/html' },
+    ];
+    packet.questions = [];
+    const path = join(root, 'test.json');
+    writeFileSync(path, JSON.stringify(packet));
+    const { url } = await host.invoke('open', { path, workspace: root, watch: false });
+
+    await page.goto(url);
+    const protoTab = page.locator('[data-surface="prototype"]');
+    await expect(protoTab.locator('.tab-n')).toHaveText('2');
+    await protoTab.click();
+
+    const select = page.locator('#protoSelect');
+    await expect(select).toBeVisible();
+    await expect(page.locator('#view-prototype iframe').contentFrame().locator('#h')).toHaveText(
+      'First Proto',
+    );
+
+    // Frame should expand beyond the old 620px cap on a 960px tall desktop viewport.
+    const box = await page.locator('#view-prototype .frame').boundingBox();
+    expect(box && box.height).toBeGreaterThan(700);
+
+    await select.selectOption('proto-2');
+    await expect(page.locator('#view-prototype iframe').contentFrame().locator('#h')).toHaveText(
+      'Second Proto',
+    );
+
+    // Open in new tab uses a script-free wrapper with a sandboxed opaque iframe.
+    const [popup] = await Promise.all([
+      context.waitForEvent('page'),
+      page.locator('[data-action="open-preview-tab"]').click(),
+    ]);
+    await popup.waitForLoadState('domcontentloaded');
+    const inner = popup.locator('iframe');
+    await expect(inner).toHaveAttribute('sandbox', 'allow-scripts');
+    await expect(inner.contentFrame().locator('#h')).toHaveText('Second Proto');
+    await expect(inner.contentFrame().locator('#h')).toHaveAttribute('data-origin', 'null');
+    await expect(inner.contentFrame().locator('#h')).toHaveAttribute('data-parent', 'SecurityError');
+    await expect(popup.locator('script')).toHaveCount(0);
+    expect(await popup.evaluate(() => window.opener === null && document.referrer === '')).toBe(true);
+    await popup.close();
     expect(errors).toEqual([]);
   } finally {
     await page.close();

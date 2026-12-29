@@ -35,7 +35,7 @@ node dist/cli/src/index.js open --no-open -- examples/field-guide/proofsheet.jso
 alias proofsheet="node $PWD/dist/cli/src/index.js"
 ```
 
-Open the printed five-minute single-use URL in your browser to try the bundled field-guide example (`Q7` blocking question, comparison table, approval scope, and interactive native `<dialog>` preview).
+Open the printed 30-minute single-use URL in your browser to try the bundled field-guide example (`Q7` blocking question, comparison table, approval scope, and interactive native `<dialog>` preview).
 
 ## 3. Manual CLI pickup, revise, and reply walkthrough
 

@@ -25,6 +25,7 @@ Every `preview` block (and every standalone HTML review) renders inside a sandbo
 - **No access to owner credentials:** The preview cannot read the parent's bearer token, CSRF request token, IndexedDB drafts, or other reviews.
 - **Strict declared-asset boundary:** Only files declared in the packet's `assets[]` and `resources[]` lists are served; path resolution happens at read time and rejects directory escapes or symlinks outside the source root.
 - **No implicit approval or shell mutation:** Preview scripts cannot alter the D7 shell CSS, queue items, submit batches, or record approvals.
+- **Multi-prototype switcher & sandboxed new tab:** Reviews with multiple prototypes show a count badge on the **Prototype** tab and a compact dropdown switcher, fill the available preview viewport, and offer **Open in new tab** (wrapped inside a script-free host page with an opaque `sandbox="allow-scripts"` iframe so untrusted HTML stays isolated).
 
 ## Explore mode vs. Annotate mode
 

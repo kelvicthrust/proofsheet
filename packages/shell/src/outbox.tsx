@@ -31,13 +31,7 @@ function Pickup({ controller, snap }: { controller: Controller; snap: Snapshot }
   useEffect(() => {
     if (!confirming) setConfirmation(null);
   }, [confirming]);
-  if (state.presence.listener !== 'absent')
-    return (
-      <p className="stat">
-        An agent is {state.presence.listener === 'busy' ? 'working' : 'listening'}
-        {snap.online && !snap.parked ? '' : ' as of the last check'}.
-      </p>
-    );
+  if (state.presence.listener !== 'absent') return null;
   if (!state.openItems.length && !snap.sent.some((s) => s.receipt.sequence > state.cursor)) return null;
   const local = snap.reconnect;
   const status = local?.busy
@@ -250,23 +244,9 @@ function History({
   );
 }
 
-/** End review and Send & End are separate, confirmed actions. */
-function Ending({
-  controller,
-  snap,
-  count,
-  staying,
-  unsent,
-  blocked,
-}: {
-  controller: Controller;
-  snap: Snapshot;
-  count: number;
-  staying: number;
-  unsent: boolean;
-  blocked: boolean;
-}) {
-  const [confirming, setConfirming] = useState<'send' | 'end' | null>(null);
+/** End review is a separate, confirmed secondary action. */
+function Ending({ controller, snap, unsent }: { controller: Controller; snap: Snapshot; unsent: boolean }) {
+  const [confirming, setConfirming] = useState(false);
   const busy = Boolean(snap.pending) || snap.preparing;
   if (snap.ending !== 'idle') {
     return (
@@ -290,29 +270,27 @@ function Ending({
     );
   }
   if (confirming) {
-    const sending = confirming === 'send';
     return (
-      <div role="group" aria-label={sending ? 'Confirm Send and End' : 'Confirm ending the review'}>
+      <div role="group" aria-label="Confirm ending the review">
         <p className="stat">
-          {sending
-            ? `Send ${count} ${count === 1 ? 'item' : 'items'} and end this review? No more feedback can be added.${staying ? ` ${staying} unsent stay on this device.` : ''}`
-            : `End this review without sending?${unsent ? ' Your unsent work stays on this device and the agent will not receive it.' : ''}`}
+          End this review without sending?
+          {unsent ? ' Your unsent work stays on this device and the agent will not receive it.' : ''}
         </p>
         <div className="ft">
           <p />
-          <button type="button" className="btn q2" onClick={() => setConfirming(null)}>
-            {unsent && !sending ? 'Cancel and keep drafts' : 'Cancel'}
+          <button type="button" className="btn q2" onClick={() => setConfirming(false)}>
+            {unsent ? 'Cancel and keep drafts' : 'Cancel'}
           </button>
           <button
             type="button"
             className="btn"
-            disabled={busy || !snap.online || (sending && blocked)}
+            disabled={busy || !snap.online}
             onClick={() => {
-              setConfirming(null);
-              void (sending ? controller.actions.send(true) : controller.actions.end());
+              setConfirming(false);
+              void controller.actions.end();
             }}
           >
-            {sending ? 'Send & End' : 'End without sending'}
+            End without sending
           </button>
         </div>
       </div>
@@ -323,19 +301,11 @@ function Ending({
       <p />
       <button
         type="button"
-        className="btn q2"
+        className="link"
         disabled={busy || !snap.online}
-        onClick={() => setConfirming('end')}
+        onClick={() => setConfirming(true)}
       >
         End review…
-      </button>
-      <button
-        type="button"
-        className="btn alt"
-        disabled={busy || !snap.online || blocked || !count}
-        onClick={() => setConfirming('send')}
-      >
-        Send &amp; End…
       </button>
     </div>
   );
@@ -365,7 +335,7 @@ export function Outbox({
   const ready = queued.filter((d) => d.pick && statusOf(d, version(d)) === 'queued');
   const drafts = all.filter((d) => !d.queued && statusOf(d) === 'draft');
   const attached = snap.message.files ?? [];
-  const message = !readOnly && snap.messageSaved && (snap.message.text.trim() || attached.length) ? 1 : 0;
+  const message = !readOnly && (snap.message.text.trim() || attached.length) ? 1 : 0;
   const count = ready.length + message;
   const total = queued.length + message;
   const adding = snap.adding.some((a) => a.target === 'message' || ready.some((d) => d.key === a.target));
@@ -373,7 +343,7 @@ export function Outbox({
     selectionProblem(ready, Boolean(message)) ||
     limitProblem(attached) ||
     (adding ? 'Finish adding images or remove failed ones before sending.' : '');
-  const saving = !snap.messageSaved || snap.queueing.length > 0;
+  const saving = snap.queueing.length > 0;
   const blocked =
     Boolean(snap.storageError || problem || saving || Object.keys(snap.conflicts).length) ||
     snap.preparing ||
@@ -417,6 +387,16 @@ export function Outbox({
     <div id="outbox" popover="auto" role="dialog" aria-label="Outbox" ref={box}>
       <div className="o-h">
         <h2>Outbox</h2>
+        {snap.online && !snap.parked && state.presence.listener !== 'absent' && (
+          <span className="ob-presence" data-k={state.presence.listener}>
+            <span
+              className="ob-dot"
+              data-k={state.presence.listener === 'busy' ? 'working' : 'replied'}
+              aria-hidden="true"
+            />
+            {state.presence.listener === 'busy' ? 'Agent working' : 'Agent listening'}
+          </span>
+        )}
         <button
           type="button"
           className="x"
@@ -560,66 +540,106 @@ export function Outbox({
           <p className="not-queued">Not queued: {drafts.map((d) => d.questionId ?? 'note').join(', ')}.</p>
         )}
         {snap.older.length > 0 && (
-          <>
-            <h3>Unsent from other revisions</h3>
-            {snap.older.map((d) => (
-              <div className="batch" key={`${d.revision}:${d.key}`}>
-                <p>
-                  <b>R{d.revision}</b> · {d.where}
-                </p>
-                <p className="said">
-                  {[d.values.join(', '), d.text, d.note, imageCount(d.files?.length)]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-                {!readOnly &&
-                  d.questionId &&
-                  state.packet.questions.some((q) => q.id === d.questionId) &&
-                  !snap.drafts[d.key] && (
-                    <button type="button" className="link" onClick={() => controller.actions.copyForward(d)}>
-                      Copy to R{state.revision}
-                    </button>
-                  )}
-              </div>
-            ))}
-          </>
+          <details className="ob-fold">
+            <summary>
+              Unsent from earlier revisions <span className="ob-cnt">{snap.older.length}</span>
+            </summary>
+            <div className="ob-fold-body">
+              {snap.older.map((d) => (
+                <div className="batch" key={`${d.revision}:${d.key}`}>
+                  <p>
+                    <b>R{d.revision}</b> · {d.where}
+                  </p>
+                  <p className="said">
+                    {[d.values.join(', '), d.text, d.note, imageCount(d.files?.length)]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                  {!readOnly &&
+                    d.questionId &&
+                    state.packet.questions.some((q) => q.id === d.questionId) &&
+                    !snap.drafts[d.key] && (
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => controller.actions.copyForward(d)}
+                      >
+                        Copy to R{state.revision}
+                      </button>
+                    )}
+                </div>
+              ))}
+            </div>
+          </details>
         )}
         <Pickup controller={controller} snap={snap} />
-        {snap.sent.length > 0 && <h3>Sent</h3>}
-        {snap.sent.map(({ receipt, message: said }) => {
-          const open = state.openItems.filter((i) => i.batchId === receipt.batchId);
-          return (
-            <div className="batch" data-batch={receipt.batchId} key={receipt.batchId}>
-              <b>Batch {receipt.batchId.slice(0, 8)}</b>
-              <span className="ids">
-                {' '}
-                · {receipt.items.length} {receipt.items.length === 1 ? 'item' : 'items'}
-              </span>
-              {said && <p className="said">{said}</p>}
-              <ul className="steps">
-                <li className="did" data-receipt="host">
-                  Saved on host {new Date(receipt.storedAt).toLocaleTimeString()}
-                </li>
-                <li
-                  data-receipt="agent"
-                  className={
-                    receipt.sequence > state.cursor || open.some((i) => i.status === 'received')
-                      ? undefined
-                      : 'did'
-                  }
-                >
-                  {receipt.sequence > state.cursor
-                    ? 'Updating delivery status…'
-                    : open.some((i) => i.status === 'received')
-                      ? 'Waiting for the agent'
-                      : open.length
-                        ? `${open.length} still open: ${[...new Set(open.map((i) => i.status))].join(', ')}`
-                        : 'No items outstanding'}
-                </li>
-              </ul>
-            </div>
-          );
-        })}
+        {snap.sent.length > 0 &&
+          (() => {
+            const activeSent = snap.sent.filter(
+              ({ receipt }) =>
+                receipt.sequence > state.cursor || state.openItems.some((i) => i.batchId === receipt.batchId),
+            );
+            const settledSent = snap.sent.filter(
+              ({ receipt }) =>
+                receipt.sequence <= state.cursor &&
+                !state.openItems.some((i) => i.batchId === receipt.batchId),
+            );
+            const renderBatch = ({ receipt, message: said }: (typeof snap.sent)[number]) => {
+              const open = state.openItems.filter((i) => i.batchId === receipt.batchId);
+              return (
+                <div className="batch" data-batch={receipt.batchId} key={receipt.batchId}>
+                  <b>Batch {receipt.batchId.slice(0, 8)}</b>
+                  <span className="ids">
+                    {' '}
+                    · {receipt.items.length} {receipt.items.length === 1 ? 'item' : 'items'}
+                  </span>
+                  {said && <p className="said">{said}</p>}
+                  <ul className="steps">
+                    <li className="did" data-receipt="host">
+                      Saved on host {new Date(receipt.storedAt).toLocaleTimeString()}
+                    </li>
+                    <li
+                      data-receipt="agent"
+                      className={
+                        receipt.sequence > state.cursor || open.some((i) => i.status === 'received')
+                          ? undefined
+                          : 'did'
+                      }
+                    >
+                      {receipt.sequence > state.cursor
+                        ? 'Updating delivery status…'
+                        : open.some((i) => i.status === 'received')
+                          ? 'Waiting for the agent'
+                          : open.length
+                            ? `${open.length} still open: ${[...new Set(open.map((i) => i.status))].join(', ')}`
+                            : 'No items outstanding'}
+                    </li>
+                  </ul>
+                </div>
+              );
+            };
+            return (
+              <>
+                {activeSent.length > 0 && (
+                  <>
+                    <h3>In flight</h3>
+                    {activeSent.map(renderBatch)}
+                  </>
+                )}
+                {settledSent.length > 0 && (
+                  <details className="ob-fold" data-section="sent-history">
+                    <summary>
+                      Previous sent{' '}
+                      <span className="ob-cnt">
+                        {settledSent.length} {settledSent.length === 1 ? 'batch' : 'batches'}
+                      </span>
+                    </summary>
+                    <div className="ob-fold-body">{settledSent.map(renderBatch)}</div>
+                  </details>
+                )}
+              </>
+            );
+          })()}
         <History controller={controller} snap={snap} followUp={followUp} showContext={showContext} />
       </div>
       {!readOnly && (
@@ -668,10 +688,7 @@ export function Outbox({
           <Ending
             controller={controller}
             snap={snap}
-            count={count}
-            staying={total - count + drafts.length}
             unsent={total + drafts.length + snap.adding.length > 0}
-            blocked={blocked}
           />
         </div>
       )}

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, typ
 import type { Block, State } from '../../contracts/src/index.ts';
 import type { Controller } from './controller.ts';
 import type { Anchor } from './drafts.ts';
-import { assemble, parsePick } from './preview.ts';
+import { assemble, parsePick, standaloneTabDocument } from './preview.ts';
 
 const Board = lazy(() => import('./Board.tsx'));
 export type Target = { anchor: Anchor; where: string; quote: string };
@@ -319,10 +319,22 @@ export function Preview({
       channel.port2,
     ]);
   };
+  const openNewTab = () => {
+    if (!bytes) return;
+    const html = standaloneTabDocument(block.title, new TextDecoder().decode(bytes));
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
   return (
     <div className="preview">
       <p className="preview-h">
         <b>{block.title}</b>
+        {bytes && (
+          <button type="button" className="link" data-action="open-preview-tab" onClick={openNewTab}>
+            Open in new tab
+          </button>
+        )}
         <button type="button" className="link" onClick={reload}>
           Reload preview
         </button>

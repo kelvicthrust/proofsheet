@@ -10,6 +10,7 @@ import { Boards } from '../packages/host/src/boards.ts';
 import { sanitizeScene } from '../packages/host/src/boards/scene.ts';
 import { catalog, searchLibraries } from '../packages/host/src/boards/libraries.ts';
 import { createBoard, sourceDigest, summarize, type SceneData } from '../packages/shell/src/board/model.ts';
+import { fitTextBoxes } from '../packages/shell/src/board/convert.ts';
 
 const hash = (value: unknown) => createHash('sha256').update(canonical(value)).digest('hex');
 const origin = 'http://127.0.0.1:4173';
@@ -331,4 +332,56 @@ test('local libraries report skips and match every search term', (t) => {
   assert.equal(page.refs.length, 50);
   assert.equal(page.more, 1);
   assert.deepEqual(catalog(join(directory, 'missing')).items, []);
+});
+
+test('fitting a labeled connector preserves its endpoints and route', () => {
+  const arrow = {
+    id: 'edge',
+    type: 'arrow',
+    x: 130,
+    y: 60,
+    width: 0,
+    height: 90,
+    points: [
+      [0, 0],
+      [0, 90],
+    ],
+  };
+  const label = { id: 'label', type: 'text', containerId: arrow.id, text: 'Approved' };
+  const original = structuredClone(arrow);
+  assert.deepEqual(fitTextBoxes([arrow, label])[0], original);
+});
+
+test('fitTextBoxes expands cramped Mermaid node boxes and subgraph titles for Excalidraw font metrics', () => {
+  const fitted = fitTextBoxes([
+    shape('box1', { x: 100, y: 100, width: 120, height: 40 }),
+    {
+      id: 'txt1',
+      type: 'text',
+      containerId: 'box1',
+      text: 'packages/agent-connections (Slice A)',
+      fontSize: 16,
+      x: 110,
+      y: 110,
+      width: 100,
+      height: 20,
+    },
+    shape('sub1', { x: 50, y: 20, width: 140, height: 220 }),
+    {
+      id: 'subTitle',
+      type: 'text',
+      text: 'apps/workbench/src (Current)',
+      fontSize: 16,
+      x: 60,
+      y: 28,
+      width: 120,
+      height: 20,
+    },
+  ]);
+  const box = fitted.find((e) => e.id === 'box1')!;
+  const txt = fitted.find((e) => e.id === 'txt1')!;
+  const sub = fitted.find((e) => e.id === 'sub1')!;
+  assert.ok(Number(box.width) >= Number(txt.width) + 32);
+  assert.ok(Number(box.width) > 350);
+  assert.ok(Number(sub.width) > 300);
 });

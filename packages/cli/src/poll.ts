@@ -79,9 +79,9 @@ export async function waitForWork(options: WaitOptions): Promise<WaitResult> {
     if (typeof work.browsers === 'number' && work.browsers > 0) {
       seen = true;
       detachedAt = undefined;
-    } else if (seen) {
+    } else if (seen && options.disconnectMs !== undefined) {
       detachedAt ??= Date.now();
-      if (Date.now() - detachedAt >= (options.disconnectMs ?? 10_000)) {
+      if (Date.now() - detachedAt >= options.disconnectMs) {
         return (await fenced('release')) ? { status: 'disconnected', retained: false, work } : replaced;
       }
     }

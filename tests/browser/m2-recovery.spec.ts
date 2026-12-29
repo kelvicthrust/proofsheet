@@ -136,7 +136,8 @@ test('F01: dropped send, clean tab re-pair, zero credentials in IndexedDB, resta
     host = await startHost({ root: home2, port });
     // Old tab must fail closed on refresh/check!
     await page2.reload();
-    await expect(page2.locator('.gate')).toContainText(/Request a fresh sign-in link/i, { timeout: 6000 });
+    await expect(page2.locator('.gate')).toContainText(/Ask your agent for a fresh link/i, { timeout: 6000 });
+    await expect(page2.locator('.gate')).toContainText(/proofsheet link --review/i);
 
     // Open a review in the replacement store at the same origin -> must NOT inherit store1's draft or receipt!
     const opened2 = await host.invoke('open', { workspace: work, path: file, watch: false });

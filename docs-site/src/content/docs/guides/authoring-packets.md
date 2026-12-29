@@ -48,7 +48,7 @@ Every question in `questions[]` supports five explicit kinds:
 Key decision invariants:
 
 - **Recommendations never preselect answers.** Set `recommend` to highlight the agent's suggestion without silently recording an owner choice.
-- **Closure is never approval.** Ending a review (`end` or *Send & End*) closes the epoch without accepting an `approval` scope.
+- **Closure is never approval.** Ending a review (`end` via the CLI or **End review…** in the Outbox) closes the epoch without accepting an `approval` scope.
 - **Revisions stay clean.** Each `revise --base N` replaces the active reading view while keeping prior snapshots inspectable separately. Drafts and approvals bind to their exact revision and digest so stale answers cannot silently approve new work.
 
 ## Using built-in playbooks

@@ -25,10 +25,20 @@
   border-radius: 10px;
   overflow: hidden;
 }
+.board-svg-wrap {
+  border: 1px solid #dde2ea;
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.board-svg,
 .board-preview {
   display: block;
   max-width: 100%;
   height: auto;
+  margin: 0 auto;
 }
 .board.full {
   position: fixed;
@@ -40,7 +50,8 @@
   padding: 10px;
   background: #fdfdfe;
 }
-.board.full .board-canvas {
+.board.full .board-canvas,
+.board.full .board-svg-wrap {
   flex: 1;
   height: auto;
   min-height: 0;

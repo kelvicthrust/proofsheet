@@ -115,14 +115,14 @@ test('origin, review, replacement and exact deadlines fence links and sessions',
   assert.equal(statSync(file).mode & 0o777, 0o600);
   const other = s.open({ ...source(), workspace: '/other', path: '/other/- 明.json' }).review;
   const first = s.issue(r, origin);
-  advance(300_000);
+  advance(1_800_000);
   assert.throws(() => s.exchange(r, origin, first), { status: 401 });
   const old = s.issue(r, origin);
   const grant = s.issue(r, origin);
   assert.throws(() => s.exchange(r, origin, old), { status: 401 });
   assert.throws(() => s.exchange(other, origin, grant), { status: 401 });
   assert.throws(() => s.exchange(r, origin + '1', grant), { status: 401 });
-  advance(299_999);
+  advance(1_799_999);
   const { bearer, requestToken } = s.exchange(r, origin, grant);
   assert.throws(() => s.exchange(r, origin, grant), { status: 401 });
   assert.throws(() => s.authorize(other, origin, bearer), { status: 401 });
