@@ -1,0 +1,912 @@
+---
+// Proofsheet Homepage — Second Ink craft + D7 Cobalt/Rust/Green palette
+import '../styles/second-ink-home.css';
+import '../styles/second-ink-sections.css';
+
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+---
+
+<div class="si-home not-content" data-si-home>
+  <!-- Hero (stage width): stacked header + framed browser-window interactive demo -->
+  <section class="si-hero">
+    <div class="si-container">
+      <div class="si-hero-header">
+        <h1 class="si-h1"><span>Mark up your coding agent's work,</span> <span>right on the page.</span></h1>
+        <p class="si-lead">
+          A private HTML review page alongside your agent chat. Click any sentence, image, or UI element to mark what needs to change, then send everything back at once.
+        </p>
+        <div class="si-hero-actions">
+          <div class="si-cta-row">
+            <a class="si-btn-you" href={`${base}guides/quickstart/`}>Get started</a>
+            <a class="si-btn-ghost" href={`${base}guides/agent-integration/`}>
+              <span>Connect your agent</span>
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="3" y1="8" x2="13" y2="8" />
+                <polyline points="8.5 3.5 13 8 8.5 12.5" />
+              </svg>
+            </a>
+          </div>
+          <p class="si-hero-fine">One skill install · runs locally on your computer · no accounts or cloud sync.</p>
+        </div>
+      </div>
+
+      <!-- Interactive Mini-Proofsheet Review Demo inside a browser window frame -->
+      <div class="si-sheet si-demo-shell si-browser-window" data-si-demo>
+        <div class="si-browser-chrome" aria-hidden="true">
+          <div class="si-browser-dots">
+            <span class="si-dot si-dot-close"></span>
+            <span class="si-dot si-dot-min"></span>
+            <span class="si-dot si-dot-max"></span>
+          </div>
+          <div class="si-browser-url">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.5" y="7.5" width="9" height="6.5" rx="1.5" />
+              <path d="M5.5 7.5V5.25a2.5 2.5 0 0 1 5 0V7.5" />
+            </svg>
+            <span>127.0.0.1:4389/r/order-cancel</span>
+          </div>
+          <span class="si-browser-pill">Interactive preview</span>
+        </div>
+
+        <div class="si-demo-bar">
+          <span class="si-demo-prompt"><strong>Try it:</strong> click any sentence or button in this plan.</span>
+          <span class="si-demo-tag">Demo · nothing leaves this page</span>
+        </div>
+
+        <div class="si-demo">
+          <!-- Left: Agent's reviewable plan + embedded screen -->
+          <div class="si-demo-doc">
+            <h2 class="si-plan-title">Plan: let customers cancel an order</h2>
+            <p class="si-plan-byline">Written by your agent</p>
+
+            <ol class="si-plan-list">
+              <li class="si-plan-row" data-slot="s1">
+                <button
+                  type="button"
+                  class="si-sentence-btn"
+                  data-target-id="s1"
+                  data-target-kind="text"
+                  aria-expanded="false"
+                  aria-controls="siComposer"
+                >
+                  <span class="si-target-text">Customers can cancel any order from the order page.</span>
+                  <span class="si-target-badge" data-badge-for="s1" hidden></span>
+                </button>
+                <a class="si-jump-outbox" href="#siDemoOutbox" data-jump-for="s1" hidden>Queued. Go to Outbox</a>
+              </li>
+
+              <li class="si-plan-row" data-slot="s2">
+                <button
+                  type="button"
+                  class="si-sentence-btn"
+                  data-target-id="s2"
+                  data-target-kind="text"
+                  aria-expanded="false"
+                  aria-controls="siComposer"
+                >
+                  <span class="si-target-text">The refund goes out straight away.</span>
+                  <span class="si-target-badge" data-badge-for="s2" hidden></span>
+                </button>
+                <a class="si-jump-outbox" href="#siDemoOutbox" data-jump-for="s2" hidden>Queued. Go to Outbox</a>
+              </li>
+
+              <li class="si-plan-row" data-slot="s3">
+                <button
+                  type="button"
+                  class="si-sentence-btn"
+                  data-target-id="s3"
+                  data-target-kind="text"
+                  aria-expanded="false"
+                  aria-controls="siComposer"
+                >
+                  <span class="si-target-text">Cancelled orders stay in the customer's order history.</span>
+                  <span class="si-target-badge" data-badge-for="s3" hidden></span>
+                </button>
+                <a class="si-jump-outbox" href="#siDemoOutbox" data-jump-for="s3" hidden>Queued. Go to Outbox</a>
+              </li>
+            </ol>
+
+            <div class="si-screen-wrap" data-slot="screen">
+              <div class="si-screen-card">
+                <h3 class="si-screen-title">The new screen</h3>
+                <p class="si-screen-question">Cancel order #1042?</p>
+                <div class="si-screen-actions">
+                  <button
+                    type="button"
+                    class="si-mock-btn"
+                    data-target-id="b1"
+                    data-target-kind="button"
+                    aria-expanded="false"
+                    aria-controls="siComposer"
+                  >
+                    <span class="si-target-text">Keep order</span>
+                    <span class="si-target-badge" data-badge-for="b1" hidden></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="si-mock-btn si-mock-btn-flaw"
+                    data-target-id="b2"
+                    data-target-kind="button"
+                    aria-expanded="false"
+                    aria-controls="siComposer"
+                  >
+                    <span class="si-target-text">Submit</span>
+                    <span class="si-target-badge" data-badge-for="b2" hidden></span>
+                  </button>
+                </div>
+              </div>
+              <a class="si-jump-outbox" href="#siDemoOutbox" data-jump-for="screen" hidden>Queued. Go to Outbox</a>
+            </div>
+
+            <!-- Inline composer moved dynamically under the active item -->
+            <div class="si-composer" id="siComposer" hidden>
+              <div class="si-composer-quote" id="siComposerQuote"></div>
+              <p class="si-composer-helper" id="siComposerHelper" hidden>
+                You marked this button. It wasn't pressed.
+              </p>
+              <label class="si-composer-label" for="siComposerInput">Your note</label>
+              <textarea
+                class="si-composer-input"
+                id="siComposerInput"
+                maxlength="65536"
+                rows="2"
+                placeholder="What should change here?"
+              ></textarea>
+              <div class="si-composer-foot">
+                <button type="button" class="si-text-btn" id="siExampleBtn">Use an example note</button>
+                <div class="si-composer-btns">
+                  <button type="button" class="si-text-btn si-discard-btn" id="siDiscardBtn">Discard</button>
+                  <button type="button" class="si-btn-you si-btn-you-sm" id="siQueueBtn" disabled>Queue note</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Outbox / Sent handoff -->
+          <div class="si-demo-out" id="siDemoOutbox">
+            <div class="si-out-head">
+              <h2 class="si-out-title" id="siOutTitle">Outbox</h2>
+              <button type="button" class="si-text-btn" id="siStartOverTop" hidden>Start over</button>
+            </div>
+            <p class="si-sr-only" id="siOutAnnounce" role="status" aria-live="polite"></p>
+
+            <div id="siOutQueueView" class="si-out-body">
+              <p class="si-out-empty" id="siOutEmpty">
+                Nothing here yet. Your notes wait here until you send them.
+              </p>
+              <ul class="si-out-list" id="siOutList" hidden></ul>
+
+              <div class="si-out-foot">
+                <p class="si-out-status" id="siOutStatus"></p>
+                <button type="button" class="si-btn-you si-btn-you-sm" id="siSendBtn" disabled>Send</button>
+              </div>
+            </div>
+
+            <div id="siOutSentView" class="si-out-sent" hidden>
+              <pre class="si-handoff-pre" tabindex="0"><code id="siHandoffCode"></code></pre>
+              <p class="si-handoff-note">
+                This demo uses sample IDs, a placeholder digest and example screen coordinates. In Proofsheet, Send saves the batch on your computer so your agent can collect it later.
+              </p>
+              <div class="si-sent-foot">
+                <button type="button" class="si-btn-ghost si-btn-sm" id="siStartOverBtn">Start over</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 1 (stage width): centered header + two captures at one shared height -->
+  <section class="si-band si-band-alt">
+    <div class="si-container">
+      <div class="si-band-header si-band-header-center">
+        <h2>Your agent's questions get buried in chat.</h2>
+        <p class="si-band-summary">
+          Proofsheet pulls every decision into a right rail linked to the exact section it belongs to. Recommendations stay visible without preselecting an answer, and closing the page never counts as a yes.
+        </p>
+      </div>
+
+      <div class="si-question-pair">
+        <figure class="si-fig si-question-doc">
+          <div class="si-capture-box">
+            <img
+              src={`${base}screenshots/crop-doc-clean.png`}
+              alt="Proofsheet review page showing a plan, a comparison table, and an inline question tag"
+              width="760"
+              height="545"
+            />
+          </div>
+          <figcaption class="si-fig-cap">The plan, with an inline badge marking the passage the question refers to.</figcaption>
+        </figure>
+
+        <figure class="si-fig si-question-card">
+          <div class="si-capture-box">
+            <img
+              src={`${base}screenshots/crop-q7-card.png`}
+              alt="Proofsheet question card showing Keep history marked Recommended but unselected"
+              width="376"
+              height="538"
+            />
+          </div>
+          <figcaption class="si-fig-cap">The decision card: recommended option shown, nothing preselected.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2 (stage width): two rows on one shared column axis — modal + overlapping note, then the board -->
+  <section class="si-band si-band-modal">
+    <div class="si-container">
+      <div class="si-mark-row">
+        <div class="si-mark-copy">
+          <h2>Hard to describe a picture or HTML element in words.</h2>
+          <p class="si-band-summary">
+            Turn on <strong>Annotate</strong> and click any image, card, or UI element directly—even inside open pop-ups—without triggering buttons or links. Your note always stays on top.
+          </p>
+        </div>
+
+        <div class="si-markup-stage">
+          <figure class="si-fig si-markup-dialog">
+            <div class="si-capture-box">
+              <img
+                src={`${base}screenshots/crop-dialog-only.png`}
+                alt="A styled North Ridge trail release preview and open pop-up built by an agent with the Submit element highlighted"
+                width="500"
+                height="390"
+              />
+            </div>
+            <figcaption class="si-fig-cap">An interactive HTML preview and open pop-up with one element targeted.</figcaption>
+          </figure>
+
+          <figure class="si-fig si-markup-note">
+            <div class="si-capture-box si-capture-note">
+              <img
+                src={`${base}screenshots/crop-note-only.png`}
+                alt="Proofsheet note editor attached to the Submit element with a written note ready to queue"
+                width="330"
+                height="264"
+              />
+            </div>
+            <figcaption class="si-fig-cap">Your note anchored to that exact element, above the modal.</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="si-mark-row si-mark-row-board">
+        <div class="si-mark-copy">
+          <h3>Edit flowcharts directly</h3>
+          <p>
+            Instead of explaining which box should move, open a Mermaid diagram as an editable board and queue your version with the rest of your notes.
+          </p>
+        </div>
+
+        <figure class="si-sheet si-wb-fig">
+          <svg class="si-wb-svg" viewBox="0 0 540 124" role="img" aria-label="Flowchart showing agent boxes with solid outlines and one reviewer-edited box with a dashed outline">
+            <rect x="16" y="52" width="124" height="52" rx="5" class="wb-box-agent" />
+            <text x="78" y="83" text-anchor="middle" class="wb-txt">Map edited</text>
+            <line x1="140" y1="78" x2="196" y2="78" class="wb-line-agent" />
+            <rect x="196" y="52" width="134" height="52" rx="5" class="wb-box-agent" />
+            <text x="263" y="83" text-anchor="middle" class="wb-txt">Save revision</text>
+            <line x1="330" y1="78" x2="386" y2="78" class="wb-line-agent" />
+            <rect x="386" y="40" width="138" height="76" rx="5" class="wb-box-you" />
+            <text x="455" y="74" text-anchor="middle" class="wb-txt">Keep 5 latest</text>
+            <text x="455" y="96" text-anchor="middle" class="wb-sub">edited on board</text>
+            <rect x="406" y="8" width="98" height="22" rx="4" class="wb-tag-bg" />
+            <text x="455" y="23" text-anchor="middle" class="wb-tag-txt">Your edit</text>
+          </svg>
+          <figcaption class="si-illus-cap">Solid boxes: agent · Dashed box: your edit</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3 (stage width): dark D7 Navy band, centered header + Outbox and phone at one shared height -->
+  <section class="si-band si-band-overnight" id="overnight">
+    <div class="si-container">
+      <div class="si-band-header si-band-header-center si-band-header-dark">
+        <h2>Close the terminal. Your feedback stays put.</h2>
+        <p class="si-band-summary si-band-summary-dark">
+          Read the plan at 11pm on your phone—even after your agent timed out. Press Send and Proofsheet commits the batch to local SQLite until you resume in chat.
+        </p>
+      </div>
+
+      <div class="si-overnight-cols">
+        <figure class="si-fig si-outbox-col">
+          <div class="si-dark-shot">
+            <img
+              src={`${base}screenshots/crop-outbox-queued.png`}
+              alt="Proofsheet Outbox with a queued answer and a note on a button, an optional message field, and a Send 2 button"
+              width="376"
+              height="516"
+            />
+          </div>
+          <figcaption class="si-fig-cap si-fig-cap-dark">Two items queued to send together.</figcaption>
+        </figure>
+
+        <div class="si-outbox-explain">
+          <h3>What the Outbox does</h3>
+          <ol class="si-outbox-steps" role="list">
+            <li>
+              <strong>Collects locally.</strong> Drafts and queued notes stay in this browser while you keep reading.
+            </li>
+            <li>
+              <strong>Lets you review.</strong> Edit a note, drop an item, or add one message for the whole batch.
+            </li>
+            <li>
+              <strong>Sends once.</strong> If Wi-Fi drops, Proofsheet checks for a saved receipt before retrying.
+            </li>
+          </ol>
+          <div class="si-phone-aside">
+            <p class="si-phone-note">
+              Loopback by default; pair with private Tailscale Serve for phone review.
+            </p>
+            <a class="si-dark-link" href={`${base}guides/remote-access-and-security/`}>
+              <span>Set up phone review</span>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="3" y1="8" x2="13" y2="8" />
+                <polyline points="8.5 3.5 13 8 8.5 12.5" />
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <figure class="si-fig si-phone-col">
+          <div class="si-dark-shot si-phone-frame">
+            <img
+              src={`${base}screenshots/d7-phone.png`}
+              alt="Proofsheet review page open on a phone screen, with the blocking question and Outbox button pinned at the bottom"
+              width="390"
+              height="844"
+            />
+          </div>
+          <figcaption class="si-fig-cap si-fig-cap-dark">The same review on a phone.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4 (column width): stacked header + uniform steps & direct CLI beside chat -->
+  <section class="si-band si-band-workflow" id="quickstart">
+    <div class="si-container si-container-column">
+      <div class="si-band-header">
+        <h2>Use it in Claude Code, Codex, or any terminal agent.</h2>
+        <p class="si-band-summary">
+          Add the skill once, then use <code>/proofsheet</code> in Claude Code or <code>$proofsheet</code> in the Codex CLI or IDE extension. Your agent invokes <code>npx -y proofsheet-cli</code> automatically — no clone or global install.
+        </p>
+      </div>
+
+      <div class="si-steps-grid">
+        <div class="si-step-stack">
+          <div class="si-step-block">
+            <div class="si-step-head">
+              <span class="si-step-num">01</span>
+              <h3>Add the skill</h3>
+            </div>
+            <pre class="si-code" tabindex="0"><code>npx skills add kelvicthrust/proofsheet</code></pre>
+            <p class="si-step-note">
+              Select Claude Code, Codex, Antigravity, Cursor, or other compatible agents. Pre-release contributors can <a href={`${base}guides/building-from-source/`}>build from source</a>.
+            </p>
+          </div>
+
+          <div class="si-step-block">
+            <div class="si-step-head">
+              <span class="si-step-num">02</span>
+              <h3>Ask for a review in chat</h3>
+            </div>
+            <p class="si-step-copy">
+              Your agent opens the page locally and returns a five-minute single-use link.
+            </p>
+          </div>
+
+          <div class="si-step-block">
+            <div class="si-step-head">
+              <span class="si-step-num">03</span>
+              <h3>Send notes &amp; resume anytime</h3>
+            </div>
+            <p class="si-step-copy">
+              Reply in the same chat right away or the next morning; your agent claims the batch and publishes Revision 2 at the same URL.
+            </p>
+          </div>
+
+          <div class="si-step-block si-step-direct">
+            <div class="si-step-head">
+              <h3>Open a file directly</h3>
+            </div>
+            <p class="si-step-copy">
+              Launch any standalone HTML page or packet from a terminal with zero global install, or <a href={`${base}guides/building-from-source/`}>build from source</a> for the bundled sample.
+            </p>
+            <pre class="si-code" tabindex="0"><code>npx -y proofsheet-cli open -- review.html</code></pre>
+          </div>
+        </div>
+
+        <div class="si-sheet si-chat-card" aria-label="Example agent chat workflow">
+          <div class="si-chat-bar">
+            <strong>Your agent chat</strong>
+            <span>Claude Code example</span>
+          </div>
+          <div class="si-chat-stream">
+            <div class="si-chat-turn">
+              <span class="si-chat-who si-chat-who-you">You</span>
+              <p class="si-chat-msg si-chat-msg-you">
+                /proofsheet Draft the North Ridge route plan with a release dialog preview.
+              </p>
+            </div>
+
+            <div class="si-chat-turn">
+              <span class="si-chat-who si-chat-who-agent">Agent</span>
+              <p class="si-chat-msg">
+                Opened Revision 1 in Proofsheet (single-use link, valid 5 min):
+                <code class="si-chat-url">http://127.0.0.1:4389/r/north-ridge#grant=…</code>
+              </p>
+            </div>
+
+            <div class="si-chat-divider">In your browser: mark elements, answer questions, press Send</div>
+
+            <div class="si-chat-turn">
+              <span class="si-chat-who si-chat-who-you">You</span>
+              <p class="si-chat-msg si-chat-msg-you">
+                I sent my Proofsheet feedback — pick it up and update the plan.
+              </p>
+            </div>
+
+            <div class="si-chat-turn">
+              <span class="si-chat-who si-chat-who-agent">Agent</span>
+              <p class="si-chat-msg">
+                Claimed 2 items (Retention policy: Keep history, plus your note on Submit). Updated the button label and published Revision 2 on the same review page.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5 (column width): editorial close, centered header + 2x2 grid + paths -->
+  <section class="si-band si-band-lavish" id="lavish-alternative">
+    <div class="si-container si-container-column">
+      <div class="si-band-header si-band-header-center">
+        <h2>Inspired by Lavish, but built for consistency and stability.</h2>
+        <p class="si-band-summary">
+          Credit to <a href="https://github.com/kunchenguid/lavish-axi" rel="noopener noreferrer"><code>lavish-axi</code></a> for pioneering click-to-annotate HTML reviews for coding agents — Proofsheet builds on that workflow with one predictable shell and durable SQLite delivery, keeping state in <code>~/.proofsheet</code> separate from <code>~/.lavish-axi</code>.
+        </p>
+      </div>
+
+      <ul class="si-compare-grid">
+        <li class="si-compare-card">
+          <strong>Consistent UI &amp; patterns</strong>
+          <p>
+            Floating Contents, docked Annotate button, separate Questions and Notes, explicit approvals, and one Outbox across every review.
+          </p>
+        </li>
+        <li class="si-compare-card">
+          <strong>Isolated previews &amp; tabbed sections</strong>
+          <p>
+            Interactive HTML prototypes run inside a sandboxed opaque origin alongside structured document tabs, keeping page scripts separated from sign-in tokens while letting you switch cleanly between plans and working screens.
+          </p>
+        </li>
+        <li class="si-compare-card">
+          <strong>Durable SQLite delivery</strong>
+          <p>
+            Batches commit locally before returning a receipt, retries check existing receipts instead of duplicating work, and reviews stay open without holding agent turns.
+          </p>
+        </li>
+        <li class="si-compare-card">
+          <strong>Drop-in coexistence</strong>
+          <p>
+            Same skill + <code>npx -y proofsheet-cli</code> flow as Lavish. Open existing standalone HTML files directly or upgrade to structured <code>proofsheet.json</code> packets.
+          </p>
+        </li>
+      </ul>
+
+      <div class="si-paths">
+        <a class="si-path-col" href={`${base}guides/reviewing/`}>
+          <strong>Review your agent's work</strong>
+          <span>Answer questions, mark what's wrong, and send it all at once.</span>
+        </a>
+        <a class="si-path-col" href={`${base}guides/previews-and-annotations/`}>
+          <strong>Comment on a working screen</strong>
+          <span>Mark images, HTML elements, pop-ups, and diagrams.</span>
+        </a>
+        <a class="si-path-col" href={`${base}guides/agent-integration/`}>
+          <strong>Connect your agent</strong>
+          <span>Install the skill, optional scoped hooks, and Lavish migration.</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 6: Final Get started CTA right before the footer -->
+  <section class="si-band si-band-cta" id="get-started">
+    <div class="si-container si-container-column">
+      <div class="si-cta-panel">
+        <h2>Start reviewing on the page.</h2>
+        <p class="si-band-summary">
+          Add the skill once, then use <code>/proofsheet</code> in Claude Code or <code>$proofsheet</code> in Codex. Everything stays local on your computer.
+        </p>
+        <pre class="si-code si-cta-code" tabindex="0"><code>npx skills add kelvicthrust/proofsheet</code></pre>
+        <div class="si-cta-row si-cta-row-center">
+          <a class="si-btn-you" href={`${base}guides/quickstart/`}>Get started</a>
+          <a
+            class="si-btn-ghost"
+            href="https://github.com/kelvicthrust/proofsheet"
+            rel="noopener noreferrer"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+            </svg>
+            <span>View on GitHub</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  type DemoItemSpec = {
+    id: string;
+    quote: string;
+    kind: 'text' | 'button';
+    slot: string;
+    example: string;
+  };
+
+  const SPECS: Record<string, DemoItemSpec> = {
+    s1: {
+      id: 's1',
+      quote: 'Customers can cancel any order from the order page.',
+      kind: 'text',
+      slot: 's1',
+      example: 'Only until it ships. After that, show the returns page.',
+    },
+    s2: {
+      id: 's2',
+      quote: 'The refund goes out straight away.',
+      kind: 'text',
+      slot: 's2',
+      example: 'Wait until the warehouse confirms, then refund.',
+    },
+    s3: {
+      id: 's3',
+      quote: "Cancelled orders stay in the customer's order history.",
+      kind: 'text',
+      slot: 's3',
+      example: 'Good. Show the date it was cancelled too.',
+    },
+    b1: {
+      id: 'b1',
+      quote: 'Keep order',
+      kind: 'button',
+      slot: 'screen',
+      example: 'Make this the quieter of the two buttons.',
+    },
+    b2: {
+      id: 'b2',
+      quote: 'Submit',
+      kind: 'button',
+      slot: 'screen',
+      example: 'Say "Cancel order". "Submit" could mean anything.',
+    },
+  };
+
+  const demoRoot = document.querySelector('[data-si-demo]');
+  if (demoRoot) {
+    const composer = document.getElementById('siComposer') as HTMLElement | null;
+    const composerQuote = document.getElementById('siComposerQuote');
+    const composerHelper = document.getElementById('siComposerHelper');
+    const composerInput = document.getElementById('siComposerInput') as HTMLTextAreaElement | null;
+    const exampleBtn = document.getElementById('siExampleBtn') as HTMLButtonElement | null;
+    const discardBtn = document.getElementById('siDiscardBtn') as HTMLButtonElement | null;
+    const queueBtn = document.getElementById('siQueueBtn') as HTMLButtonElement | null;
+
+    const outTitle = document.getElementById('siOutTitle');
+    const startOverTop = document.getElementById('siStartOverTop') as HTMLButtonElement | null;
+    const outQueueView = document.getElementById('siOutQueueView') as HTMLElement | null;
+    const outSentView = document.getElementById('siOutSentView') as HTMLElement | null;
+    const outEmpty = document.getElementById('siOutEmpty') as HTMLElement | null;
+    const outList = document.getElementById('siOutList') as HTMLUListElement | null;
+    const outStatus = document.getElementById('siOutStatus') as HTMLElement | null;
+    const outAnnounce = document.getElementById('siOutAnnounce') as HTMLElement | null;
+    const sendBtn = document.getElementById('siSendBtn') as HTMLButtonElement | null;
+    const handoffCode = document.getElementById('siHandoffCode') as HTMLElement | null;
+    const startOverBtn = document.getElementById('siStartOverBtn') as HTMLButtonElement | null;
+
+    const targetBtns = Array.from(demoRoot.querySelectorAll<HTMLButtonElement>('[data-target-id]'));
+
+    let activeId: string | null = null;
+    const drafts = new Map<string, string>();
+    const queuedOrder: string[] = [];
+    const queuedNotes = new Map<string, string>();
+    let sent = false;
+
+    const getTargetBtn = (id: string) =>
+      targetBtns.find((btn) => btn.dataset.targetId === id) ?? null;
+
+    const updateQueueBtn = () => {
+      if (!queueBtn || !composerInput) return;
+      queueBtn.disabled = composerInput.value.trim().length === 0;
+    };
+
+    const setStatus = (msg: string) => {
+      if (outStatus) outStatus.textContent = msg;
+      if (outAnnounce) outAnnounce.textContent = msg;
+    };
+
+    const renderTargets = () => {
+      targetBtns.forEach((btn) => {
+        const id = btn.dataset.targetId ?? '';
+        const idx = queuedOrder.indexOf(id);
+        const isQueued = idx !== -1;
+        const isActive = activeId === id;
+        btn.setAttribute('aria-expanded', isActive ? 'true' : 'false');
+        btn.classList.toggle('is-active', isActive);
+        btn.classList.toggle('is-queued', isQueued);
+        const badge = demoRoot.querySelector<HTMLElement>(`[data-badge-for="${id}"]`);
+        if (badge) {
+          badge.hidden = !isQueued;
+          badge.textContent = isQueued ? String(idx + 1) : '';
+        }
+        const jump = demoRoot.querySelector<HTMLElement>(`[data-jump-for="${id}"]`);
+        if (jump) {
+          jump.hidden = !isQueued;
+        }
+      });
+      const screenJump = demoRoot.querySelector<HTMLElement>('[data-jump-for="screen"]');
+      if (screenJump) {
+        screenJump.hidden = !queuedOrder.includes('b1') && !queuedOrder.includes('b2');
+      }
+    };
+
+    const renderOutbox = () => {
+      if (!outQueueView || !outSentView || !outEmpty || !outList || !sendBtn || !outTitle) return;
+      if (sent) {
+        outTitle.textContent = "Here's what your agent gets";
+        outQueueView.hidden = true;
+        outSentView.hidden = false;
+        if (startOverTop) startOverTop.hidden = true;
+        const payload = {
+          schemaVersion: 1,
+          review: 'order-demo',
+          epoch: 1,
+          revision: 1,
+          digest: '0'.repeat(64),
+          batchId: 'demo-batch',
+          end: false,
+          items: queuedOrder.map((id) => ({
+            id: `note-${id}`,
+            kind: 'annotation',
+            anchor: SPECS[id].kind === 'text'
+              ? {
+                  kind: 'range',
+                  block: id,
+                  start: 1,
+                  end: 1 + [...SPECS[id].quote].length,
+                  quote: SPECS[id].quote,
+                }
+              : {
+                  kind: 'element',
+                  block: 'screen',
+                  frame: 'screen',
+                  locator: `[data-target-id="${id}"]`,
+                  viewport: [400, 160],
+                  bounds: [id === 'b1' ? 0.05 : 0.4, 0.6, 0.3, 0.25],
+                  quote: SPECS[id].quote,
+                },
+            note: queuedNotes.get(id) ?? '',
+          })),
+        };
+        if (handoffCode) handoffCode.textContent = JSON.stringify(payload, null, 2);
+        return;
+      }
+
+      outTitle.textContent = 'Outbox';
+      outQueueView.hidden = false;
+      outSentView.hidden = true;
+      if (startOverTop) startOverTop.hidden = queuedOrder.length === 0;
+
+      outList.replaceChildren();
+      if (queuedOrder.length === 0) {
+        outEmpty.hidden = false;
+        outList.hidden = true;
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Send';
+        setStatus('');
+        return;
+      }
+
+      outEmpty.hidden = true;
+      outList.hidden = false;
+
+      queuedOrder.forEach((id, index) => {
+        const spec = SPECS[id];
+        const li = document.createElement('li');
+        li.className = 'si-out-item';
+
+        const top = document.createElement('div');
+        top.className = 'si-out-item-top';
+
+        const num = document.createElement('span');
+        num.className = 'si-out-num';
+        num.textContent = String(index + 1);
+
+        const quote = document.createElement('span');
+        quote.className = 'si-out-quote';
+        quote.textContent = spec.quote;
+
+        top.append(num, quote);
+
+        const note = document.createElement('p');
+        note.className = 'si-out-note';
+        note.textContent = queuedNotes.get(id) ?? '';
+
+        const actions = document.createElement('div');
+        actions.className = 'si-out-item-actions';
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'si-text-btn';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', () => openComposer(id));
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'si-text-btn';
+        removeBtn.textContent = 'Remove';
+        removeBtn.addEventListener('click', () => {
+          const pos = queuedOrder.indexOf(id);
+          if (pos !== -1) queuedOrder.splice(pos, 1);
+          queuedNotes.delete(id);
+          drafts.delete(id);
+          sent = false;
+          renderTargets();
+          renderOutbox();
+          if (queuedOrder.length === 0) {
+            setStatus('Note removed. Outbox is empty.');
+          } else {
+            const n = queuedOrder.length;
+            setStatus(`${n} ${n === 1 ? 'note' : 'notes'} ready. Add another, or send.`);
+          }
+        });
+
+        actions.append(editBtn, removeBtn);
+        li.append(top, note, actions);
+        outList.append(li);
+      });
+
+      const count = queuedOrder.length;
+      sendBtn.disabled = false;
+      sendBtn.textContent = `Send ${count}`;
+      setStatus(`${count} ${count === 1 ? 'note' : 'notes'} ready. Add another, or send.`);
+    };
+
+    const closeComposer = (restoreFocus: boolean) => {
+      const prevId = activeId;
+      activeId = null;
+      if (composer) composer.hidden = true;
+      renderTargets();
+      if (restoreFocus && prevId) {
+        getTargetBtn(prevId)?.focus();
+      }
+    };
+
+    const openComposer = (id: string) => {
+      const spec = SPECS[id];
+      if (!spec || !composer || !composerQuote || !composerHelper || !composerInput) return;
+
+      if (sent) {
+        sent = false;
+        renderOutbox();
+      }
+
+      if (activeId && activeId !== id) {
+        drafts.set(activeId, composerInput.value);
+      }
+
+      activeId = id;
+      const slotEl = demoRoot.querySelector(`[data-slot="${spec.slot}"]`);
+      if (slotEl) {
+        slotEl.append(composer);
+      }
+
+      composerQuote.textContent = `"${spec.quote}"`;
+      composerHelper.hidden = spec.kind !== 'button';
+
+      const existing = drafts.has(id) ? drafts.get(id) ?? '' : queuedNotes.get(id) ?? '';
+      composerInput.value = existing;
+      composer.hidden = false;
+      updateQueueBtn();
+      renderTargets();
+      composerInput.focus();
+    };
+
+    targetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.targetId;
+        if (!id) return;
+        if (activeId === id && composer && !composer.hidden) {
+          if (composerInput) drafts.set(id, composerInput.value);
+          closeComposer(true);
+        } else {
+          openComposer(id);
+        }
+      });
+    });
+
+    composerInput?.addEventListener('input', () => {
+      if (activeId) drafts.set(activeId, composerInput.value);
+      updateQueueBtn();
+    });
+
+    composerInput?.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (activeId) drafts.set(activeId, composerInput.value);
+        closeComposer(true);
+      }
+    });
+
+    exampleBtn?.addEventListener('click', () => {
+      if (!activeId || !composerInput) return;
+      const spec = SPECS[activeId];
+      composerInput.value = spec.example;
+      drafts.set(activeId, spec.example);
+      updateQueueBtn();
+      composerInput.focus();
+    });
+
+    discardBtn?.addEventListener('click', () => {
+      if (activeId) {
+        drafts.delete(activeId);
+        if (composerInput) composerInput.value = '';
+      }
+      closeComposer(true);
+    });
+
+    queueBtn?.addEventListener('click', () => {
+      if (!activeId || !composerInput) return;
+      const text = composerInput.value.trim();
+      if (!text) return;
+      if (!queuedOrder.includes(activeId)) {
+        queuedOrder.push(activeId);
+      }
+      queuedNotes.set(activeId, text);
+      drafts.delete(activeId);
+      sent = false;
+      closeComposer(true);
+      renderOutbox();
+    });
+
+    sendBtn?.addEventListener('click', () => {
+      if (queuedOrder.length === 0) return;
+      if (activeId && composerInput) {
+        drafts.set(activeId, composerInput.value);
+        closeComposer(false);
+      }
+      sent = true;
+      renderOutbox();
+      setStatus(`Sent ${queuedOrder.length} ${queuedOrder.length === 1 ? 'note' : 'notes'} to your agent.`);
+    });
+
+    const resetAll = () => {
+      activeId = null;
+      drafts.clear();
+      queuedOrder.length = 0;
+      queuedNotes.clear();
+      sent = false;
+      if (composer) composer.hidden = true;
+      if (composerInput) composerInput.value = '';
+      updateQueueBtn();
+      renderTargets();
+      renderOutbox();
+    };
+
+    startOverBtn?.addEventListener('click', resetAll);
+    startOverTop?.addEventListener('click', resetAll);
+
+    renderTargets();
+    renderOutbox();
+  }
+</script>

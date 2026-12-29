@@ -1,0 +1,60 @@
+---
+const toc = Astro.locals.starlightRoute?.toc;
+const items = toc?.items ?? [];
+---
+
+{items.length > 0 && (
+  <nav class="ps-floating-toc" aria-label="On this page">
+    <details class="ps-toc-details">
+      <summary class="ps-toc-pill">
+        <svg class="ps-toc-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <line x1="2.5" y1="4" x2="13.5" y2="4" />
+          <line x1="2.5" y1="8" x2="11" y2="8" />
+          <line x1="2.5" y1="12" x2="13.5" y2="12" />
+        </svg>
+        <span>Contents</span>
+      </summary>
+      <div class="ps-toc-panel">
+        <div class="ps-toc-head">On this page</div>
+        <ul class="ps-toc-list">
+          {items.map((item) => (
+            <li>
+              <a href={`#${item.slug}`}>{item.text}</a>
+              {item.children?.length > 0 && (
+                <ul class="ps-toc-sub">
+                  {item.children.map((child) => (
+                    <li>
+                      <a href={`#${child.slug}`}>{child.text}</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </details>
+  </nav>
+)}
+
+<script>
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const link = target.closest('.ps-toc-panel a');
+    if (link) {
+      const details = link.closest('details');
+      if (details) details.open = false;
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    document.querySelectorAll('.ps-toc-details[open]').forEach((d) => {
+      if (d instanceof HTMLDetailsElement) {
+        d.open = false;
+        const summary = d.querySelector('summary');
+        if (summary instanceof HTMLElement) summary.focus();
+      }
+    });
+  });
+</script>

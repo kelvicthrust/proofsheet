@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "key": "retention",
+  "project": "Proofsheet · Field guide",
+  "title": "Which map revisions should we keep?",
+  "summary": "A field team needs last season’s maps when it checks a changed route. Keeping a short history lets the team compare the current guide with the one it used on the trail.",
+  "outcome": "Choose a retention policy, then try the revision preview.",
+  "changes": [],
+  "documents": [
+    {
+      "id": "policy",
+      "title": "History",
+      "blocks": [
+        {
+          "kind": "heading",
+          "id": "archive",
+          "level": 2,
+          "title": "A record of the route"
+        },
+        {
+          "kind": "prose",
+          "id": "history",
+          "markdown": "Keep the **five most recent revisions** with the current map. Each revision keeps its original labels and route notes."
+        },
+        {
+          "kind": "comparison",
+          "id": "tradeoffs",
+          "caption": "Two options for storing maps",
+          "columns": [
+            "Policy",
+            "On the device",
+            "When a path changes"
+          ],
+          "rows": [
+            {
+              "id": "recent",
+              "cells": [
+                "Keep history",
+                "Five versions",
+                "Compare in the field"
+              ]
+            },
+            {
+              "id": "one",
+              "cells": [
+                "Latest only",
+                "One version",
+                "Download an older copy"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "heading",
+          "id": "inspect",
+          "level": 2,
+          "title": "Try the confirmation dialog"
+        },
+        {
+          "kind": "prose",
+          "id": "help",
+          "markdown": "Open the prototype and preview R5. Turn on Annotate while the dialog is open, then choose a control to leave a note without activating it."
+        },
+        {
+          "id": "demo",
+          "kind": "preview",
+          "title": "Confirmation dialog",
+          "asset": "html",
+          "resources": []
+        }
+      ],
+      "sources": []
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q7",
+      "kind": "single",
+      "prompt": "Keep the last five versions of the field guide?",
+      "why": "Older maps help compare a rerouted trail offline.",
+      "context": "history",
+      "required": true,
+      "options": [
+        {
+          "value": "keep",
+          "label": "Keep history",
+          "consequence": "Earlier versions remain readable."
+        },
+        {
+          "value": "latest",
+          "label": "Latest only",
+          "consequence": "Older evidence is unavailable."
+        }
+      ],
+      "recommend": "keep",
+      "custom": true
+    },
+    {
+      "id": "approve",
+      "kind": "approval",
+      "prompt": "Accept the field guide policy?",
+      "why": "Record a decision for this example revision only.",
+      "context": "history",
+      "required": false,
+      "scope": "policy",
+      "covers": [
+        "policy"
+      ],
+      "requires": [
+        "Q7"
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "html",
+      "path": "modal.html",
+      "mediaType": "text/html"
+    }
+  ],
+  "sources": []
+}

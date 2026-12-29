@@ -1,0 +1,43 @@
+{
+  "title": "Proofsheet",
+  "base": "/proofsheet",
+  "repositoryVisibility": "private",
+  "indexing": "unlisted",
+  "siteUrl": "https://kelvicthrust.github.io",
+  "privateText": [
+    "private-fixture-token"
+  ],
+  "pages": [
+    "index.html",
+    "404.html",
+    "guides/quickstart/index.html",
+    "guides/reviewing/index.html",
+    "guides/authoring-packets/index.html",
+    "guides/previews-and-annotations/index.html",
+    "guides/whiteboards-and-diagnostics/index.html",
+    "guides/remote-access-and-security/index.html",
+    "guides/recovery-and-operations/index.html",
+    "guides/agent-integration/index.html",
+    "guides/building-from-source/index.html",
+    "generated/version/index.html",
+    "generated/cli-reference/index.html",
+    "generated/playbooks/index.html",
+    "generated/http-api/index.html"
+  ],
+  "publicFiles": [
+    "favicon.svg",
+    "diagrams/review-loop.svg",
+    "diagrams/review-loop-dark.svg",
+    "diagrams/trust-boundary.svg",
+    "diagrams/trust-boundary-dark.svg",
+    "diagrams/receipt-recovery.svg",
+    "diagrams/receipt-recovery-dark.svg",
+    "screenshots/crop-doc-clean.png",
+    "screenshots/crop-q7-card.png",
+    "screenshots/crop-outbox-queued.png",
+    "screenshots/crop-dialog-only.png",
+    "screenshots/crop-note-only.png",
+    "screenshots/d7-phone.png",
+    "screenshots/proofsheet-overview.png"
+  ]
+}

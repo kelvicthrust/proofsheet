@@ -1,0 +1,90 @@
+{
+  "pages": {
+    "src/content/docs/index.mdx": ["PRODUCT.md", "README.md", "DESIGN.md"],
+    "src/content/docs/guides/quickstart.md": ["README.md", "examples/field-guide/proofsheet.json"],
+    "src/content/docs/guides/reviewing.md": [
+      "PRODUCT.md",
+      "DESIGN.md",
+      "examples/field-guide/proofsheet.json"
+    ],
+    "src/content/docs/guides/authoring-packets.md": [
+      "docs/tech/packet.schema.json",
+      "packages/cli/src/guide.ts",
+      "DESIGN.md"
+    ],
+    "src/content/docs/guides/previews-and-annotations.md": [
+      "packages/host/src/preview.ts",
+      "packages/shell/src/preview.ts",
+      "docs/tech/architecture.md"
+    ],
+    "src/content/docs/guides/whiteboards-and-diagnostics.md": [
+      "packages/host/src/boards.ts",
+      "packages/host/src/diagnostics.ts",
+      "packages/shell/src/Board.tsx"
+    ],
+    "src/content/docs/guides/remote-access-and-security.md": [
+      "SECURITY.md",
+      "packages/host/src/store/access.ts",
+      "packages/host/src/transport.ts"
+    ],
+    "src/content/docs/guides/recovery-and-operations.md": [
+      "packages/host/src/store/maintenance.ts",
+      "packages/host/src/pickup.ts",
+      "packages/cli/src/share.ts",
+      "docs/tech/quality.md"
+    ],
+    "src/content/docs/guides/agent-integration.md": [
+      "skills/proofsheet/SKILL.md",
+      "packages/cli/src/setup.ts",
+      "packages/cli/src/poll.ts"
+    ],
+    "src/content/docs/guides/building-from-source.md": [
+      "package.json",
+      "README.md",
+      "examples/field-guide/proofsheet.json"
+    ]
+  },
+  "generated": {
+    "generated/version": ["package.json"],
+    "generated/cli-reference": ["packages/cli/src/main.ts", "packages/cli/src/protocol.ts"],
+    "generated/playbooks": ["packages/cli/src/guide.ts"],
+    "generated/http-api": ["docs/tech/http.openapi.json"]
+  },
+  "pictures": {
+    "screenshots/crop-doc-clean.png": ["examples/field-guide/proofsheet.json", "packages/shell/"],
+    "screenshots/crop-q7-card.png": ["examples/field-guide/proofsheet.json", "packages/shell/"],
+    "screenshots/crop-outbox-queued.png": ["examples/field-guide/proofsheet.json", "packages/shell/"],
+    "screenshots/crop-dialog-only.png": ["examples/field-guide/proofsheet.json", "packages/shell/"],
+    "screenshots/crop-note-only.png": ["examples/field-guide/proofsheet.json", "packages/shell/"],
+    "screenshots/d7-phone.png": ["examples/field-guide/proofsheet.json", "packages/shell/"],
+    "screenshots/proofsheet-overview.png": ["examples/field-guide/proofsheet.json", "packages/shell/"]
+  },
+  "diagrams": {
+    "diagrams/review-loop.svg": ["docs/tech/architecture.md", "packages/host/src/store/delivery.ts"],
+    "diagrams/review-loop-dark.svg": ["docs/tech/architecture.md", "packages/host/src/store/delivery.ts"],
+    "diagrams/trust-boundary.svg": ["packages/host/src/preview.ts", "packages/shell/src/preview.ts"],
+    "diagrams/trust-boundary-dark.svg": ["packages/host/src/preview.ts", "packages/shell/src/preview.ts"],
+    "diagrams/receipt-recovery.svg": ["docs/tech/architecture.md", "packages/host/src/store/delivery.ts"],
+    "diagrams/receipt-recovery-dark.svg": ["docs/tech/architecture.md", "packages/host/src/store/delivery.ts"]
+  },
+  "covered": [
+    "PRODUCT.md",
+    "DESIGN.md",
+    "TECH.md",
+    "README.md",
+    "SECURITY.md",
+    "package.json",
+    "packages/",
+    "skills/proofsheet/",
+    "examples/",
+    "docs/tech/"
+  ],
+  "ignored": [
+    "docs/plan-m6-m7.md",
+    "docs/design/",
+    "docs/parity/",
+    "tests/",
+    "scripts/",
+    "docs-site/"
+  ]
+}

@@ -1,0 +1,2953 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Proofsheet owner API",
+    "version": "1.0.0-draft.5"
+  },
+  "paths": {
+    "/v1/reviews/{review}/exchange": {
+      "parameters": [
+        {
+          "name": "review",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "exchange",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "grant": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "grant"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews/{review}/state": {
+      "parameters": [
+        {
+          "name": "review",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "state",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "description": "Active browser liveness check only. Omit for a full recovery snapshot."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/State"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Private validator bound to session, epoch, revision and projection. Never accepted in place of credentials.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Authorized live tab with unchanged snapshot. No body."
+          }
+        }
+      }
+    },
+    "/v1/reviews/{review}/transcript": {
+      "parameters": [
+        {
+          "name": "review",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "transcript",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "through",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive snapshot cursor for consistent paging",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcript"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews/{review}/events": {
+      "parameters": [
+        {
+          "name": "review",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "events",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews/{review}/blobs/{digest}": {
+      "parameters": [
+        {
+          "name": "review",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      ],
+      "put": {
+        "operationId": "stageBlob",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "digest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Digest"
+            }
+          },
+          {
+            "name": "X-Proofsheet-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Blob"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "downloadBlob",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "digest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Digest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews/{review}/batches": {
+      "parameters": [
+        {
+          "name": "review",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "submit",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Proofsheet-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "batch.schema.json"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews/{review}/receipts/{batchId}": {
+      "parameters": [
+        {
+          "name": "review",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "receipt",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews/{review}/decisions": {
+      "parameters": [
+        {
+          "name": "review",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "decide",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Proofsheet-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changed"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews/{review}/boards/{block}": {
+      "parameters": [
+        {
+          "name": "review",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "loadBoard",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "block",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scene"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveBoard",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "block",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "X-Proofsheet-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scene"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBoard"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews/{review}/diagnostics": {
+      "parameters": [
+        {
+          "name": "review",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "diagnose",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Proofsheet-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changed"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Report"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reviews/{review}/reconnect": {
+      "parameters": [
+        {
+          "name": "review",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "requestReconnect",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Proofsheet-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current contact attempt state. A queued message is not a live listener.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconnectResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReconnectRequest"
+              }
+            }
+          }
+        },
+        "description": "Explicitly confirmed pickup from the original Orca, Paseo or terminal conversation only. The host resolves the binding. Never accepts a destination, message or model. Admission is distinct from connection and acknowledgement."
+      }
+    },
+    "/v1/reviews/{review}/libraries": {
+      "parameters": [
+        {
+          "name": "review",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "libraries",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Local Excalidraw libraries available to the review shell.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryCatalog"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error, see interfaces.md",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$",
+        "maxLength": 96
+      },
+      "Digest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "maxLength": 64
+      },
+      "Receipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "review": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "batchId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "requestHash": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "storedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "minItems": 1,
+            "maxItems": 256
+          },
+          "ended": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "review",
+          "batchId",
+          "epoch",
+          "revision",
+          "requestHash",
+          "sequence",
+          "storedAt",
+          "items",
+          "ended"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65536
+                },
+                "code": {
+                  "$ref": "#/components/schemas/Id"
+                },
+                "repair": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65536
+                }
+              },
+              "required": [
+                "at",
+                "code",
+                "repair"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 256
+          },
+          "current": {
+            "type": "object"
+          },
+          "retryAfterMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "blockers": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "questions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Id"
+                },
+                "minItems": 0
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Id"
+                },
+                "minItems": 0
+              }
+            },
+            "required": [
+              "questions",
+              "items"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "retryable"
+        ]
+      },
+      "Decision": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operationId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "digest": {
+                "$ref": "#/components/schemas/Digest"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "kind": {
+                "const": "accept"
+              },
+              "scope": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "question": {
+                "$ref": "#/components/schemas/Id"
+              }
+            },
+            "required": [
+              "operationId",
+              "epoch",
+              "revision",
+              "digest",
+              "version",
+              "kind",
+              "scope",
+              "question"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operationId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "digest": {
+                "$ref": "#/components/schemas/Digest"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "kind": {
+                "const": "reopenQuestion"
+              },
+              "question": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "questionVersion": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "operationId",
+              "epoch",
+              "revision",
+              "digest",
+              "version",
+              "kind",
+              "question",
+              "questionVersion"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operationId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "digest": {
+                "$ref": "#/components/schemas/Digest"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "kind": {
+                "const": "reopenItem"
+              },
+              "item": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "itemVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "operationId",
+              "epoch",
+              "revision",
+              "digest",
+              "version",
+              "kind",
+              "item",
+              "itemVersion"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operationId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "digest": {
+                "$ref": "#/components/schemas/Digest"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "kind": {
+                "const": "end"
+              }
+            },
+            "required": [
+              "operationId",
+              "epoch",
+              "revision",
+              "digest",
+              "version",
+              "kind"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operationId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "digest": {
+                "$ref": "#/components/schemas/Digest"
+              },
+              "kind": {
+                "const": "read"
+              },
+              "through": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "operationId",
+              "epoch",
+              "revision",
+              "digest",
+              "kind",
+              "through"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operationId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "digest": {
+                "$ref": "#/components/schemas/Digest"
+              },
+              "kind": {
+                "const": "dismiss"
+              },
+              "issue": {
+                "$ref": "#/components/schemas/Id"
+              }
+            },
+            "required": [
+              "operationId",
+              "epoch",
+              "revision",
+              "digest",
+              "kind",
+              "issue"
+            ]
+          }
+        ]
+      },
+      "Changed": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "sequence",
+          "version"
+        ],
+        "description": "Sequence of the resulting event or most recent cursor for a no-op. version is the review version after the write and may be unchanged."
+      },
+      "Scene": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "scene": {
+            "type": "object"
+          },
+          "sceneDigest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "edited": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "version",
+          "scene",
+          "sceneDigest",
+          "edited"
+        ],
+        "description": "Canonical persisted scene. source identifies the Mermaid input. sceneDigest identifies the exact sanitized bytes referenced by a board feedback item."
+      },
+      "Presence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "listener": {
+            "enum": [
+              "absent",
+              "waiting",
+              "busy"
+            ]
+          },
+          "heartbeat": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "browsers": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "listener",
+          "heartbeat",
+          "browsers"
+        ]
+      },
+      "State": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "review": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "head": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "closed": {
+            "enum": [
+              "open",
+              "agent",
+              "owner"
+            ]
+          },
+          "packet": {
+            "$ref": "packet.schema.json"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuestionState"
+            },
+            "minItems": 0,
+            "maxItems": 1000
+          },
+          "openItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenItem"
+            },
+            "minItems": 0
+          },
+          "approvals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "scope": {
+                  "$ref": "#/components/schemas/Id"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "digest": {
+                  "$ref": "#/components/schemas/Digest"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "scope",
+                "revision",
+                "digest",
+                "at"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 1000
+          },
+          "cursor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "presence": {
+            "$ref": "#/components/schemas/Presence"
+          },
+          "blobs": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Digest"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "rule": {
+                  "$ref": "#/components/schemas/Id"
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65536
+                },
+                "severity": {
+                  "enum": [
+                    "warning",
+                    "error"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65536
+                },
+                "id": {
+                  "$ref": "#/components/schemas/Digest"
+                },
+                "viewport": {
+                  "enum": [
+                    "mobile",
+                    "compact",
+                    "desktop"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "open",
+                    "dismissed",
+                    "queued",
+                    "recurring",
+                    "resolved"
+                  ]
+                },
+                "lastRevision": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "rule",
+                "target",
+                "severity",
+                "reason",
+                "id",
+                "viewport",
+                "status",
+                "lastRevision"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "serviceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "readSeq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "recontact": {
+            "$ref": "#/components/schemas/Recontact"
+          }
+        },
+        "required": [
+          "review",
+          "epoch",
+          "revision",
+          "head",
+          "digest",
+          "version",
+          "closed",
+          "packet",
+          "questions",
+          "openItems",
+          "approvals",
+          "cursor",
+          "presence",
+          "blobs",
+          "issues",
+          "serviceId",
+          "readSeq",
+          "unreadCount",
+          "recontact"
+        ],
+        "description": "Consistent as of cursor. version guards material review changes. readSeq is the greatest acknowledged read position. unreadCount counts later agent replies."
+      },
+      "Transcript": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "next": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entries",
+          "next",
+          "more"
+        ]
+      },
+      "Report": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "operationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "viewport": {
+            "enum": [
+              "mobile",
+              "compact",
+              "desktop"
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "rule": {
+                  "$ref": "#/components/schemas/Id"
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65536
+                },
+                "severity": {
+                  "enum": [
+                    "warning",
+                    "error"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65536
+                }
+              },
+              "required": [
+                "rule",
+                "target",
+                "severity",
+                "reason"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "operationId",
+          "revision",
+          "epoch",
+          "viewport",
+          "complete",
+          "findings"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "bearer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "requestToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "serviceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "review": {
+            "$ref": "#/components/schemas/Id"
+          }
+        },
+        "required": [
+          "bearer",
+          "requestToken",
+          "expiresAt",
+          "epoch",
+          "serviceId",
+          "review"
+        ],
+        "description": "Tab-scoped credential, bound to the persistent store, authenticated review and epoch. expiresAt is an upper bound."
+      },
+      "Blob": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "mediaType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "digest",
+          "size",
+          "mediaType",
+          "width",
+          "height",
+          "expiresAt"
+        ]
+      },
+      "AnswerSnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "itemId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "batchId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "value": {
+            "$ref": "batch.schema.json#/$defs/answer"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Digest"
+            },
+            "minItems": 1,
+            "maxItems": 4
+          },
+          "status": {
+            "enum": [
+              "received",
+              "acknowledged",
+              "deferred",
+              "clarify",
+              "applied",
+              "answered"
+            ]
+          },
+          "itemVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "itemId",
+          "batchId",
+          "revision",
+          "value",
+          "status",
+          "itemVersion"
+        ]
+      },
+      "QuestionState": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "state": {
+                "const": "answered"
+              },
+              "answer": {
+                "$ref": "#/components/schemas/AnswerSnapshot"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "state",
+              "answer"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "state": {
+                "enum": [
+                  "open",
+                  "reopened",
+                  "approved"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "state"
+            ]
+          }
+        ]
+      },
+      "OpenItem": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "batchId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "status": {
+                "enum": [
+                  "received",
+                  "acknowledged",
+                  "deferred",
+                  "clarify"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "kind": {
+                "enum": [
+                  "answer",
+                  "clarify",
+                  "defer"
+                ]
+              },
+              "question": {
+                "$ref": "#/components/schemas/Id"
+              }
+            },
+            "required": [
+              "id",
+              "batchId",
+              "revision",
+              "status",
+              "version",
+              "kind",
+              "question"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "batchId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "status": {
+                "enum": [
+                  "received",
+                  "acknowledged",
+                  "deferred",
+                  "clarify"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "kind": {
+                "const": "comment"
+              },
+              "question": {
+                "$ref": "#/components/schemas/Id"
+              }
+            },
+            "required": [
+              "id",
+              "batchId",
+              "revision",
+              "status",
+              "version",
+              "kind"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "batchId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "status": {
+                "enum": [
+                  "received",
+                  "acknowledged",
+                  "deferred",
+                  "clarify"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "kind": {
+                "enum": [
+                  "annotation",
+                  "board",
+                  "issues",
+                  "legacy",
+                  "message"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "batchId",
+              "revision",
+              "status",
+              "version",
+              "kind"
+            ]
+          }
+        ]
+      },
+      "SaveBoard": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "operationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "base": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "$ref": "#/components/schemas/Digest"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "scene": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "source",
+              "version",
+              "scene"
+            ]
+          }
+        },
+        "required": [
+          "operationId",
+          "revision",
+          "epoch",
+          "base"
+        ],
+        "description": "The submitted scene is untrusted. Supply the current source digest and expected version, zero on creation. The host sets edited and computes the accepted digest after normalization."
+      },
+      "Outcome": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "outcome": {
+            "enum": [
+              "applied",
+              "answered",
+              "deferred",
+              "clarify"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "block": {
+            "$ref": "#/components/schemas/Id"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "outcome"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "outcome": {
+                  "enum": [
+                    "deferred",
+                    "clarify"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "reason": {}
+              },
+              "required": [
+                "reason"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "outcome": {
+                  "const": "applied"
+                }
+              }
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "revision": {}
+              },
+              "required": [
+                "revision"
+              ]
+            }
+          }
+        ]
+      },
+      "Entry": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sequence": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "subject": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "kind": {
+                "const": "batch"
+              },
+              "body": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "receipt": {
+                    "$ref": "#/components/schemas/Receipt"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "batch.schema.json#/$defs/item"
+                    },
+                    "minItems": 1,
+                    "maxItems": 256
+                  }
+                },
+                "required": [
+                  "receipt",
+                  "items"
+                ]
+              }
+            },
+            "required": [
+              "sequence",
+              "at",
+              "epoch",
+              "revision",
+              "subject",
+              "kind",
+              "body"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sequence": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "subject": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "kind": {
+                "const": "ack"
+              },
+              "body": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "$ref": "#/components/schemas/Id"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version"
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 256
+                  }
+                },
+                "required": [
+                  "items"
+                ]
+              }
+            },
+            "required": [
+              "sequence",
+              "at",
+              "epoch",
+              "revision",
+              "subject",
+              "kind",
+              "body"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sequence": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "subject": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "kind": {
+                "const": "reply"
+              },
+              "body": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 65536
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Outcome"
+                    },
+                    "minItems": 0,
+                    "maxItems": 256
+                  }
+                },
+                "required": [
+                  "text",
+                  "items"
+                ]
+              }
+            },
+            "required": [
+              "sequence",
+              "at",
+              "epoch",
+              "revision",
+              "subject",
+              "kind",
+              "body"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sequence": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "subject": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "kind": {
+                "const": "decision"
+              },
+              "body": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "command": {
+                    "$ref": "#/components/schemas/Decision"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "command",
+                  "version"
+                ]
+              }
+            },
+            "required": [
+              "sequence",
+              "at",
+              "epoch",
+              "revision",
+              "subject",
+              "kind",
+              "body"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sequence": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "subject": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "kind": {
+                "const": "revision"
+              },
+              "body": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "digest": {
+                    "$ref": "#/components/schemas/Digest"
+                  },
+                  "base": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "summary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 65536
+                  }
+                },
+                "required": [
+                  "digest",
+                  "base",
+                  "summary"
+                ]
+              }
+            },
+            "required": [
+              "sequence",
+              "at",
+              "epoch",
+              "revision",
+              "subject",
+              "kind",
+              "body"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sequence": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "subject": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "kind": {
+                "const": "closure"
+              },
+              "body": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "actor": {
+                    "enum": [
+                      "agent",
+                      "owner"
+                    ]
+                  },
+                  "epoch": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "actor",
+                  "epoch"
+                ]
+              }
+            },
+            "required": [
+              "sequence",
+              "at",
+              "epoch",
+              "revision",
+              "subject",
+              "kind",
+              "body"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sequence": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "subject": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "kind": {
+                "const": "issue"
+              },
+              "body": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "version"
+                ]
+              }
+            },
+            "required": [
+              "sequence",
+              "at",
+              "epoch",
+              "revision",
+              "subject",
+              "kind",
+              "body"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sequence": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "subject": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "kind": {
+                "const": "board"
+              },
+              "body": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "block": {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "sceneDigest": {
+                    "$ref": "#/components/schemas/Digest"
+                  }
+                },
+                "required": [
+                  "block",
+                  "version",
+                  "sceneDigest"
+                ]
+              }
+            },
+            "required": [
+              "sequence",
+              "at",
+              "epoch",
+              "revision",
+              "subject",
+              "kind",
+              "body"
+            ]
+          }
+        ],
+        "description": "kind chooses exactly one body. Entity versions in ack and reply events are post-write values. A general reply has an empty items list."
+      },
+      "Recontact": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "enum": [
+              "copy",
+              "orca",
+              "paseo",
+              "terminal"
+            ]
+          },
+          "state": {
+            "enum": [
+              "idle",
+              "pending",
+              "requested",
+              "unavailable",
+              "unknown"
+            ]
+          },
+          "targetLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "binding": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "eligibleBatchId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "retryAfter": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "delivery": {
+            "enum": [
+              "queue",
+              "mailbox",
+              "nextTurn"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "mode",
+          "state"
+        ],
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "const": "copy"
+              },
+              "targetLabel": false,
+              "binding": false,
+              "eligibleBatchId": false,
+              "retryAfter": false,
+              "state": {
+                "enum": [
+                  "idle",
+                  "unavailable"
+                ]
+              },
+              "delivery": false
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "enum": [
+                  "orca",
+                  "paseo"
+                ]
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "binding": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "delivery": {
+                "const": "queue"
+              }
+            },
+            "required": [
+              "binding",
+              "targetLabel",
+              "delivery"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "const": "terminal"
+              },
+              "targetLabel": {
+                "type": "string"
+              },
+              "binding": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "delivery": {
+                "enum": [
+                  "mailbox",
+                  "nextTurn"
+                ]
+              }
+            },
+            "required": [
+              "binding",
+              "targetLabel",
+              "delivery"
+            ]
+          }
+        ],
+        "description": "Host-selected source and delivery. Copy is the fallback. Only idle, bound modes with an eligible batch permit confirmation. Requested means admitted or ticket saved. No raw provider IDs are exposed.",
+        "allOf": [
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "eligibleBatchId": {}
+              },
+              "required": [
+                "eligibleBatchId"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "const": "idle"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ReconnectRequest": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "binding": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "batchId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "confirm": {
+            "const": true
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "operationId",
+          "epoch",
+          "binding",
+          "batchId",
+          "confirm"
+        ]
+      },
+      "ReconnectResult": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "requested",
+              "unavailable",
+              "unknown"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "operationId",
+          "state"
+        ]
+      },
+      "LibraryCatalog": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "libraries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 5000
+                }
+              },
+              "required": [
+                "id",
+                "count"
+              ]
+            }
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 5000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ref": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "library": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "elements": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              },
+              "required": [
+                "ref",
+                "library",
+                "name",
+                "elements"
+              ]
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                }
+              },
+              "required": [
+                "file",
+                "reason"
+              ]
+            }
+          }
+        },
+        "required": [
+          "libraries",
+          "items",
+          "skipped"
+        ]
+      }
+    }
+  }
+}

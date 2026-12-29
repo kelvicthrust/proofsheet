@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T05:39:43.118939+00:00",
+  "title": "Design System: Proofsheet",
+  "extensions": {
+    "shadows": [
+      {
+        "name": "active-question",
+        "value": "0 1px 1px rgba(31,47,159,.14),0 12px 26px -16px rgba(31,47,159,.5)",
+        "purpose": "Indicate the open question"
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16,.84,.24,1)",
+        "purpose": "D7 transitions"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "350px"
+      },
+      {
+        "name": "phone",
+        "value": "760px"
+      },
+      {
+        "name": "compact",
+        "value": "1140px"
+      },
+      {
+        "name": "wide",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Queue the current decision.",
+      "html": "<button class=\"btn\">Queue answer</button>",
+      "css": ".btn{height:34px;padding:0 13px;border-radius:8px;border:0;background:#2b40cf;color:#fff;font:600 13.5px system-ui}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Review the work in context",
+    "overview": "The document owns the main column. Only the active question draws attention to its target.",
+    "keyCharacteristics": [
+      "Stable shell",
+      "Independent question list",
+      "Visible Outbox"
+    ],
+    "rules": [],
+    "dos": [
+      "Keep Annotate docked."
+    ],
+    "donts": [
+      "Do not combine recommendations with choices."
+    ]
+  }
+}

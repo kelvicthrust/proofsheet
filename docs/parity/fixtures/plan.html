@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-lavish-annotate="off">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field guide · Revision plan</title>
+<style>
+  body { margin: 2rem auto; padding: 0 1rem; max-width: 64ch; font: 17px/1.55 system-ui }
+  fieldset { min-width: 0 }
+  label, textarea:not([hidden]), output { display: block; margin-block: .6rem }
+  textarea { width: 100%; box-sizing: border-box }
+  button, textarea { font: inherit }
+</style>
+<main>
+  <p>Synthetic review · Field guide · R6</p>
+  <h1>Keep earlier editions available</h1>
+  <p>Editors corrected the north trail map in R6. Readers still need to compare it with the route in R5 while they update printed copies.</p>
+  <h2 id="proposal">Proposed rollout</h2>
+  <ol>
+    <li>Start with the three most recent published revisions, including the current one.</li>
+    <li>Open older maps in a read-only preview. Keep the current map selected when the preview closes.</li>
+    <li>Check the list after the next publication. Changing the list length leaves the archive intact.</li>
+  </ol>
+  <form id="Q7" data-lavish-question="Q7">
+    <fieldset>
+      <legend>Q7 · Which revisions should readers see? (Required)</legend>
+      <label><input type="radio" name="revision" value="Keep history" required> Keep history (recommended for comparisons)</label>
+      <label><input type="radio" name="revision" value="Current only"> Current only</label>
+      <label>Optional note<textarea id="note" name="note" rows="3"></textarea></label>
+      <button id="queue">Queue answer</button>
+      <button type="button" id="copy">Copy answer</button>
+      <output id="status"></output>
+      <textarea hidden readonly aria-label="Answer to copy" id="fallback" rows="4"></textarea>
+    </fieldset>
+  </form>
+</main>
+<script>
+  const question = document.querySelector('#Q7')
+  const statusLine = document.querySelector('#status')
+  const fallback = document.querySelector('#fallback')
+  question.oninput = () => {
+    fallback.hidden = true
+    statusLine.value = 'Local edit. Queue again to replace a pending answer.'
+  }
+  function answer() {
+    const { revision, note } = Object.fromEntries(new FormData(question))
+    return { revision, note, text: ['Field guide R6 · Q7', revision, note].filter(Boolean).join('\n') }
+  }
+  question.onsubmit = event => {
+    event.preventDefault()
+    if (!window.lavish?.queuePrompt) {
+      statusLine.value = 'Queue unavailable. Use Copy answer.'
+      return
+    }
+    const { revision, note, text } = answer()
+    window.lavish.queuePrompt(text, {
+      queueKey: 'Q7', element: question, tag: 'choice', text,
+      data: { question: 'Q7', answer: revision, note }
+    })
+    statusLine.value = 'Queue requested. Check Q7 in the review panel before sending.'
+  }
+  document.querySelector('#copy').onclick = async () => {
+    if (!question.reportValidity()) return
+    const { text } = answer()
+    try {
+      await navigator.clipboard.writeText(text)
+      statusLine.value = 'Answer copied.'
+    } catch {
+      fallback.value = text
+      fallback.hidden = false
+      fallback.select()
+      statusLine.value = 'Copy the selected answer manually.'
+    }
+  }
+</script>
+</html>

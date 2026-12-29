@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proofsheet · Contact Strip</title>
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+:root{
+  color-scheme:light dark;
+  --bg:#eef0f1;--fg:#17191b;--mut:#555b60;--line:#aeb5ba;
+  --wax:#ffd43b;--g:8px;--pad:16px;--focus:#0b63ce
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#2b2e31;--fg:#f3f4f4;--mut:#c0c6ca;--line:#666d72;--focus:#8fc1ff}
+}
+body{
+  margin:0;min-height:100dvh;display:flex;flex-direction:column;
+  background:var(--bg);color:var(--fg);
+  font:400 17px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif
+}
+h1,h2,p,figure{margin:0}
+button,textarea{font:inherit;color:inherit}
+button{
+  min-height:44px;padding:8px 14px;border:1px solid currentColor;border-radius:2px;
+  background:transparent;font-size:15px;font-weight:500;cursor:pointer
+}
+button:hover:not(:disabled){text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.top{
+  position:sticky;top:-52px;z-index:3;padding:8px var(--pad);
+  display:grid;grid-template-columns:1fr auto;gap:0 12px;
+  background:var(--bg);border-bottom:1px solid var(--line);
+  font-size:13px;line-height:22px
+}
+.brand{font-size:16px;font-weight:700;letter-spacing:-.02em}
+.doc{grid-column:1/-1;grid-row:2;color:var(--mut)}
+.go{grid-column:1/-1;display:flex;gap:8px;margin-top:8px}
+.go button{flex:1}
+main{flex:1}
+.intro,.after{max-width:1192px;margin:auto;padding:20px var(--pad)}
+h1{font-size:clamp(31px,5vw,58px);line-height:1;letter-spacing:-.04em;font-weight:700;text-wrap:balance}
+.case{margin-top:14px;max-width:60ch}
+.proposal{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+.proposal p{flex:1 1 230px;font-size:20px;font-weight:600;line-height:1.35;letter-spacing:-.015em}
+mark{background:var(--wax);color:#17191b;padding:2px 5px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+#anchor{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700}
+.table{--focus:#fff;background:#141517;color:#f4f4f2;padding:16px var(--pad) 28px}
+.strip,#workspace{max-width:1160px;margin:auto}
+.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px var(--g)}
+.frame svg{display:block;width:100%;aspect-ratio:4/3;background:#e9ebe8}
+.frame figcaption{padding-top:8px;font-size:13px;line-height:1.35}
+.frame b{display:block;font-size:18px;letter-spacing:-.02em}
+.frame small{display:block;font-size:12px;color:#b9bec2}
+#preview{grid-column:2;padding:8px 4px;font-size:14px}
+.strip iframe{grid-column:1/-1;width:100%;min-height:240px;border:0;background:#fff}
+.table:has([value="Keep history"]:checked) .frame svg,
+.table:has([value="Current only"]:checked) .frame:first-child svg{outline:3px solid var(--wax)}
+.table:has([value="Current only"]:checked) .frame:not(:first-child) svg{opacity:.3}
+#workspace{padding-top:24px;scroll-margin-top:72px}
+#answer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px var(--g)}
+.ask{grid-column:1/-1}
+.tag{font-size:14px;font-weight:600;color:var(--wax)}
+h2{font-size:clamp(23px,3vw,34px);line-height:1.12;letter-spacing:-.03em;text-wrap:balance}
+.hint{margin-top:6px;font-size:15px;color:#c3c8cb}
+.choices{display:contents}
+.reach{
+  position:relative;grid-column:1/-1;display:flex;gap:12px;
+  padding:22px 0 4px;cursor:pointer
+}
+.reach::before{
+  box-sizing:border-box;content:"";position:absolute;top:0;left:0;right:0;height:11px;
+  border:2px solid #868c91;border-top:0
+}
+.one::before{right:auto;width:calc((100% - 2*var(--g))/3)}
+.reach:hover::before{border-color:#fff}
+.reach:has(:checked)::before{border-color:var(--wax);border-width:0 4px 4px}
+.reach input{flex:none;width:22px;height:22px;margin:2px 0;accent-color:var(--wax)}
+.reach b{display:block;font-size:19px;line-height:1.35}
+.reach small{display:block;font-size:14px;line-height:1.4;color:#c3c8cb}
+.reason{grid-column:1/-1}
+.field{display:block;margin-bottom:6px;font-size:15px;font-weight:600}
+textarea{
+  display:block;width:100%;min-height:84px;padding:11px 12px;resize:vertical;
+  border:1px solid #92989d;border-radius:2px;background:#232528;color:#fff;font-size:16px
+}
+#workspace [type=submit],#queueAnswer{margin-top:12px;background:var(--wax);border-color:var(--wax);color:#17191b;font-weight:700}
+#annotate,#queue{max-width:720px}
+#quote{margin:10px 0 18px;padding-left:14px;border-left:4px solid var(--wax);font-size:18px}
+#queueList{margin-top:14px}
+#queueList:empty::before{content:"Nothing here yet";color:#c3c8cb}
+#queueList section{padding:14px 0;border-top:1px solid #5d6368}
+#queueList p{margin-bottom:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+#queueList button{margin:0 8px 4px 0}
+.after p{max-width:62ch}
+.dispatch{
+  position:sticky;bottom:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;
+  justify-content:space-between;gap:8px 16px;padding:8px var(--pad);
+  background:var(--bg);border-top:1px solid var(--line);font-size:15px
+}
+#message{flex:1 1 100%;max-height:28dvh;overflow:auto;white-space:pre-line;overflow-wrap:anywhere}
+#send{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700}
+#send:disabled{background:transparent;color:var(--mut);border:1px dashed var(--mut);cursor:not-allowed}
+@media (min-width:760px){
+  :root{--g:20px;--pad:24px}
+  .top{top:0;grid-template-columns:auto 1fr auto;align-items:center;gap:0 24px;line-height:20px}
+  .brand{grid-row:1/3;font-size:20px}
+  .doc,.demo{grid-column:2}
+  .doc{grid-row:1;color:inherit}
+  .demo{grid-row:2;color:var(--mut)}
+  .go{grid-column:3;grid-row:1/3;margin:0}
+  .go button{flex:0 0 auto;white-space:nowrap}
+  .intro{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 40px;padding-block:28px 24px}
+  h1{grid-row:1/3}
+  .case{margin:0}
+  .frame svg{aspect-ratio:2/1}
+  .frame figcaption{display:flex;align-items:baseline;gap:10px;font-size:16px}
+  .frame small{margin-left:auto;font-size:14px}
+  .one{grid-column:1}
+  .one::before{width:100%}
+  .reason{grid-column:2/-1;padding-top:4px}
+  .after{padding-block:36px 56px}
+}
+</style>
+</head>
+<body class="opus-d">
+<header class="top">
+  <p class="brand">Proofsheet</p>
+  <p class="demo">Demo · Agent offline</p>
+  <p class="doc">Field guide · R6 · North trail publication plan</p>
+  <div class="go">
+    <button id="jump">Q7 · <span id="state">Open</span></button>
+    <button id="tray">Queue (0)</button>
+  </div>
+</header>
+<main>
+  <article>
+    <div class="intro">
+      <h1>Keep earlier maps available</h1>
+      <p class="case">The north trail now crosses the river on the new bridge. Printed guides still send readers to the ferry landing.</p>
+      <div class="proposal">
+        <p><mark>Show the three latest editions</mark></p>
+        <button id="anchor" aria-label="Q7, answer this question">Q7</button>
+        <button data-tab="annotate">Add note</button>
+      </div>
+    </div>
+    <div class="table">
+      <div class="strip">
+        <figure class="frame">
+          <svg viewBox="0 0 160 80" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Sketch of the trail crossing on the new bridge">
+            <path d="M0 34Q80 50 160 30V54Q80 72 0 56Z" fill="#a9bdc7"/>
+            <path d="M52 80Q78 66 80 40T108 0" fill="none" stroke="#17191b" stroke-width="3"/>
+            <path d="M73 36v32M87 36v32" stroke="#17191b" stroke-width="3"/>
+          </svg>
+          <figcaption><b>R6</b> New bridge <small>Current</small></figcaption>
+        </figure>
+        <figure class="frame">
+          <svg viewBox="0 0 160 80" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Sketch of the trail crossing by ferry">
+            <path d="M0 34Q80 50 160 30V54Q80 72 0 56Z" fill="#a9bdc7"/>
+            <path d="M44 80L62 68M104 36L118 0" stroke="#17191b" stroke-width="3"/>
+            <path d="M62 68L104 36" stroke="#17191b" stroke-width="3" stroke-dasharray="5 5"/>
+            <circle cx="62" cy="68" r="5"/><circle cx="104" cy="36" r="5"/>
+          </svg>
+          <figcaption><b>R5</b> Ferry landing <small>Preview</small></figcaption>
+        </figure>
+        <figure class="frame">
+          <svg viewBox="0 0 160 80" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Sketch of the trail through the pine grove">
+            <path d="M58 46l9-22 9 22zM76 58l10-26 10 26zM44 64l9-22 9 22z" fill="#6f7f76"/>
+            <path d="M40 80Q104 76 104 46T122 0" fill="none" stroke="#17191b" stroke-width="3"/>
+          </svg>
+          <figcaption><b>R4</b> Pine grove <small>Preview</small></figcaption>
+        </figure>
+        <button id="preview">Preview R5</button>
+        <iframe hidden sandbox="allow-scripts" title="Earlier route"></iframe>
+      </div>
+      <section id="workspace" aria-label="Your review">
+        <form id="answer">
+          <div class="ask">
+            <p class="tag">Q7 · Required</p>
+            <h2 id="ask-title">Which revisions should readers see?</h2>
+            <p class="hint">The archive always keeps all editions.</p>
+          </div>
+          <div class="choices" role="radiogroup" aria-labelledby="ask-title">
+            <label class="reach">
+              <input type="radio" name="choice" value="Keep history" required>
+              <span><b>Keep history</b><small>Recommended for comparing routes</small></span>
+            </label>
+            <label class="reach one">
+              <input type="radio" name="choice" value="Current only" required>
+              <span><b>Current only</b><small>Show R6 by itself</small></span>
+            </label>
+          </div>
+          <div class="reason">
+            <label class="field" for="note">Note, optional</label>
+            <textarea id="note" rows="2"></textarea>
+            <button type="submit" id="queueAnswer">Queue answer</button>
+          </div>
+        </form>
+        <form hidden id="annotate">
+          <h2>Add a note</h2>
+          <p id="quote">“Show the three latest editions”</p>
+          <label class="field" for="body">Your note</label>
+          <textarea id="body" rows="4" required></textarea>
+          <button type="submit">Queue note</button>
+        </form>
+        <section hidden id="queue">
+          <h2>Outbox</h2>
+          <div id="queueList"></div>
+        </section>
+      </section>
+    </div>
+    <div class="after">
+      <p>A reader holding an older guide can then match the page in hand to the route on the ground. R6 shows the new bridge. R5 shows the ferry landing and R4 shows the pine grove.</p>
+    </div>
+  </article>
+</main>
+<footer class="dispatch">
+  <div id="message" role="status"></div>
+  <span id="count">Nothing queued</span>
+  <button id="send" disabled>Send feedback</button>
+</footer>
+<script src="study.js"></script>
+</body>
+</html>

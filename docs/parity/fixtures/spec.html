@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field guide · Reader history specification</title>
+<style>
+  body { margin: 2rem auto; padding: 0 1rem; max-width: 68ch; font: 17px/1.55 system-ui }
+  table { width: 100%; border-collapse: collapse; white-space: nowrap }
+  th, td { text-align: left; padding: .5rem; border-bottom: 1px solid }
+  pre, [role="region"] { overflow: auto }
+  section { margin-block: 3rem }
+</style>
+<main>
+  <p>Synthetic review · Field guide · R6</p>
+  <h1>Reader history specification</h1>
+  <p>This scenario assumes Q7 expands the list from three to five. The north trail has six published maps and one draft.</p>
+  <nav><a href="#ordering">Ordering</a> · <a href="#examples">Examples</a> · <a href="#preview">Preview</a> · <a href="#checks">Checks</a></nav>
+  <section id="ordering">
+    <h2>Which maps appear?</h2>
+    <p>Start with the publication log for the selected trail. Sort by publication time, newest first. Editing a caption on an archived map leaves its publication time unchanged.</p>
+    <p>Exclude drafts before counting rows. The current revision occupies the first row. Older editions fill the remaining four places. A short history ends with the oldest available map.</p>
+    <p>Keep every published map in the archive. The reader list controls only which editions a visitor can reach from the current map.</p>
+    <h3>Selection example</h3>
+    <p>Scroll the code and table sideways on narrow screens.</p>
+    <pre tabindex="0"><code>const published = newestFirst.filter(map =&gt; map.published)
+const visible = published.slice(0, 5)
+const archived = published.slice(5)</code></pre>
+  </section>
+  <section id="examples">
+    <h2>North trail publication log</h2>
+    <div tabindex="0" role="region" aria-label="Publication log">
+      <table>
+        <thead><tr><th>Map</th><th>Change</th><th>Three places</th><th>Five places</th></tr></thead>
+        <tbody>
+          <tr><th>R7</th><td>Winter access</td><td>Draft</td><td>Draft</td></tr>
+          <tr><th>R6</th><td>New bridge</td><td>Current</td><td>Current</td></tr>
+          <tr><th>R5</th><td>Ferry landing</td><td>Second</td><td>Second</td></tr>
+          <tr><th>R4</th><td>Pine grove markers</td><td>Third</td><td>Third</td></tr>
+          <tr><th>R3</th><td>Water station</td><td>Archive only</td><td id="r3">Fourth</td></tr>
+          <tr><th>R2</th><td>Visitor centre</td><td>Archive only</td><td>Fifth</td></tr>
+          <tr><th>R1</th><td>First survey</td><td>Archive only</td><td>Archive only</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p id="boundary">R2 is the last visible edition. When R7 goes live, R2 leaves the list and R3 takes the last place.</p>
+  </section>
+  <section id="preview">
+    <h2>Read an earlier edition</h2>
+    <p>Open R5 from the history list. Display the revision label above the route description. Keep the current guide open underneath so the visitor can return to the same trail.</p>
+    <details>
+      <summary>Route comparison</summary>
+      <p>R5 sends walkers to the ferry landing. R6 directs them to the new bridge beyond the pine grove. Both editions start at the visitor centre.</p>
+    </details>
+    <p>Closing the preview restores focus to the selected row. If a publication removes that row, focus returns to the history heading.</p>
+  </section>
+  <section id="checks">
+    <h2>Publication checks</h2>
+    <ol>
+      <li>Open an unpublished trail. The reader shows an empty state.</li>
+      <li>Publish its first map. Verify that the list has one current row.</li>
+      <li>Switch to the north trail. Verify that R6 appears first and R7 stays hidden.</li>
+      <li>Open R2, publish R7 and close the preview. Check where focus lands.</li>
+    </ol>
+    <a href="#ordering">Return to ordering</a>
+  </section>
+</main>
+</html>

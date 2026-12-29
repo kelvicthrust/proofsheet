@@ -1,0 +1,98 @@
+*{box-sizing:border-box}
+:root{font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#202d30;background:#fff}
+body{--key:#076452;--wash:#e4f3eb;--line:#d2dcd9;--muted:#4a605d;margin:0;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+button,textarea,input{font:inherit;color:inherit;accent-color:var(--key)}
+button{background:transparent;cursor:pointer;font-weight:560;border:1px solid var(--line);border-radius:7px;padding:9px 13px;line-height:1.4;font-size:14px;min-height:40px}
+button:hover,label:hover{background:var(--wash);color:var(--key)}
+button.active,button.primary{background:var(--key);color:white;border-color:var(--key)}
+button.primary:hover{filter:brightness(.88)}
+button:disabled{cursor:default;opacity:.55}
+:focus-visible{outline:3px solid #c46119;outline-offset:3px}
+::selection,mark{background:var(--wash);color:var(--key)}
+header,.bar,footer,.actions,.brand,.meta,.tags{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding:12px 3%;background:white}
+.brand{font-weight:720;font-size:18px;letter-spacing:-.03em}
+svg{width:24px;height:26px;color:var(--key)}
+header span{font-size:14px;color:var(--muted)}.push{margin-left:auto}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(345px,1fr);max-width:1460px;margin:auto}
+article,aside{min-width:0}
+article{padding:clamp(24px,4vw,65px) clamp(22px,5vw,84px) 54px;font:18px/1.6 Georgia,serif;max-width:80ch;margin:auto}
+h1,h2,h3,p{margin:0}h1{font:500 clamp(32px,3.7vw,53px)/1.08 Georgia,serif;letter-spacing:-.032em;max-width:20ch;text-wrap:balance}
+p{margin:14px 0}
+article h2{font:650 19px/1.3 system-ui;letter-spacing:-.02em;margin:28px 0 10px}
+.meta,small,.hint,.tags,footer{font:14px/1.45 system-ui;color:var(--muted)}
+.meta{margin-bottom:19px}
+.meta b,.tags b{background:var(--wash);color:var(--key);padding:3px 7px;border-radius:4px}
+table{border-collapse:collapse;width:100%;font:15px/1.45 system-ui}
+th,td{border-bottom:1px solid var(--line);text-align:left;padding:10px 8px 10px 0}
+th{color:var(--muted);font-size:13px}
+aside{background:#f6f9f8;border-left:1px solid var(--line);padding:22px clamp(18px,2.6vw,44px)}
+.bar{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:24px}
+.bar button{padding:8px 10px;border-color:transparent}
+.tags{margin:0 0 12px}
+h3{font:650 23px/1.24 system-ui;letter-spacing:-.028em;text-wrap:balance}
+form p{font-size:15px;color:var(--muted);margin:8px 0 18px}
+label{display:block;font-size:15px;font-weight:600;padding:11px 9px;border-radius:7px;cursor:pointer}
+label:has(input:checked){background:var(--wash);color:var(--key)}
+input{width:17px;height:17px;vertical-align:middle;margin:0 7px 2px 0}
+label small{display:block;padding-left:28px;font-weight:400}
+label[for]{padding:17px 0 6px;cursor:text}
+label[for]:hover{background:none}
+textarea{width:100%;max-width:100%;padding:11px;border:1px solid #9aa9a5;border-radius:7px;display:block;resize:vertical;background:white;font-size:16px}
+.actions{margin-top:14px;justify-content:flex-end}
+footer{border-top:1px solid var(--line);margin-top:24px;padding:17px 0 4px}
+#message{white-space:pre-line;margin:12px 0;color:var(--key);font-weight:550;font-size:15px}
+#queueList p{white-space:pre-wrap;font-size:15px}
+#queueList section{padding:14px 0;border-bottom:1px solid var(--line)}
+.inline{--key:#883d21;--wash:#f9e7d8;--line:#dcd1c1;--muted:#675446;background:#fffcf5;color:#31271f}
+.inline header{background:#fffaf0}
+.inline main{display:block;max-width:800px;margin:0 auto;padding:0 5%}
+.inline article{padding:32px 0 14px;max-width:none}
+.inline h1{max-width:none;font-size:39px}
+.inline aside{border:0;border-block:1px solid var(--line);background:transparent;padding:16px 0}
+.inline .bar{border:0;margin-bottom:2px}
+.inline .meta{margin-bottom:10px}
+.inline .choices{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.agenda{--key:#294aa3;--wash:#e9efff;--line:#ced6ec;--muted:#495877;background:#f1f4fb;color:#172341}
+.agenda header{background:#17274a;color:white;border:none}
+.agenda header span,.agenda header svg{color:#d2e3ff}
+.agenda main{grid-template-columns:190px minmax(320px,1.2fr) minmax(260px,1fr)}
+.agenda nav{padding:28px 12px;display:flex;flex-direction:column;gap:9px}
+.agenda nav button{text-align:left;border-color:transparent}
+.agenda aside{grid-column:2;background:white;grid-row:1;padding-top:32px}
+.agenda article{grid-column:3;grid-row:1;font:16px/1.6 system-ui;padding:32px 8%;margin:0}
+.agenda h1{font:670 25px/1.18 system-ui}.agenda h3{font-size:28px}
+.agenda td,.agenda th{font-size:14px}
+@media(max-width:970px){.agenda main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.agenda nav{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px 3%}.agenda aside,.agenda article{grid-row:2;grid-column:auto}.agenda article{grid-column:2}.agenda aside{grid-column:1}}
+@media(max-width:740px){
+header{gap:6px 10px;padding:12px 15px}header span{font-size:13px}header .push{order:3;margin:0;width:100%}
+main,.agenda main{display:flex;flex-direction:column}
+article,aside,.agenda article,.agenda aside{padding:22px 18px}
+article{font-size:17px}h1,.inline h1{font-size:32px}
+.inline .choices{grid-template-columns:1fr}
+.agenda article{order:3}.agenda aside{order:2}.agenda nav{order:1}
+.agenda h3{font-size:23px}
+.margin aside{border-left:0;border-top:1px solid var(--line)}
+.margin .meta,.inline .meta{margin-bottom:10px}
+.bar{gap:3px;margin-bottom:18px}
+.bar button{padding:9px 7px}
+footer{flex-wrap:wrap}
+button{min-height:44px}
+}
+iframe{display:block;border:0;width:100%;height:240px;margin-top:12px}
+button{font-family:system-ui,sans-serif}
+header{position:sticky;top:0;z-index:2}
+#workspace,iframe{scroll-margin-top:116px}
+.agenda #state{color:inherit}
+@media(max-width:740px){
+  header{display:grid;grid-template-columns:1fr auto;gap:6px 8px;padding:9px 14px}
+  header .brand{gap:6px}
+  header>span:not(.push){display:none}
+  header .push{grid-area:1/2;width:auto;font-size:12px}
+  #jump,#tray{font-size:14px;min-width:105px}
+  .agenda nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+  .agenda nav b{display:none}
+  .agenda nav button{padding:6px 2px;text-align:center;font-size:13px}
+}
+#anchor{color:var(--key);background:var(--wash);border-color:transparent}

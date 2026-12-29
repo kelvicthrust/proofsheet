@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "key": "retention",
+  "project": "Harbor",
+  "title": "History policy",
+  "summary": "Decide what remains accessible.",
+  "outcome": "Choose a policy and inspect its confirmation.",
+  "changes": [],
+  "documents": [
+    {
+      "id": "policy",
+      "title": "History",
+      "blocks": [
+        {
+          "id": "history",
+          "kind": "prose",
+          "markdown": "Keep previous revisions available during review."
+        },
+        {
+          "id": "demo",
+          "kind": "preview",
+          "title": "Confirmation dialog",
+          "asset": "html",
+          "resources": []
+        }
+      ],
+      "sources": []
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q7",
+      "kind": "single",
+      "prompt": "Keep revision history?",
+      "why": "Earlier decisions need evidence.",
+      "context": "history",
+      "required": true,
+      "options": [
+        {
+          "value": "keep",
+          "label": "Keep history",
+          "consequence": "Earlier versions remain readable."
+        },
+        {
+          "value": "latest",
+          "label": "Latest only",
+          "consequence": "Older evidence is unavailable."
+        }
+      ],
+      "recommend": "keep",
+      "custom": true
+    },
+    {
+      "id": "approve",
+      "kind": "approval",
+      "prompt": "Accept this policy?",
+      "why": "Freeze the reviewed scope.",
+      "context": "history",
+      "required": false,
+      "scope": "policy",
+      "covers": [
+        "policy"
+      ],
+      "requires": [
+        "Q7"
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "html",
+      "path": "modal.html",
+      "mediaType": "text/html"
+    }
+  ],
+  "sources": []
+}

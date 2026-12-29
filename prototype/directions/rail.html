@@ -1,0 +1,1058 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Feedback delivery · R3 · Proofsheet</title>
+<style>
+:root{
+  --paper:#fdfdfe; --side:#eff2f6; --stage:#dfe4ea; --sheet:#fff;
+  --ink:#141a2b; --ink-2:#3e475a; --ink-3:#5a6478;
+  --rule:#dde2ea; --rule-2:#c3cbd7;
+  --mark:#2b40cf; --mark-d:#1f2f9f; --wash:#e7ebfd; --hl:#d9e0fd;
+  --tray:#171e3a; --tray-2:#232c50; --tray-r:#39446f; --tray-t:#c3cbe6;
+  --req:#9a3a0c; --rev:#865009; --rev-w:#fbf0da; --ok:#1b6a45;
+  --serif:Charter,"Bitstream Charter","Iowan Old Style","Sitka Text",Cambria,Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.16,.84,.24,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--paper);color:var(--ink);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+[hidden]{display:none!important}
+::selection{background:#c6d0fc;color:var(--ink)}
+*{scrollbar-width:thin;scrollbar-color:#b3bccb transparent}
+:focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:5px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+/* ID chip: one shape everywhere, fill shows state */
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:20px;padding:0 6px;border-radius:10px;border:1.25px solid var(--mark);background:#fff;color:var(--mark-d);font:650 11.5px/1 var(--sans);letter-spacing:.01em;flex:none;transition:background-color .2s,color .2s}
+.chip[data-s=draft]{border-style:dashed}
+.chip[data-s=queued],.chip[data-s=edited],.chip[data-s=sending]{background:var(--hl)}
+.chip[data-s=host]{background:var(--mark);color:#fff}
+.chip[data-s=ack]{background:var(--ink);border-color:var(--ink);color:#fff}
+button.chip:hover{box-shadow:0 2px 6px -1px rgba(31,47,159,.45)}
+.boot *{transition:none!important}
+@media (pointer:coarse){button.chip{position:relative}button.chip::after{content:"";position:absolute;inset:-11px -7px}}
+
+/* header */
+.top{flex:none;height:52px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;padding:0 16px;border-bottom:1px solid var(--rule);background:var(--paper)}
+.id{display:flex;align-items:center;gap:10px;min-width:0;white-space:nowrap}
+.id svg{width:22px;height:22px;flex:none}
+.id b{font-weight:650;letter-spacing:-.01em}
+.id .doc-t{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;padding-left:10px;border-left:1px solid var(--rule-2)}
+.tabs{display:flex;align-self:stretch;gap:2px}
+.tabs button{position:relative;border:0;background:none;padding:0 14px;color:var(--ink-3);font-weight:550}
+.tabs button:hover{color:var(--ink)}
+.tabs button::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:2px;background:var(--mark);transform:scaleX(0);transition:transform .22s var(--ease)}
+.tabs [aria-current=page]{color:var(--ink)}
+.tabs [aria-current=page]::after{transform:none}
+.tabs button:focus-visible{outline-offset:-4px}
+.sim{justify-self:end;border:0;background:none;color:var(--ink-3);font-size:12.5px;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 8px;border-radius:7px}
+.sim:hover{background:var(--side);color:var(--ink)}
+
+/* workspace */
+.work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 384px}
+.left{display:flex;flex-direction:column;min-width:0;min-height:0}
+.strip{flex:none;height:44px;display:flex;align-items:center;gap:10px;padding:0 12px 0 14px;border-bottom:1px solid var(--rule);background:var(--paper);font-size:13px;color:var(--ink-2)}
+.strip .hint{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink-3);text-align:right}
+.group{display:flex;align-items:center;gap:4px;min-width:0}
+.tool{height:30px;border:0;background:none;border-radius:7px;padding:0 9px;display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-size:13px;font-weight:500;white-space:nowrap}
+.tool:hover{background:var(--side);color:var(--ink)}
+.tool.sq{width:30px;padding:0;justify-content:center}
+.tool .now{color:var(--ink-3);font-weight:400;overflow:hidden;text-overflow:ellipsis}
+#back{color:var(--mark-d);background:var(--wash)}
+#back:hover{background:var(--hl)}
+.seg{display:inline-flex;flex:none;background:var(--side);border-radius:8px;padding:2px}
+.seg button{height:28px;padding:0 11px;border:0;border-radius:6px;background:none;color:var(--ink-2);font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg [aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(20,26,43,.18)}
+#modeMark[aria-pressed=true]{background:var(--mark);color:#fff}
+.stage{position:relative;flex:1;min-height:0}
+.surface{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;visibility:hidden}
+.surface.on{visibility:visible}
+#view-image,#view-prototype{background:var(--stage)}
+
+/* reading */
+.doc{max-width:46rem;margin:0 auto;padding:40px 48px 40vh;font:17px/1.62 var(--serif);color:#1a2133}
+.doc h1{font:700 2.2rem/1.12 var(--serif);letter-spacing:-.018em;color:var(--ink);text-wrap:balance}
+.doc .by{font:13px/1.5 var(--sans);color:var(--ink-3);margin:8px 0 22px}
+.doc h2{font:700 1.38rem/1.25 var(--serif);letter-spacing:-.008em;margin:46px 0 10px;color:var(--ink)}
+.doc h3{font:650 15px/1.4 var(--sans);margin:28px 0 8px}
+.doc p+p{margin-top:14px}
+.doc .lede{font-size:19px;line-height:1.54}
+.doc code{font:500 .84em var(--mono);background:var(--side);border-radius:4px;padding:.1em .3em}
+mark{color:inherit;background:linear-gradient(var(--hl),var(--hl)) no-repeat 0 100%/100% 34%;border-radius:2px;padding:1px 0;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background-size .32s var(--ease)}
+mark.on{background-size:100% 100%;box-shadow:0 1.5px 0 var(--mark)}
+.doc .chip{margin:0 2px 0 5px;vertical-align:2px}
+.doc ins{text-decoration:none}
+.changes ins{background:var(--rev-w);box-shadow:0 1.5px 0 #c98f3c}
+.changes ins mark.on{background-color:#fff}
+.doc del{display:none;color:var(--ink-3);text-decoration-color:var(--rev)}
+.changes del{display:inline}
+.marking [data-b]{cursor:crosshair;border-radius:3px;transition:background-color .12s}
+.marking [data-b]:hover,.marking [data-b]:focus-visible{background:var(--wash)}
+.states{margin-top:18px;border-top:1px solid var(--rule)}
+.states div{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:16px;padding:11px 0;border-bottom:1px solid var(--rule)}
+.states dt{font:600 14px/1.8 var(--sans)}
+.states dd{font-size:16px;line-height:1.56}
+.diff{margin-top:16px;border:1px solid var(--rule-2);border-radius:10px;overflow:hidden;font:12.75px/1.65 var(--mono);background:#fff}
+.diff p{margin:0!important;display:grid;grid-template-columns:2.4em 1.2em minmax(0,1fr);padding:2px 12px 2px 0;overflow-wrap:anywhere}
+.diff .f{display:block;padding:7px 12px;background:var(--side);font-weight:600;border-bottom:1px solid var(--rule)}
+.diff i{font-style:normal;text-align:right;color:var(--ink-3);padding-right:6px;user-select:none}
+.diff .a{background:#e9f5ee;color:#124a2e}.diff .d{background:#fbeeec;color:#7b2620}
+.diff .a i{color:#33694c}.diff .d i{color:#8a4540}
+table{width:100%;border-collapse:collapse;font:14px/1.5 var(--sans)}
+th{text-align:left;font-weight:600;color:var(--ink-3);font-size:13px}
+th,td{padding:10px 16px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+td:first-child{font-weight:600;width:29%}
+.fig{margin-top:18px}
+#figBtn{display:block;width:100%;padding:0;border:1px solid var(--rule-2);border-radius:10px;overflow:hidden;background:var(--tray);height:210px}
+.fig img{display:block;width:100%}
+#figBtn:hover{border-color:var(--mark)}
+.fig figcaption{font:13px/1.5 var(--sans);color:var(--ink-3);margin-top:8px}
+.link{border:0;background:none;padding:0;color:var(--mark-d);text-decoration:underline;text-decoration-color:#9eabef;text-underline-offset:3px;text-align:left}
+.link:hover{text-decoration-color:currentColor}
+
+/* image */
+#view-image{display:grid}
+.shot{position:relative;margin:auto;flex:none;box-shadow:0 10px 30px -14px rgba(20,26,43,.5)}
+.pad{display:grid;min-width:100%;min-height:100%;width:max-content;padding:24px}
+.shot img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+.marking .shot{cursor:crosshair}
+.pin{position:absolute;pointer-events:none}
+.pin button{pointer-events:auto}
+.box{position:absolute;inset:0;border:2px solid var(--mark);border-radius:4px;box-shadow:0 0 0 1.5px #fff;opacity:.8;pointer-events:none}
+.pin.on .box,.mk.on .box{opacity:1}
+.pin>.chip,.mk>.chip{position:absolute;right:0;top:0;transform:translate(50%,-50%);box-shadow:0 0 0 1.5px #fff,0 3px 8px -2px rgba(20,26,43,.5);touch-action:none}
+.pin.pt .box{display:none}
+.pin.pt>.chip{right:auto;left:0;transform:translate(-50%,-50%)}
+.pin.mine>.chip{cursor:grab}
+.grip{position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;border-radius:50%;border:2px solid var(--mark);background:#fff;padding:0;cursor:nwse-resize;touch-action:none;display:none;box-shadow:0 0 0 1.5px #fff}
+.grip::after{content:"";position:absolute;inset:-10px}
+.pin.on.mine .grip{display:block}
+.pin.pt .grip{right:-27px;bottom:-25px}
+.band{position:absolute;border:2px dashed var(--mark);background:rgba(43,64,207,.12);border-radius:4px;pointer-events:none}
+
+/* prototype */
+.panes{height:100%;min-height:440px;padding:12px 20px 20px;display:grid;gap:18px;grid-template-columns:1fr 1fr}
+.panes:not([data-show=both]){grid-template-columns:minmax(0,820px);justify-content:center}
+.panes[data-show=a] [data-v=b],.panes[data-show=b] [data-v=a]{display:none}
+.pane{min-width:0;display:flex;flex-direction:column}
+.pane h2{height:34px;display:flex;align-items:center;gap:8px;font:600 13.5px var(--sans);white-space:nowrap}
+.pane h2 span{font-weight:400;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis}
+.pane h2 .chip{margin-left:auto}
+.frame{position:relative;flex:1;min-height:0;max-height:640px;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 10px 30px -16px rgba(20,26,43,.5)}
+.frame iframe{display:block;width:100%;height:100%;border:0}
+.marks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.mk{position:absolute}
+.mk .chip{pointer-events:auto}
+
+/* feedback column */
+.side{position:relative;display:flex;flex-direction:column;min-height:0;background:var(--side);border-left:1px solid var(--rule)}
+.desk{position:relative;flex:1;min-height:0;overflow:hidden}
+.card{position:absolute;left:16px;right:16px;top:0;max-height:calc(100% - 24px);display:flex;flex-direction:column;background:var(--sheet);border-radius:13px;box-shadow:0 1px 1px rgba(31,47,159,.16),0 12px 28px -16px rgba(31,47,159,.5);transition:transform .26s var(--ease)}
+.still .card{transition:none}
+.c-h{flex:none;display:flex;align-items:center;gap:8px;padding:12px 8px 4px 14px;font-size:13px;color:var(--ink-3)}
+.c-h .kind{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-h .kind b{color:var(--req);font-weight:600}
+.step{width:28px;height:28px;border:0;border-radius:7px;background:none;display:grid;place-items:center;color:var(--ink-2)}
+.step:hover{background:var(--side)}
+.c-b{flex:1 1 auto;min-height:0;overflow:auto;padding:2px 14px 10px}
+.where{display:flex;width:100%;gap:7px;align-items:flex-start;border:0;background:none;padding:3px 0 8px;font-size:12.5px;line-height:1.45;color:var(--ink-3);text-align:left}
+.where .i{width:14px;height:14px;margin-top:2px;color:var(--mark)}
+.where:hover span{text-decoration:underline;text-underline-offset:3px}
+.quote{font:15px/1.5 var(--serif);color:var(--ink-2);background:var(--wash);border-radius:7px;padding:7px 10px;margin-bottom:10px;overflow-wrap:anywhere}
+.c-b h2{font:650 15.5px/1.36 var(--sans);letter-spacing:-.006em;text-wrap:pretty}
+.why{font-size:13px;color:var(--ink-2);margin:4px 0 11px}
+.said{font:15.5px/1.5 var(--serif);margin-bottom:10px}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.opt{display:grid;grid-template-columns:16px minmax(0,1fr);gap:1px 10px;padding:8px 10px 9px;border:1px solid var(--rule-2);cursor:pointer;transition:background-color .15s}
+.opt:first-of-type{border-radius:9px 9px 0 0}.opt:last-of-type{border-radius:0 0 9px 9px;border-top:0}
+.opt:hover{background:#f6f8fc}
+.opt:has(:checked){background:var(--wash)}
+.opt input{margin:2px 0 0;width:15px;height:15px;accent-color:var(--mark)}
+.opt b{font-weight:600;font-size:14px}
+.opt em{font-style:normal;font-size:12px;color:var(--mark-d);margin-left:6px}
+.opt small{grid-column:2;font-size:13px;line-height:1.42;color:var(--ink-2)}
+.fl{display:block;margin:11px 0 5px;font-size:13px;font-weight:550}
+textarea{display:block;width:100%;min-height:58px;resize:vertical;border:1px solid #8f99ab;border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.45;background:#fff;caret-color:var(--mark)}
+textarea::placeholder{color:#626c80}
+textarea:focus{outline:2px solid var(--mark);outline-offset:-1px}
+.thread{border-bottom:1px solid var(--rule);margin-bottom:10px;padding-bottom:4px}
+.thread li{padding:0 0 9px;font-size:13px;overflow-wrap:anywhere}
+.thread small{display:block;font-size:12px;color:var(--ink-3)}
+.thread p{font:15px/1.45 var(--serif)}
+.c-f{flex:none;padding:0 14px 11px}
+.cut .c-f{border-top:1px solid var(--rule);padding-top:9px}
+.c-a{display:flex;align-items:center;gap:6px}
+.c-a p{flex:1;min-width:0;font-size:12.5px;line-height:1.35;color:var(--ink-3)}
+.c-a p.warn{color:var(--rev)}
+.btn{height:34px;padding:0 13px;border-radius:8px;border:0;background:var(--mark);color:#fff;font-size:13.5px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--mark-d)}
+.btn:disabled{background:#e4e8ef;color:#5a6478;cursor:default}
+.btn.q{background:none;color:var(--ink-2);padding:0 9px;font-weight:500}
+.btn.q:hover{background:var(--side)}
+.life{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;margin-top:11px;font-size:11.5px;color:var(--ink-3);position:relative}
+.life li{display:flex;align-items:center;gap:4px;background:#fff;z-index:1;padding-right:5px;white-space:nowrap}
+.life li:last-child{padding-right:0}.life li:not(:first-child){padding-left:5px}
+.life::before{content:"";position:absolute;left:4px;right:20px;top:50%;height:1px;background:var(--rule-2)}
+.life li::before{content:"";width:8px;height:8px;border-radius:50%;border:1.5px solid #8f99ab;background:#fff}
+.life .past::before{background:var(--mark);border-color:var(--mark)}
+.life .cur{color:var(--ink);font-weight:600}
+.life .cur::before{background:var(--mark);border-color:var(--mark)}
+mark[data-m]{cursor:pointer}
+#lead{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:5}
+#lead path{fill:none;stroke:var(--mark);stroke-width:1.5}
+#lead .halo{stroke:#fff;stroke-width:4;opacity:.8}
+#lead circle{fill:var(--mark);stroke:#fff;stroke-width:1.5}
+
+/* outbox */
+.outbox .chip[data-s=ack]{border-color:#8794c6}
+.outbox{flex:none;max-height:42%;display:flex;flex-direction:column;background:var(--tray);color:#fff}
+.outbox :focus-visible{outline-color:#aebaff}
+.outbox *{scrollbar-color:#56628f transparent}
+.o-h{flex:none;display:flex;align-items:center;gap:8px;padding:11px 16px 7px}
+.o-h h2{font:650 15px var(--sans)}
+.o-h .n{color:var(--tray-t);font-weight:500;margin-left:3px}
+.pres{margin-left:auto;display:flex;gap:12px;font-size:12.5px;color:var(--tray-t);white-space:nowrap}
+.pres span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;border:1.5px solid #8bd9ae;background:#8bd9ae}
+.pres .off::before{background:none;border-color:var(--tray-t)}
+.o-b{flex:1;min-height:0;overflow:auto;padding:0 16px}
+.empty{color:var(--tray-t);font-size:13px;padding-bottom:9px}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 10px;align-items:start;padding:8px 0;border-top:1px solid var(--tray-r)}
+.row .chip{margin-top:1px}
+.row p{font-size:13.5px;line-height:1.4;overflow-wrap:anywhere}
+.row .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m{color:var(--tray-t);font:14px/1.42 var(--serif);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.row+.row+.row .m,.row:has(+.row+.row) .m,.row:has(+.row):not(:first-child) .m{-webkit-line-clamp:1}
+.row .w{color:#ffd394;font-size:13px}
+.row .w button,.open .lnk{border:0;background:none;padding:0;color:#fff;text-decoration:underline;text-underline-offset:3px}
+.pick{display:flex;align-items:center;gap:8px}
+.pick input{width:15px;height:15px;margin:0;accent-color:#aebaff}
+.acts{display:flex;margin:-3px -6px 0 0}
+.acts button{height:28px;border:0;background:none;color:var(--tray-t);border-radius:6px;padding:0 7px;font-size:13px;display:grid;place-items:center}
+.acts button:hover:not(:disabled){background:var(--tray-2);color:#fff}
+.acts button:disabled{opacity:.6;cursor:default}
+.open{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px 0;border-top:1px solid var(--tray-r);font-size:13px;color:var(--tray-t)}
+.open .need{color:#ffd394}
+.open .also{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.open .need+.also{margin-left:10px}
+.rcpt{padding:9px 0;border-top:1px solid var(--tray-r);font-size:13px;color:var(--tray-t)}
+.rcpt b{color:#fff;font-weight:600}
+.rcpt div{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px}
+.simb{height:28px;margin-left:auto;border:1px dashed #7e8bbb;background:none;color:#fff;border-radius:7px;padding:0 9px;font-size:12.5px}
+.simb:hover{background:var(--tray-2)}
+.o-f{flex:none;display:flex;align-items:center;gap:12px;padding:10px 16px 12px;border-top:1px solid var(--tray-r)}
+.o-f p{flex:1;font-size:12.5px;line-height:1.38;color:var(--tray-t)}
+.send{height:36px;padding:0 15px;border:0;border-radius:8px;background:#fff;color:var(--ink);font-weight:650;white-space:nowrap}
+.send:hover{background:var(--hl)}
+.send:disabled{background:var(--tray-2);color:#a5afd0;cursor:default}
+.m-only{display:none!important}
+
+/* popovers and selection */
+[popover]{margin:0;position:fixed;inset:auto;border:0;border-radius:12px;padding:8px;width:286px;background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(20,26,43,.2),0 18px 40px -16px rgba(20,26,43,.5);font-size:13.5px}
+[popover] .go{display:flex;width:100%;border:0;background:none;padding:7px 9px;border-radius:7px;text-align:left;justify-content:space-between;gap:8px}
+[popover] .go:hover{background:var(--side)}
+[popover] .go[aria-current=true]{color:var(--mark-d);font-weight:600}
+[popover] .go small{color:var(--rev);font-weight:500}
+[popover] label{display:flex;gap:9px;padding:9px;border-top:1px solid var(--rule);margin-top:6px;cursor:pointer}
+[popover] label input{margin:2px 0 0;accent-color:var(--mark);width:15px;height:15px}
+[popover] p{padding:7px 9px;color:var(--ink-2)}
+#sel{position:fixed;z-index:20;height:34px;box-shadow:0 6px 16px -6px rgba(20,26,43,.6)}
+.fly{position:fixed;z-index:30;margin:0;pointer-events:none}
+
+@media (max-width:1140px){
+  .work{grid-template-columns:minmax(0,1fr) 340px}
+  .id b{display:none}.id .doc-t{padding-left:0;border:0;color:var(--ink);font-weight:600}
+  .doc{padding:32px 40px 40vh}
+  .pad{padding:16px}
+  .panes{padding:8px 16px 16px;gap:12px}
+}
+@media (max-width:760px){
+  .top{height:48px;grid-template-columns:auto 1fr auto;gap:6px;padding:0 8px 0 12px}
+  .id .doc-t,.sim .i,.strip .hint,.d-only{display:none!important}
+  .m-only{display:inline-flex!important}
+  .tabs{justify-content:center}
+  .tabs button{padding:0 10px}.tabs button::after{left:10px;right:10px}
+  .sim{padding:0 6px;font-size:12px}
+  .work{display:flex;flex-direction:column}
+  .left{flex:1}
+  .strip{padding:0 8px;justify-content:space-between}
+  .strip .seg.mode{margin-left:auto}
+  #back{padding:0;width:34px;height:34px;justify-content:center;flex:none}
+  #back span,#back:not([hidden])~.group #zPct{display:none}
+  .doc{padding:24px 20px 30vh}
+  .doc h1{font-size:1.85rem}.doc .lede{font-size:18px}
+  .states div{grid-template-columns:1fr;gap:0}
+  thead{display:none}tr{display:block;padding:9px 0;border-bottom:1px solid var(--rule)}td{display:block;border:0;padding:1px 0;width:auto!important}
+  td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var(--ink-3)}
+  #figBtn{height:150px}
+  .pad{padding:12px}
+  .panes{padding:4px 12px 12px;min-height:400px}
+  .side{border:0;flex:none;max-height:64%}
+  .desk{flex:0 1 auto;display:flex;flex-direction:column;border-top:1px solid var(--rule-2);background:#fff}
+  .card{position:static;transform:none!important;max-height:none;min-height:0;border-radius:0;box-shadow:none;flex:0 1 auto}
+  .c-h{padding:6px 8px 6px 14px;min-height:46px}
+  .c-h .kind{color:var(--ink-2)}
+  .step{width:36px;height:36px}
+  .shut .c-b,.shut .c-f{display:none}
+  textarea{font-size:16px}
+  .btn{height:40px}
+  .outbox{max-height:none;min-height:60px;flex:0 1 auto}
+  .outbox{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto}
+  .o-b{grid-column:1/-1;grid-row:1;max-height:42dvh}
+  .outbox:not(.up) .o-b{display:none}
+  .outbox.up .o-b{padding-top:8px}
+  .o-h{grid-row:2;padding:8px 0 calc(8px + env(safe-area-inset-bottom)) 16px;border:0;background:none;color:#fff;flex-wrap:wrap;gap:2px 7px;align-content:center}
+  .outbox.up .o-h,.outbox.up .o-f{border-top:1px solid var(--tray-r)}
+  .pres{margin:0;width:100%;gap:10px;font-size:12px}
+  .mini{display:flex!important;gap:4px;min-width:0;overflow:hidden;color:var(--tray-t);font-size:13px}
+  .mini .chip{height:18px;min-width:24px;font-size:11px;padding:0 5px}
+  .o-t{margin-left:auto;width:36px;height:30px;border:0;background:none;color:#fff;place-items:center}
+  .o-f{grid-row:2;border:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom)) 6px}
+  .o-f p{display:none}
+  .send{height:42px}
+  .acts button{height:36px;min-width:36px}
+  .row,.open,.rcpt{padding-block:10px}
+  #sel{height:42px}
+}
+@media (max-width:350px){
+  .id{display:none}.top{grid-template-columns:1fr auto}.tabs{justify-content:flex-start}
+  .tabs button{padding:0 8px;font-size:13.5px}.tabs button::after{left:8px;right:8px}
+  .seg button{padding:0 8px}
+  .ver{display:none}
+  .life{font-size:11px}.life li:not(:first-child){padding-left:4px}.life li{padding-right:4px;gap:4px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body class="boot">
+<header class="top">
+  <div class="id"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3.5 2.5h15v17h-15z" fill="#fff" stroke="#141a2b" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.8 13.8h5M6.8 16.3h8" stroke="#141a2b" stroke-width="1.4" stroke-linecap="round"/><rect x="6.2" y="5.4" width="9.6" height="5.4" rx="1.2" fill="#d9e0fd" stroke="#2b40cf" stroke-width="1.4"/></svg><b>Proofsheet</b><span class="doc-t">Feedback delivery, R3</span></div>
+  <nav class="tabs" aria-label="Review material">
+    <button type="button" data-surface="plan" aria-current="page">Plan</button>
+    <button type="button" data-surface="image">Screenshot</button>
+    <button type="button" data-surface="prototype">Prototype</button>
+  </nav>
+  <button type="button" class="sim" popovertarget="simPop"><svg class="i" viewBox="0 0 16 16"><path d="M6 2h4M6.8 2v4L3 12.6c-.4.8.1 1.4.9 1.4h8.2c.8 0 1.3-.6.9-1.4L9.2 6V2M4.8 10h6.4"/></svg>Simulation</button>
+</header>
+
+<div class="work">
+  <main class="left">
+    <div class="strip">
+      <button type="button" class="tool" id="back" hidden><svg class="i" viewBox="0 0 16 16"><path d="M9.5 4L5.5 8l4 4"/></svg><span></span></button>
+      <div class="group" data-for="plan"><button type="button" class="tool" id="tocBtn" popovertarget="toc"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>Contents<span class="now d-only" id="where"></span></button></div>
+      <div class="group" data-for="image" hidden>
+        <button type="button" class="tool sq" id="zOut" aria-label="Zoom out"><svg class="i" viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
+        <button type="button" class="tool" id="zPct" title="Show at 100%" style="min-width:54px;justify-content:center">100%</button>
+        <button type="button" class="tool sq" id="zIn" aria-label="Zoom in"><svg class="i" viewBox="0 0 16 16"><path d="M3.5 8h9M8 3.5v9"/></svg></button>
+        <button type="button" class="tool" id="zFit">Fit</button>
+      </div>
+      <div class="group" data-for="prototype" hidden><div class="seg" role="group" aria-label="Version shown">
+        <button type="button" data-show="a"><span><span class="ver">Version </span>A</span></button><button type="button" data-show="b"><span><span class="ver">Version </span>B</span></button><button type="button" data-show="both" class="d-only">Side by side</button></div></div>
+      <p class="hint" id="hint"></p>
+      <div class="seg mode" role="group" aria-label="Pointer mode">
+        <button type="button" id="modeUse" aria-pressed="true">Browse</button>
+        <button type="button" id="modeMark" aria-pressed="false" title="Mark (M)"><svg class="i" viewBox="0 0 16 16" style="width:14px;height:14px"><path d="M10.6 2.6l2.8 2.8-7.6 7.6-3.4.6.6-3.4z"/></svg>Mark</button>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <section class="surface on" id="view-plan" aria-label="Plan">
+        <article class="doc changes" id="doc">
+          <h1 id="s-top" data-sec="Overview">Feedback delivery</h1>
+          <p class="by">Technical plan. Revision 3, published by the agent today at 09:12. Replaces R2.</p>
+          <p class="lede" data-b>When you send feedback, the agent may not be listening. R3 separates the host’s receipt from the agent’s acknowledgement and makes a retry return the same batch instead of a duplicate. <mark data-m="Q1">One decision blocks the build: what the page does when the send itself is interrupted.</mark><button type="button" class="chip" data-chip="Q1">Q1</button></p>
+
+          <h2 id="s-int" data-sec="The interrupted send">The interrupted send</h2>
+          <p data-b>You press Send while the agent is between turns. The page posts the batch to the Proofsheet service on this computer. The service writes it to SQLite and only then returns a receipt. None of that needs the agent.</p>
+          <p data-b>The weak point is the request itself. The laptop sleeps, or the Mac mini drops off Tailscale between the write and the response. The page cannot tell whether the host stored the batch, so it must either retry safely or refuse to send without the agent.</p>
+          <p data-b>Every batch carries a client batch ID, written on this device before the first attempt. The host treats a repeat of that ID with identical content as the same batch and returns the receipt it already issued.</p>
+
+          <h2 id="s-sta" data-sec="Delivery states" data-d>Delivery states</h2>
+          <p data-b>R2 used one word, <del>delivered, </del>for two different events. A batch looked complete the moment the agent’s poll returned it, even if the agent crashed before reading an item. <ins>R3 gives each event its own state, and only the agent can move an item past the host.</ins></p>
+          <dl class="states">
+            <div><dt>Queued</dt><dd data-b>On this device only. The host has nothing yet.</dd></div>
+            <div><dt>Saved on host</dt><dd data-b><ins>Committed to SQLite. The page shows the batch ID and time, and says it is waiting for the agent.</ins></dd></div>
+            <div><dt>Acknowledged</dt><dd data-b><ins>The agent ran <code>proofsheet ack</code>. </ins><mark data-m="Q2">Recorded for each item, or once for the batch.</mark><button type="button" class="chip" data-chip="Q2">Q2</button></dd></div>
+          </dl>
+
+          <h2 id="s-cha" data-sec="Changes from R2" data-d>Changes from R2</h2>
+          <p data-b>The delivery rule in the plan, and the status values the CLI returns.</p>
+          <div class="diff">
+            <p class="f">plan/delivery.md</p>
+            <p class="d"><i>42</i><span>−</span><span data-b>The service marks a batch delivered when the agent’s poll returns it.</span></p>
+            <p class="a"><i>42</i><span>+</span><span data-b>The service marks a batch saved on host when the SQLite transaction commits.</span></p>
+            <p class="a"><i>43</i><span>+</span><span data-b>Each item becomes acknowledged only after `proofsheet ack &lt;item-id&gt;`.</span></p>
+            <p class="d"><i>44</i><span>−</span><span data-b>status: pending | delivered</span></p>
+            <p class="a"><i>45</i><span>+</span><span data-b>status: local | stored | acknowledged</span></p>
+          </div>
+          <h3>What fails, and what R3 does</h3>
+          <table>
+            <thead><tr><th>Case</th><th>R2</th><th>R3</th></tr></thead>
+            <tbody>
+              <tr><td>Agent offline at Send</td><td data-l="R2" data-b>Batch waits; the page says “Sent”.</td><td data-l="R3" data-b>“Saved on host”, with the time.</td></tr>
+              <tr><td>Response lost after commit</td><td data-l="R2" data-b>Retry stores a second batch.</td><td data-l="R3" data-b>Retry returns the original receipt.</td></tr>
+              <tr><td>Agent crashes after poll</td><td data-l="R2" data-b>Batch is already “delivered”.</td><td data-l="R3" data-b>Unacknowledged items are offered again.</td></tr>
+            </tbody>
+          </table>
+
+          <h2 id="s-loo" data-sec="How it looks">How it looks</h2>
+          <p data-b>The Changes layout shows host and agent as separate receipts. The offline send has two working versions to compare.</p>
+          <figure class="fig"><button type="button" id="figBtn" aria-label="Open the screenshot"></button>
+          <figcaption>The Changes layout. <button type="button" class="link" data-open="image">Open the screenshot</button> or <button type="button" class="link" data-open="prototype">try the offline send</button>.</figcaption></figure>
+        </article>
+      </section>
+
+      <section class="surface" id="view-image" aria-label="Screenshot" inert>
+        <div class="pad"><div class="shot" id="shot" tabindex="0" role="group" aria-label="Screenshot of the Changes layout. In Mark mode, press Enter to place a pin."><img id="shotImg" src="assets/changes.png" alt="Proofsheet Changes layout: contents on the left, the plan with changed text in the middle, decisions, outbox and sent receipts on the right" draggable="false"></div></div>
+      </section>
+
+      <section class="surface" id="view-prototype" aria-label="Prototype" inert>
+        <div class="panes" id="panes" data-show="both">
+          <div class="pane" data-v="a"><h2>A <span>Ask before saving</span></h2><div class="frame"><iframe id="frame-a" title="Version A, ask before saving" sandbox="allow-scripts"></iframe><div class="marks"></div></div></div>
+          <div class="pane" data-v="b"><h2>B <span>Save, then tell you</span></h2><div class="frame"><iframe id="frame-b" title="Version B, save then tell you" sandbox="allow-scripts"></iframe><div class="marks"></div></div></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <aside class="side" id="side" aria-label="Feedback">
+    <div class="desk shut" id="desk"></div>
+    <section class="outbox" id="outbox" aria-label="Outbox">
+      <div class="o-h"><h2>Outbox<span class="n" id="obN"></span></h2><span class="mini m-only" id="mini"></span><button type="button" class="o-t m-only" id="obT" aria-label="Show outbox items" aria-expanded="false"><svg class="i" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button><p class="pres" id="pres"><span>Host connected</span><span class="off" id="agent">Agent offline</span></p></div>
+      <div class="o-b" id="obB"></div>
+      <div class="o-f"><p id="obSum"></p><button type="button" class="send" id="send">Send</button></div>
+    </section>
+  </aside>
+</div>
+
+<svg id="lead" aria-hidden="true"></svg>
+<button type="button" class="btn" id="sel" hidden>Add note</button>
+<div id="toc" popover aria-label="Contents"><div id="tocList"></div><label><input type="checkbox" id="chg" checked><span>Show changes since R2</span></label></div>
+<div id="simPop" popover aria-label="Simulation"><p>The host and agent are simulated. Nothing is stored or sent, and drafts last until you reload.</p><label><input type="checkbox" id="lose"><span>Lose the host’s next response</span></label></div>
+<div class="vh" role="status" aria-live="polite" id="live"></div>
+
+<!-- The agent's prototype. It runs in two sandboxed frames and only talks through postMessage. -->
+<template id="proto">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:14px/1.45 "Helvetica Neue",Arial,sans-serif;color:#1d2926;background:#fff}
+[hidden]{display:none!important}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 18px;border-bottom:1px solid #dbe3e0}
+header b{font-size:15px}
+.off{font-size:12.5px;color:#83430f;background:#fbeedd;border-radius:5px;padding:3px 8px;white-space:nowrap}
+main{padding:16px 18px;max-width:560px;margin:auto}
+ul{list-style:none;margin:0 0 16px;padding:0}
+li label{display:flex;gap:10px;padding:11px 0;border-bottom:1px solid #e4eae8;cursor:pointer}
+input{accent-color:#0b6656;width:16px;height:16px;margin:2px 0 0;flex:none}
+li small{display:block;color:#53625d;font-size:13px}
+button{font:600 14px "Helvetica Neue",Arial,sans-serif;height:38px;padding:0 15px;border-radius:7px;border:1px solid #b9c6c1;background:#fff;color:#1d2926;cursor:pointer}
+button:hover{background:#f1f5f3}
+.p{background:#0b6656;border-color:#0b6656;color:#fff}.p:hover{background:#084f43}.p:disabled{background:#dfe6e3;border-color:#dfe6e3;color:#53625d}
+:focus-visible{outline:2px solid #0b6656;outline-offset:2px}
+.ok{background:#e8f3ef;border-radius:9px;padding:14px;margin-bottom:14px}.ok p{margin:4px 0 12px}
+.ok div{display:flex;gap:8px;flex-wrap:wrap}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0 0;font-size:13px}dd{margin:0}dt{color:#53625d}
+dialog{border:0;border-radius:11px;padding:20px;width:min(380px,calc(100% - 28px));color:inherit;box-shadow:0 20px 50px -14px rgba(10,30,25,.6)}
+dialog::backdrop{background:rgba(18,32,28,.48)}
+dialog h2{font-size:18px;margin:0 0 8px}dialog p{margin:0 0 12px;color:#3b4a45}
+dialog label{display:flex;gap:9px;font-size:13.5px}
+.act{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
+.mark,.mark *{cursor:crosshair!important}
+.hov{outline:2px dashed #2b40cf!important;outline-offset:2px}
+</style>
+<header data-k="header" data-n="Header"><b data-k="heading" data-n="Heading">Review feedback</b><span class="off" data-k="status" data-n="Agent status">Agent offline</span></header>
+<main>
+  <section class="ok" id="done" data-k="receipt" data-n="Receipt" hidden><b id="doneT" data-k="receipt-title" data-n="Receipt title"></b><p data-k="receipt-text" data-n="Receipt text">The agent gets them when it reconnects.</p>
+    <div><button id="undo" data-k="undo" data-n="Take back button">Take back</button><button id="more" data-k="details" data-n="Details button">Details</button></div>
+    <dl id="info" data-k="receipt-details" data-n="Receipt details" hidden><dt>Batch</dt><dd>0193</dd><dt>Stored</dt><dd>On this computer</dd></dl></section>
+  <section id="form"><ul>
+    <li><label data-k="item-1" data-n="First item"><input type="checkbox" checked><span>Save and retry<small>Answer to Q1</small></span></label></li>
+    <li><label data-k="item-2" data-n="Second item"><input type="checkbox" checked><span>Acknowledge each item<small>Answer to Q2</small></span></label></li>
+    <li><label data-k="item-3" data-n="Third item"><input type="checkbox" checked><span>Show the retry count<small>Note on Delivery states</small></span></label></li></ul>
+    <button class="p" id="go" data-k="send" data-n="Send button"></button></section>
+</main>
+<dialog id="dlg" data-k="dialog" data-n="Dialog" aria-labelledby="dt"><h2 id="dt" data-k="dialog-title" data-n="Dialog title">Your agent is offline</h2><p id="dm" data-k="dialog-text" data-n="Dialog text"></p>
+  <label data-k="dialog-notify" data-n="Notify checkbox"><input type="checkbox" id="tell">Tell me when the agent has them</label>
+  <div class="act"><button id="no" data-k="dialog-cancel" data-n="Keep editing button">Keep editing</button><button class="p" id="yes" data-k="dialog-save" data-n="Save on host button">Save on host</button></div></dialog>
+<script>
+(()=>{'use strict';
+const $=s=>document.querySelector(s),boxes=[...document.querySelectorAll('li input')],dlg=$('#dlg');
+let v='a',mark=false,track=[],hov=null,t=0;
+const s={step:'form',dialog:false,details:false};
+const post=m=>parent.postMessage({ps:1,...m},'*');
+const snap=()=>({step:s.step,dialog:s.dialog,details:s.details,items:boxes.map(b=>b.checked)});
+const n=()=>boxes.filter(b=>b.checked).length,word=c=>c+(c===1?' item':' items');
+function render(){
+  const c=n(),go=$('#go');
+  $('#done').hidden=s.step!=='saved';$('#form').hidden=s.step==='saved';
+  go.textContent=s.step==='saving'?'Saving…':c?'Send '+word(c):'Send';go.disabled=!c||s.step==='saving';
+  $('#dm').textContent='Save '+word(c)+' on this computer now? You can keep reviewing while you wait.';
+  $('#doneT').textContent=word(c)+' saved on host';
+  $('#info').hidden=!s.details;$('#more').textContent=s.details?'Hide details':'Details';
+  if(s.dialog&&!dlg.open)dlg.showModal();if(!s.dialog&&dlg.open)dlg.close();
+  rects();post({type:'state',state:snap()});
+}
+function rects(){
+  post({type:'rects',rects:track.map(({id,key})=>{const e=document.querySelector('[data-k="'+key+'"]'),r=e?e.getBoundingClientRect():{left:0,top:0,width:0,height:0};
+    const on=r.width>0&&r.bottom>0&&r.top<innerHeight&&(!dlg.open||dlg.contains(e));
+    return{id,x:r.left,y:r.top,w:r.width,h:r.height,on};})});
+}
+function pick(el){
+  const e=el&&el.closest?el.closest('[data-k]'):null;if(!e)return;const r=e.getBoundingClientRect();
+  const big=['dialog','header','receipt'].includes(e.dataset.k);
+  post({type:'pick',key:e.dataset.k,label:e.dataset.n,text:big?'':e.textContent.replace(/\s+/g,' ').trim().slice(0,120),state:snap()});
+}
+const stop=e=>{e.preventDefault();e.stopImmediatePropagation();};
+['pointerdown','pointerup','mousedown','mouseup','dblclick','submit'].forEach(k=>addEventListener(k,e=>{if(mark)stop(e);},true));
+addEventListener('click',e=>{if(!mark)return;stop(e);pick(e.target);},true);
+addEventListener('keydown',e=>{if(!mark)return;
+  if(e.key==='Escape'){stop(e);post({type:'escape'});}
+  if(e.key==='Enter'||e.key===' '){stop(e);pick(document.activeElement);}},true);
+addEventListener('mouseover',e=>{if(hov)hov.classList.remove('hov');hov=mark?e.target.closest('[data-k]'):null;if(hov)hov.classList.add('hov');});
+document.addEventListener('mouseleave',()=>{if(hov)hov.classList.remove('hov');});
+dlg.addEventListener('cancel',e=>{if(mark)e.preventDefault();});
+dlg.addEventListener('close',()=>{if(s.dialog){s.dialog=false;render();}});
+boxes.forEach(b=>b.addEventListener('change',render));
+$('#go').onclick=()=>{if(v==='a'){s.dialog=true;return render();}s.step='saving';render();clearTimeout(t);t=setTimeout(()=>{s.step='saved';render();},600);};
+$('#no').onclick=()=>{s.dialog=false;render();};
+$('#yes').onclick=()=>{s.dialog=false;s.step='saved';render();};
+$('#undo').onclick=()=>{s.step='form';s.details=false;render();};
+$('#more').onclick=()=>{s.details=!s.details;render();};
+addEventListener('scroll',rects,true);addEventListener('resize',rects);
+addEventListener('message',e=>{
+  if(e.source!==parent||!e.data||e.data.ps!==1)return;const m=e.data;
+  if(m.type==='init'){v=m.version==='b'?'b':'a';render();}
+  if(m.type==='mode'){mark=m.mark===true;document.documentElement.classList.toggle('mark',mark);if(hov)hov.classList.remove('hov');}
+  if(m.type==='track'){track=m.items;rects();}
+  if(m.type==='show'){clearTimeout(t);s.step=m.state.step==='saving'?'form':m.state.step;s.dialog=m.state.dialog;s.details=m.state.details;boxes.forEach((b,i)=>b.checked=m.state.items[i]);render();
+    const el=m.key&&document.querySelector('[data-k="'+m.key+'"]');if(el)el.scrollIntoView({block:'nearest'});rects();}
+});
+post({type:'ready'});
+})();
+</script>
+</template>
+
+<script>
+(() => {
+'use strict';
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// Text always goes in through append, never through markup.
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  e.append(...kids.flat().filter(x => x != null && x !== false));
+  return e;
+}
+const PATHS = { up: 'M4 10l4-4 4 4', down: 'M4 6l4 4 4-4', x: 'M4.5 4.5l7 7M11.5 4.5l-7 7', aim: 'M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M8 5.2a2.8 2.8 0 100 5.6 2.8 2.8 0 000-5.6', check: 'M3 8.5l3 3 7-7' };
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+  s.setAttribute('class', 'i'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', PATHS[name]); s.append(p); return s;
+}
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+const clock = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const phone = matchMedia('(max-width:760px)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
+const say = t => { $('#live').textContent = ''; setTimeout(() => { $('#live').textContent = t; }, 30); };
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/* ---------- items ---------- */
+const SURF = ['plan', 'image', 'prototype'], NAMES = { plan: 'Plan', image: 'Screenshot', prototype: 'Prototype' };
+const items = new Map(), batches = [], flying = new Set();
+let active = null, notes = 0, sending = null, agentOn = false, surface = 'plan', undo = null, back = null;
+const lastOn = { plan: 'Q1', image: 'A1', prototype: 'Q3' }, marking = { plan: false, image: true, prototype: false };
+function add(o) { const it = { draft: { choice: '', note: '' }, queued: null, pick: true, sent: [], ...o }; items.set(it.id, it); return it; }
+add({ id: 'Q1', kind: 'q', req: true, surface: 'plan', title: 'Interrupted delivery', where: 'Plan, Overview',
+  ask: 'If a send is interrupted before the host answers, what should the page do?', why: 'Sets what Send promises when the laptop sleeps or the private route drops.',
+  opts: [['retry', 'Save and retry', 'Keep the batch here and resend the same ID until the host confirms. You keep reviewing.', true], ['wait', 'Wait for agent', 'Disable Send until the agent connects. The host stores nothing while it is away.']] });
+add({ id: 'Q2', kind: 'q', surface: 'plan', title: 'Acknowledgement detail', where: 'Plan, Delivery states',
+  ask: 'How detailed should the agent’s acknowledgement be?', why: 'Decides whether a crash mid-batch can hide items the agent never read.',
+  opts: [['item', 'Per item', 'Unread items stay visibly open after a crash.', true], ['batch', 'Per batch', 'One acknowledgement covers everything. Simpler, with less precise recovery.']] });
+add({ id: 'A1', kind: 'agent', surface: 'image', title: 'Q1 reminder beside Send', where: 'Screenshot, beside Send', geo: { x: .7300, y: .8740, w: .2620, h: .1160 },
+  said: 'Q1 is flagged here and again in the list above. Is the reminder beside Send worth the space?' });
+add({ id: 'Q3', kind: 'q', surface: 'prototype', title: 'Offline send', where: 'Prototype, versions A and B',
+  ask: 'Which version should R4 build?', why: 'Both store the batch on the host. They differ in when you find out the agent is away. Try Send in each.',
+  opts: [['a', 'A: Ask before saving', 'A dialog explains first. One more step for every offline send.'], ['b', 'B: Save, then tell you', 'Saves at once and shows a receipt you can take back.']] });
+
+const snapOf = it => ({ choice: it.draft.choice, note: it.draft.note.trim(), geo: it.geo ? JSON.stringify(it.geo) : '' });
+const same = (a, b) => a.choice === b.choice && a.note === b.note && a.geo === b.geo;
+const lastSent = it => it.sent[it.sent.length - 1];
+function dirty(it) {
+  const s = snapOf(it), l = lastSent(it);
+  return !!s.note || s.choice !== (l ? l.snap.choice : '') || !!(l && l.snap.geo !== s.geo);
+}
+function status(it) {
+  if (flying.has(it.id)) return 'sending';
+  if (it.queued) return same(snapOf(it), it.queued) ? 'queued' : 'edited';
+  if (dirty(it)) return 'draft';
+  return lastSent(it) ? lastSent(it).state : 'open';
+}
+const label = (it, c) => { const o = (it.opts || []).find(x => x[0] === c); return o ? o[1] : ''; };
+const answered = it => !!((it.queued && it.queued.choice) || it.sent.some(s => s.snap.choice));
+const chipFor = (it, tag = 'button') => {
+  const c = h(tag, { class: 'chip', 'data-chip': it.id, 'data-s': status(it) }, it.id);
+  if (tag === 'button') { c.type = 'button'; c.setAttribute('aria-label', `Go to ${it.id}, ${it.title}`); }
+  return c;
+};
+function ordered() {
+  const pos = it => it.surface === 'plan' ? $(`#doc [data-chip="${it.id}"]`) : null;
+  return [...items.values()].sort((a, b) => {
+    if (a.surface !== b.surface) return SURF.indexOf(a.surface) - SURF.indexOf(b.surface);
+    const p = pos(a), q = pos(b);
+    return p && q ? (p.compareDocumentPosition(q) & 4 ? -1 : 1) : 0;
+  });
+}
+
+/* ---------- the editor ---------- */
+const desk = $('#desk');
+let ui = null;
+function buildCard() {
+  const it = items.get(active);
+  desk.replaceChildren(); ui = null;
+  const kind = h('span', { class: 'kind' }, it.kind === 'q' ? (it.req ? h('b', {}, 'Required') : 'Optional') : it.kind === 'agent' ? 'Agent comment' : 'Your note', undo ? ` · ${undo.it.id} discarded. ` : '', undo ? h('button', { type: 'button', class: 'link', id: 'undoBtn', onclick: undoDiscard }, 'Undo') : '');
+  const step = (d, n, ic) => h('button', { type: 'button', class: 'step', 'aria-label': n, id: d < 0 ? 'prevItem' : 'nextItem', onclick: () => { const l = ordered(), i = l.findIndex(x => x.id === active); goTo(l[(i + d + l.length) % l.length].id); } }, icon(ic));
+  const fold = h('button', { type: 'button', class: 'step m-only', id: 'fold', 'aria-label': 'Editor', 'aria-expanded': String(!desk.classList.contains('shut')), onclick: () => openDesk(desk.classList.contains('shut')) }, icon(desk.classList.contains('shut') ? 'up' : 'down'));
+  const head = h('header', { class: 'c-h' }, chipFor(it), kind, step(-1, 'Previous item', 'up'), step(1, 'Next item', 'down'), fold);
+  if (phone.matches) { head.querySelector('#prevItem').remove(); head.querySelector('#nextItem').remove(); if (!undo) kind.append(' · ', it.title); }
+  const body = h('div', { class: 'c-b' });
+  body.append(h('button', { type: 'button', class: 'where', id: 'showTarget', title: 'Show the target', onclick: () => goTo(it.id) }, icon('aim'), h('span', { id: 'whereT' }, '')));
+  if (it.quote) body.append(h('p', { class: 'quote' }, it.quote));
+  if (it.said) body.append(h('p', { class: 'said' }, it.said));
+  if (it.ask) body.append(h('h2', {}, it.ask), h('p', { class: 'why' }, it.why));
+  if (it.sent.length) body.append(h('ol', { class: 'thread', 'aria-label': 'Sent from this item' }, it.sent.map(s => h('li', {},
+    h('small', {}, `You, ${s.at}, batch ${s.batch}. ${s.state === 'ack' ? `Acknowledged ${s.ackAt}` : 'Saved on host'}`),
+    h('p', {}, [label(it, s.snap.choice), s.snap.note].filter(Boolean).join('. ') || 'Moved the mark')))));
+  if (it.opts) body.append(h('fieldset', {}, h('legend', { class: 'vh' }, it.ask), it.opts.map(([v, t, d, rec]) => {
+    const r = h('input', { type: 'radio', name: it.id, value: v, onchange: () => { it.draft.choice = v; refresh(); } }); r.checked = it.draft.choice === v;
+    return h('label', { class: 'opt' }, r, h('span', {}, h('b', {}, t), rec ? h('em', {}, 'Recommended') : ''), h('small', {}, d));
+  })));
+  const ta = h('textarea', { id: 'note', rows: 2, placeholder: it.kind === 'agent' ? 'Reply to the agent' : it.kind === 'note' ? 'What should change here?' : 'Anything the agent should know',
+    oninput: () => { it.draft.note = ta.value; refresh(); } });
+  ta.value = it.draft.note;
+  body.append(h('label', { class: 'fl', for: 'note' }, it.sent.length ? 'Follow-up' : it.kind === 'agent' ? 'Reply' : it.kind === 'q' ? 'Note (optional)' : 'Note'), ta);
+  const st = h('p', { id: 'cardStatus' }), quiet = h('button', { type: 'button', class: 'btn q', id: 'quiet' }), main = h('button', { type: 'button', class: 'btn', id: 'queueBtn', onclick: () => queueIt(it) });
+  quiet.addEventListener('click', () => { if (status(it) === 'edited') revert(it); else discard(it); });
+  const life = h('ol', { class: 'life', 'aria-label': 'Where this feedback is' }, ['Draft', 'Queued', 'On host', 'Acknowledged'].map(t => h('li', {}, t)));
+  const card = h('section', { class: 'card', id: 'card', 'aria-label': `${it.id}, ${it.title}`, onkeydown: e => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); queueIt(it); }
+    if (e.key === 'Escape') { const a = anchor(it); if (a) a.focus({ preventScroll: true }); }
+  } }, head, body, h('footer', { class: 'c-f' }, h('div', { class: 'c-a' }, st, quiet, main), life));
+  desk.append(card);
+  ui = { it, card, st, quiet, main, life };
+  watch.disconnect(); watch.observe(card); watch.observe(desk); watch.observe($('#stage'));
+  paintCard();
+}
+function whereText(it) {
+  const f = it.surface === 'prototype' && it.key ? frames[it.v] : null;
+  if (it.surface !== surface) return `Go to ${it.where}`;
+  if (!f) return it.where;
+  return it.where + (it.state.dialog ? ', with the dialog open' : '') + (f.hidden.has(it.id) ? '. Not visible now, select to show it' : '');
+}
+function paintCard() {
+  if (!ui) return;
+  const { it, st, quiet, main, life } = ui, s = status(it), l = lastSent(it), sn = snapOf(it);
+  const text = { open: it.kind === 'q' ? 'Not answered' : it.kind === 'agent' ? 'No reply yet' : 'Write a note to queue it', draft: 'Draft. Not in the outbox yet', queued: 'On this device. Not sent',
+    edited: 'Edited. The outbox has the earlier version', sending: 'Sending to the host…', host: l && `Saved ${l.at}. Waiting for the agent`, ack: l && `The agent has it, ${l.ackAt}` }[s];
+  st.textContent = text; st.classList.toggle('warn', s === 'edited');
+  const noun = it.sent.length ? 'follow-up' : it.kind === 'agent' ? 'reply' : it.kind === 'note' ? 'note' : sn.note && !sn.choice ? 'comment' : 'answer';
+  main.replaceChildren(s === 'queued' ? icon('check') : '', s === 'queued' ? 'Queued' : s === 'edited' ? 'Update' : s === 'sending' ? 'Sending' : `Queue ${noun}`);
+  main.disabled = !canQueue(it);
+  quiet.hidden = !(s === 'edited' || (it.kind === 'note' && !it.sent.length && s !== 'sending'));
+  quiet.textContent = s === 'edited' ? 'Revert' : 'Discard';
+  const at = { open: -1, draft: 0, queued: 1, edited: 1, sending: 1, host: 2, ack: 3 }[s];
+  [...life.children].forEach((e, i) => { e.className = i < at ? 'past' : i === at ? 'cur' : ''; if (i === at) e.setAttribute('aria-current', 'step'); else e.removeAttribute('aria-current'); });
+  $('#whereT', ui.card).textContent = whereText(it);
+}
+function openDesk(open) {
+  desk.classList.toggle('shut', !open);
+  const f = $('#fold'); if (f) { f.replaceChildren(icon(open ? 'down' : 'up')); f.setAttribute('aria-expanded', String(open)); }
+  if (open) upOutbox(false);
+}
+function activate(id, { focus = false, open = true } = {}) {
+  active = id; const it = items.get(id); lastOn[it.surface] = id;
+  if (open) openDesk(true);
+  buildCard();
+  $$('mark[data-m]').forEach(m => m.classList.toggle('on', m.dataset.m === id));
+  $$('.pin,.mk').forEach(p => p.classList.toggle('on', p.dataset.id === id));
+  drawn = null; place();
+  if (focus) { const f = $('input:checked', ui.card) || (it.opts && $('input', ui.card)) || $('#note'); f.focus({ preventScroll: true }); }
+}
+
+/* ---------- queue ---------- */
+// A moved pin on a sent note counts as a follow-up even without new words.
+function canQueue(it) { const s = status(it), sn = snapOf(it), l = lastSent(it); return (s === 'draft' || s === 'edited') && !!(sn.note || sn.choice || (l && l.snap.geo !== sn.geo)); }
+function queueIt(it) {
+  const s = status(it), sn = snapOf(it);
+  if (!canQueue(it)) return;
+  const from = ui && ui.it === it ? $('.chip', ui.card).getBoundingClientRect() : null;
+  it.queued = sn; it.pick = true; undo = null;
+  refresh(); say(`${it.id} ${s === 'edited' ? 'updated in' : 'added to'} the outbox. Not sent yet.`);
+  const to = phone.matches ? $(`#mini [data-chip="${it.id}"]`) : $(`#obB .row [data-chip="${it.id}"]`);
+  if (to) { to.scrollIntoView({ block: 'nearest' }); if (from && s !== 'edited') fly(it, from, to); }
+}
+function fly(it, a, el) {
+  if (calm.matches) return;
+  const b = el.getBoundingClientRect(), c = chipFor(it, 'span'); c.classList.add('fly'); c.removeAttribute('data-chip');
+  c.style.left = b.left + 'px'; c.style.top = b.top + 'px'; document.body.append(c); el.style.visibility = 'hidden';
+  c.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: `translate(${(a.left - b.left) * .3 + 14}px,${(a.top - b.top) * .35}px) scale(1.12)`, offset: .55 }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.3,.7,.2,1)' })
+    .finished.finally(() => { c.remove(); el.style.visibility = ''; });
+}
+function revert(it) { it.draft.choice = it.queued.choice; it.draft.note = it.queued.note; if (it.queued.geo) { it.geo = JSON.parse(it.queued.geo); drawPins(); } refresh(); if (active === it.id) buildCard(); place(); }
+function unqueue(it) {
+  // The queued words go back to being a draft, unless a newer draft exists.
+  it.queued = null; refresh(); say(`${it.id} is out of the outbox and kept as a draft.`);
+}
+function discard(it) {
+  const l = ordered().filter(x => x.surface === it.surface), i = l.indexOf(it), next = l[i - 1] || l[i + 1];
+  undo = { it, unmark: it.surface === 'plan' ? unmarkText(it.id) : null };
+  items.delete(it.id); lastOn[it.surface] = next.id;
+  drawPins(); syncTrack(); refresh(); activate(next.id, { open: false }); say(`${it.id} discarded.`);
+  $('#undoBtn').focus({ preventScroll: true });
+}
+function undoDiscard() {
+  const { it, unmark } = undo; undo = null; items.set(it.id, it);
+  if (unmark) wrapText(unmark, it);
+  drawPins(); syncTrack(); refresh(); activate(it.id, { focus: true });
+}
+const ready = () => [...items.values()].filter(it => it.queued && it.pick && status(it) === 'queued');
+function renderOutbox() {
+  const q = ordered().filter(it => it.queued), body = $('#obB'), keep = body.scrollTop, held = body.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+  if (q.length === 1) q[0].pick = true; // a lone entry has no checkbox
+  const go = ready();
+  const open = ordered().filter(it => !it.queued && ['open', 'draft'].includes(status(it)) && !(it.kind === 'note' && status(it) === 'open'));
+  const need = ordered().find(it => it.req && !answered(it));
+  const kids = [];
+  if (!q.length && !batches.length && !sending) kids.push(h('p', { class: 'empty' }, 'Answers and notes wait here until you send them.'));
+  q.forEach(it => {
+    const s = status(it), sn = it.queued, busy = s === 'sending';
+    const box = h('input', { type: 'checkbox', 'aria-label': `Send ${it.id}`, onchange: e => { it.pick = e.target.checked; renderOutbox(); } }); box.checked = it.pick && s !== 'edited'; box.disabled = s !== 'queued';
+    kids.push(h('div', { class: 'row', 'data-row': it.id }, h('span', { class: 'pick' }, q.length > 1 ? box : '', chipFor(it)),
+      h('div', {}, h('p', { class: 't' }, label(it, sn.choice) || (it.kind === 'q' ? `Comment on ${it.title}` : it.title)), sn.note ? h('p', { class: 'm' }, sn.note) : '',
+        s === 'edited' ? h('p', { class: 'w' }, 'You edited this. ', h('button', { type: 'button', 'data-update': it.id, onclick: () => queueIt(it) }, 'Update'), ' or ', h('button', { type: 'button', 'data-revert': it.id, onclick: () => revert(it) }, 'revert')) : ''),
+      h('div', { class: 'acts' }, h('button', { type: 'button', 'data-edit': it.id, 'aria-label': `Edit ${it.id}`, disabled: busy, onclick: () => activate(it.id, { focus: true }) }, 'Edit'),
+        h('button', { type: 'button', 'data-remove': it.id, 'aria-label': `Remove ${it.id} from the outbox and keep the draft`, title: 'Remove, keep draft', disabled: busy, onclick: () => unqueue(it) }, icon('x')))));
+  });
+  const rest = open.filter(it => it !== need).map(it => { const c = chipFor(it); if (status(it) === 'draft') c.title = 'Draft, not queued'; return c; });
+  if (need || rest.length) kids.push(h('div', { class: 'open' }, need ? [chipFor(need), h('span', { class: 'need' }, 'needs an answer')] : '', rest.length ? h('span', { class: 'also' }, 'Open', rest) : ''));
+  if (sending) kids.push(h('p', { class: 'rcpt', id: 'sendingMsg' }, sending));
+  batches.forEach((b, i) => kids.push(h('div', { class: 'rcpt', 'data-batch': b.id }, h('b', {}, b.ackAt ? `Acknowledged by agent ${b.ackAt}` : `Saved on host ${b.at}`), ` · batch ${b.id}`,
+    b.retried ? h('p', {}, 'The first response was lost. The retry returned this receipt, so nothing is stored twice.') : '',
+    h('div', {}, b.ids.map(id => items.has(id) ? h('button', { type: 'button', class: 'chip', 'data-chip-at': id, 'data-s': b.ackAt ? 'ack' : 'host', 'aria-label': `Go to ${id}`, onclick: () => goTo(id) }, id) : ''),
+      b.ackAt ? '' : h('span', {}, 'Waiting for the agent'), b.ackAt || agentOn ? '' : h('button', { type: 'button', class: 'simb', 'data-pickup': b.id, onclick: () => pickup() }, 'Simulate pickup')))));
+  body.replaceChildren(...kids); body.scrollTop = keep;
+  if (held) { const f = $$('[aria-label]', body).find(e => e.getAttribute('aria-label') === held); if (f) f.focus({ preventScroll: true }); }
+  $('#obN').textContent = q.length ? ` ${q.length}` : '';
+  $('#mini').replaceChildren(...(q.length ? q.slice(0, 4).map(it => chipFor(it, 'span')) : ['empty']));
+  const stale = q.filter(it => status(it) === 'edited').map(it => it.id), send = $('#send');
+  send.disabled = !go.length || !!sending;
+  send.textContent = sending ? 'Sending…' : !go.length ? 'Send' : go.length < q.length ? `Send ${go.length} of ${q.length}` : `Send ${go.length}`;
+  $('#obSum').textContent = sending ? 'Kept on this device until the host confirms.' : stale.length ? `${stale.join(', ')} stays here until you update or revert it.` : q.length ? (need && !need.queued ? `Stored only on this device. ${need.id} can follow later.` : 'Stored only on this device until you send.') : batches.length ? 'Nothing else queued.' : 'Send some now and the rest later.';
+  $('#agent').textContent = agentOn ? 'Agent connected' : 'Agent offline'; $('#agent').className = agentOn ? '' : 'off';
+}
+function upOutbox(up) { $('#outbox').classList.toggle('up', up); $('#obT').setAttribute('aria-expanded', String(up)); $('#obT').replaceChildren(icon(up ? 'down' : 'up')); if (up && phone.matches) openDesk(false); }
+function refresh() {
+  $$('[data-chip]').forEach(c => { const it = items.get(c.dataset.chip); if (it) c.dataset.s = status(it); });
+  paintCard(); renderOutbox();
+}
+
+/* ---------- simulated host and agent ---------- */
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function send() {
+  const out = ready(); if (!out.length || sending) return;
+  const id = String(193 + batches.length).padStart(4, '0'), sent = out.map(it => ({ it, snap: { ...it.queued } })), lose = $('#lose').checked;
+  out.forEach(it => flying.add(it.id)); sending = `Sending batch ${id}…`; refresh(); say(sending);
+  await wait(700);
+  if (lose) { $('#lose').checked = false; sending = `No answer from the host. Retrying batch ${id} with the same ID…`; refresh(); say(sending); await wait(1500); }
+  const at = clock();
+  batches.unshift({ id, at, retried: lose, ids: out.map(i => i.id) });
+  sent.forEach(({ it, snap }) => {
+    if (same(snapOf(it), snap)) it.draft.note = ''; // later edits stay as a follow-up draft
+    it.sent.push({ batch: id, at, snap, state: 'host' }); it.queued = null; flying.delete(it.id);
+  });
+  sending = null; settle(); say(`Batch ${id} saved on host at ${at}.`); $('#obB').scrollTop = 0;
+  if (agentOn) { await wait(1200); pickup(); }
+}
+function pickup() {
+  const at = clock(); agentOn = true;
+  batches.filter(b => !b.ackAt).forEach(b => { b.ackAt = at; });
+  items.forEach(it => it.sent.forEach(s => { if (s.state === 'host') { s.state = 'ack'; s.ackAt = at; } }));
+  settle(); say('The agent acknowledged every stored item.');
+}
+// Rebuild the editor so its history is current, without losing the caret.
+function settle() {
+  const n = $('#note'), f = n && document.activeElement === n, a = f ? n.selectionStart : 0;
+  refresh(); buildCard(); place();
+  if (f) { $('#note').focus({ preventScroll: true }); $('#note').setSelectionRange(a, a); }
+}
+
+/* ---------- surfaces, position, return ---------- */
+const views = { plan: $('#view-plan'), image: $('#view-image'), prototype: $('#view-prototype') };
+function capture() {
+  const v = views[surface];
+  return { surface, top: v.scrollTop, left: v.scrollLeft, zoom, fit, show: panes.dataset.show, states: { a: frames.a.state, b: frames.b.state }, id: active, name: surface === 'plan' ? `Plan, ${section()}` : NAMES[surface] };
+}
+function restore(p) {
+  setSurface(p.surface);
+  if (p.surface === 'image') { if (p.fit) fitShot(); else setZoom(p.zoom); }
+  if (p.surface === 'prototype') { setShow(p.show); for (const v of ['a', 'b']) if (p.states[v]) tell(v, { type: 'show', key: '', state: p.states[v] }); }
+  views[p.surface].scrollTo(p.left, p.top);
+  if (items.has(p.id)) activate(p.id, { open: false });
+}
+function setSurface(name) {
+  surface = name;
+  for (const s of SURF) { views[s].classList.toggle('on', s === name); views[s].inert = s !== name; $(`.group[data-for=${s}]`).hidden = s !== name; }
+  $$('[data-surface]').forEach(b => b.dataset.surface === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  $('#sel').hidden = true; if (name === 'image' && fit) fitShot(); setMark(marking[name]);
+}
+function setBack(p) { back = p; $('#back').hidden = !p; if (p) { $('#back span').textContent = `Back to ${p.name}`; $('#back').setAttribute('aria-label', `Back to ${p.name}`); } }
+function goTo(id, opts = {}) {
+  const it = items.get(id), from = capture(), v = views[it.surface], seen = it.surface === surface && inView(anchor(it), v); undo = null;
+  if (it.surface !== surface) setSurface(it.surface);
+  activate(id, opts);
+  requestAnimationFrame(() => {
+    if (it.surface === 'plan') reveal(anchor(it), v);
+    // A target already in view keeps the reviewer's zoom and the prototype's state.
+    const near = from.surface === it.surface && inView(anchor(it), v);
+    if (it.surface === 'image' && !near) { if (it.zoom && !it.fit) setZoom(it.zoom); else fitShot(); reveal(anchor(it), v); }
+    if (it.surface === 'prototype' && it.key && !near) { if (panes.dataset.show !== 'both') setShow(it.v); tell(it.v, { type: 'show', key: it.key, state: it.state }); }
+    if (from.surface !== it.surface || (!seen && it.surface === 'plan')) setBack(from);
+    place();
+  });
+}
+function inView(el, v) { if (!el) return false; const r = el.getBoundingClientRect(), b = v.getBoundingClientRect(); return r.width > 0 && r.top > b.top && r.bottom < b.bottom && r.left > b.left - 4 && r.right < b.right + 14; }
+function reveal(el, v) {
+  if (!el) return;
+  const r = el.getBoundingClientRect(), b = v.getBoundingClientRect();
+  if (r.top > b.top + 50 && r.bottom < b.bottom - 30 && r.left > b.left && r.right < b.right) return;
+  v.scrollTo({ top: v.scrollTop + r.top - b.top - b.height * .34, left: v.scrollLeft + r.left - b.left - b.width * .6, behavior: calm.matches || surface !== 'plan' ? 'auto' : 'smooth' });
+}
+const HINT = { plan: ['Select text to add a note', 'Click a passage to add a note'], image: ['Scroll to pan', 'Click to pin, drag to outline an area'], prototype: ['Working prototype. Try Send', 'Click a control. It won’t run'] };
+function setMark(on) {
+  marking[surface] = on; $('#modeUse').setAttribute('aria-pressed', String(!on)); $('#modeMark').setAttribute('aria-pressed', String(on));
+  views[surface].classList.toggle('marking', on); $('#hint').textContent = HINT[surface][+on];
+  if (surface === 'plan') $$('[data-b]').forEach(b => on ? b.setAttribute('tabindex', '0') : b.removeAttribute('tabindex'));
+  for (const v of ['a', 'b']) tell(v, { type: 'mode', mark: marking.prototype });
+}
+
+/* ---------- leader line and editor position ---------- */
+let drawn = null, quietT = 0;
+const lead = $('#lead');
+const anchor = it => it.surface === 'plan' ? $(`#doc [data-chip="${it.id}"]`) : it.surface === 'image' ? $(`#shot [data-chip="${it.id}"]`) : $(`#panes [data-chip="${it.id}"]`);
+function place() {
+  const it = items.get(active);
+  if (ui) { const b = $('.c-b', ui.card); ui.card.classList.toggle('cut', b.scrollHeight > b.clientHeight + 2); }
+  if (phone.matches || !it || !ui) { lead.replaceChildren(); return; }
+  const a = it.surface === surface ? anchor(it) : null, d = desk.getBoundingClientRect(), s = $('#stage').getBoundingClientRect(), ch = ui.card.offsetHeight;
+  const r = a && a.getBoundingClientRect(), y = r ? r.top + r.height / 2 : 0;
+  const seen = r && r.width && y > s.top + 6 && y < s.bottom - 6 && r.left > s.left - 4 && r.right < s.right + 14;
+  if (seen) ui.y = y - d.top - 24;
+  const top = clamp(ui.y ?? place.y ?? 14, 12, Math.max(12, d.height - ch - 12)); place.y = top; ui.y = top;
+  ui.card.style.transform = `translateY(${top}px)`;
+  if (!seen) { lead.replaceChildren(); drawn = null; return; }
+  let x = r.right + 3; const tail = a.nextSibling;
+  if (it.surface === 'plan' && ((tail && tail.textContent.trim()) || a.closest('td:not(:last-child)'))) x = $('#doc').getBoundingClientRect().right - parseFloat(getComputedStyle($('#doc')).paddingRight) + 8;
+  // Meet the card level with the mark, so the line stays straight unless the mark is past its edge.
+  const cx = d.left + 16, cy = clamp(y, d.top + top + 24, d.top + top + ch - 22), gx = Math.max(x + 4, d.left - 14);
+  const path = `M${x} ${y}H${gx}L${Math.max(gx, cx - 7)} ${cy}H${cx}`, ns = 'http://www.w3.org/2000/svg';
+  const mk = (n, o) => { const e = document.createElementNS(ns, n); for (const k in o) e.setAttribute(k, o[k]); return e; };
+  const halo = it.surface === 'plan' ? null : mk('path', { d: path, class: 'halo' }), line = mk('path', { d: path }), dot = mk('circle', { cx, cy, r: 3.5 });
+  lead.replaceChildren(...[halo, line, dot].filter(Boolean));
+  if (drawn !== active && !calm.matches) { const len = line.getTotalLength(); [halo, line].forEach(p => p && p.animate([{ strokeDasharray: len, strokeDashoffset: len }, { strokeDasharray: len, strokeDashoffset: 0 }], { duration: 340, easing: 'cubic-bezier(.16,.84,.24,1)' })); }
+  drawn = active;
+}
+function follow() { desk.classList.add('still'); place(); clearTimeout(quietT); quietT = setTimeout(() => desk.classList.remove('still'), 120); }
+const watch = new ResizeObserver(() => place());
+
+/* ---------- plan: selection, passages, contents ---------- */
+const doc = $('#doc');
+function textNodes(range) {
+  const root = range.commonAncestorContainer, w = document.createTreeWalker(root.nodeType === 3 ? root.parentNode : root, 4), out = [];
+  while (w.nextNode()) {
+    const n = w.currentNode; if (!range.intersectsNode(n) || !n.parentElement.closest('[data-b]') || n.parentElement.closest('button,del')) continue;
+    const a = n === range.startContainer ? range.startOffset : 0, b = n === range.endContainer ? range.endOffset : n.length;
+    if (n.data.slice(a, b).trim()) out.push([n, a, b]);
+  }
+  return out;
+}
+// Offsets survive wrapping, so Undo can restore the same words.
+function wrapText(parts, it) {
+  let last; parts.forEach(([n, a, b]) => { const r = document.createRange(); r.setStart(n, a); r.setEnd(n, b); const m = h('mark', { 'data-m': it.id }); r.surroundContents(m); last = m; });
+  last.after(chipFor(it));
+}
+function unmarkText(id) {
+  $(`#doc [data-chip="${id}"]`).remove(); const nodes = [];
+  $$(`mark[data-m="${id}"]`).forEach(m => { const w = document.createTreeWalker(m, 4); while (w.nextNode()) if (!w.currentNode.parentElement.closest('button')) nodes.push([w.currentNode, 0, w.currentNode.length]); m.replaceWith(...m.childNodes); }); return nodes;
+}
+function noteOn(range) {
+  const parts = textNodes(range); if (!parts.length) return;
+  const words = parts.map(([n, a, b]) => n.data.slice(a, b)).join(' ').replace(/\s+/g, ' ').trim(), q = words.length > 190 ? words.slice(0, 189) + '…' : words;
+  const it = add({ id: `N${++notes}`, kind: 'note', surface: 'plan', title: `“${q.length > 46 ? q.slice(0, 45) + '…' : q}”`, quote: q, where: `Plan, ${section(parts[0][0].parentElement)}` });
+  wrapText(parts, it); undo = null; refresh(); activate(it.id, { focus: true }); requestAnimationFrame(() => { reveal(anchor(it), views.plan); place(); });
+}
+const heads = $$('[data-sec]', doc);
+function section(el) {
+  let cur = heads[0]; const line = views.plan.getBoundingClientRect().top + 90;
+  heads.forEach(x => { if (el ? x.compareDocumentPosition(el) & 4 : x.getBoundingClientRect().top < line) cur = x; }); return cur.dataset.sec;
+}
+const selBtn = $('#sel'); let range = null, selT = 0;
+document.addEventListener('selectionchange', () => { clearTimeout(selT); selT = setTimeout(() => {
+  const s = getSelection(); range = null;
+  if (surface !== 'plan' || !s.rangeCount || s.isCollapsed || !doc.contains(s.anchorNode) || !doc.contains(s.focusNode) || !textNodes(s.getRangeAt(0)).length) { selBtn.hidden = true; return; }
+  range = s.getRangeAt(0).cloneRange(); const r = [...range.getClientRects()].pop(), b = $('#stage').getBoundingClientRect();
+  selBtn.hidden = false; selBtn.style.left = clamp(r.right - 40, b.left + 8, b.right - 96) + 'px'; selBtn.style.top = clamp(r.bottom + 8, b.top + 8, b.bottom - 50) + 'px';
+}, 120); });
+selBtn.addEventListener('pointerdown', e => e.preventDefault());
+selBtn.addEventListener('click', () => { const r = range; selBtn.hidden = true; if (r) { noteOn(r); getSelection().removeAllRanges(); } });
+const passage = el => { const r = document.createRange(); r.selectNodeContents(el); noteOn(r); };
+doc.addEventListener('click', e => {
+  const b = e.target.closest('[data-b]'), m = e.target.closest('mark[data-m]'); if (!b || e.target.closest('button') || !getSelection().isCollapsed) return;
+  if (marking.plan) passage(b); else if (m) goTo(m.dataset.m);
+});
+doc.addEventListener('keydown', e => { if (marking.plan && e.key === 'Enter' && e.target.matches('[data-b]')) { e.preventDefault(); passage(e.target); } });
+function trackSection() { const s = section(); $('#where').textContent = s; $$('#tocList .go').forEach(b => b.setAttribute('aria-current', String(b.dataset.to === s))); }
+views.plan.addEventListener('scroll', () => { selBtn.hidden = true; trackSection(); follow(); }, { passive: true });
+$('#tocList').append(...heads.map(x => h('button', { type: 'button', class: 'go', 'data-to': x.dataset.sec, onclick: () => { $('#toc').hidePopover(); views.plan.scrollTo({ top: x === heads[0] ? 0 : x.offsetTop - 22, behavior: calm.matches ? 'auto' : 'smooth' }); } }, x.dataset.sec, 'd' in x.dataset ? h('small', {}, 'Changed') : '')));
+$('#chg').addEventListener('change', e => { doc.classList.toggle('changes', e.target.checked); place(); });
+
+/* ---------- screenshot: zoom, pins, areas ---------- */
+const shot = $('#shot'), img = $('#shotImg'), vi = views.image; let zoom = 1, fit = true;
+const natural = () => [img.naturalWidth || 1280, img.naturalHeight || 850];
+function setZoom(z, at) {
+  const [w, hh] = natural(), b = vi.getBoundingClientRect(), old = zoom, px = at ? at.x - b.left : b.width / 2, py = at ? at.y - b.top : b.height / 2;
+  const s = shot.getBoundingClientRect(), fx = (px + b.left - s.left) / (w * old), fy = (py + b.top - s.top) / (hh * old);
+  zoom = clamp(z, .15, 4); fit = false; shot.style.width = w * zoom + 'px'; shot.style.height = hh * zoom + 'px'; $('#zPct').textContent = Math.round(zoom * 100) + '%';
+  const n = shot.getBoundingClientRect(); vi.scrollBy(n.left + fx * w * zoom - (px + b.left), n.top + fy * hh * zoom - (py + b.top)); follow();
+}
+function fitShot() { const [w, hh] = natural(), p = phone.matches ? 24 : innerWidth <= 1140 ? 32 : 48; setZoom(Math.min((vi.clientWidth - p) / w, (vi.clientHeight - p) / hh)); fit = true; follow(); }
+$('#zIn').onclick = () => setZoom(zoom * 1.25); $('#zOut').onclick = () => setZoom(zoom / 1.25); $('#zPct').onclick = () => setZoom(1); $('#zFit').onclick = fitShot;
+vi.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(zoom * Math.exp(-e.deltaY * .006), { x: e.clientX, y: e.clientY }); } }, { passive: false });
+vi.addEventListener('scroll', follow, { passive: true });
+function area(g) { return g.w ? `area at ${Math.round(g.x * 100)}%, ${Math.round(g.y * 100)}%` : `point at ${Math.round(g.x * 100)}%, ${Math.round(g.y * 100)}%`; }
+function drawPins() {
+  $$('.pin').forEach(p => p.remove());
+  items.forEach(it => {
+    if (it.surface !== 'image') return;
+    const mine = it.kind === 'note', chip = chipFor(it), pin = h('div', { class: `pin${mine ? ' mine' : ''}${it.id === active ? ' on' : ''}`, 'data-id': it.id }, h('span', { class: 'box' }), chip);
+    if (mine) {
+      const grip = h('button', { type: 'button', class: 'grip', 'aria-label': `Resize ${it.id}. Arrow keys work too` }); pin.append(grip);
+      chip.setAttribute('aria-label', `${it.id}, ${it.title}. Drag or use arrow keys to move`);
+      drag(chip, it, pin, (g, dx, dy) => { it.geo.x = clamp(g.x + dx, 0, 1 - g.w); it.geo.y = clamp(g.y + dy, 0, 1 - g.h); });
+      drag(grip, it, pin, (g, dx, dy) => { it.geo.w = clamp(g.w + dx, 0, 1 - g.x); it.geo.h = clamp(g.h + dy, 0, 1 - g.y); if (it.geo.w < .012 || it.geo.h < .012) it.geo.w = it.geo.h = 0; });
+    }
+    putPin(it, pin); shot.append(pin);
+  });
+}
+function putPin(it, pin) {
+  const g = it.geo; pin.classList.toggle('pt', !g.w); Object.assign(pin.style, { left: g.x * 100 + '%', top: g.y * 100 + '%', width: g.w * 100 + '%', height: g.h * 100 + '%' });
+  if (it.kind === 'note') it.where = `Screenshot, ${area(g)}`;
+}
+function drag(el, it, pin, move) {
+  let o = null, moved = false;
+  const upd = () => { putPin(it, pin); refresh(); follow(); };
+  el.addEventListener('pointerdown', e => { if (flying.has(it.id)) return; e.stopPropagation(); o = { x: e.clientX, y: e.clientY, g: { ...it.geo } }; moved = false; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', e => { if (!o) return; const r = shot.getBoundingClientRect(), dx = e.clientX - o.x, dy = e.clientY - o.y; if (!moved && Math.hypot(dx, dy) < 4) return; moved = true; move(o.g, dx / r.width, dy / r.height); upd(); });
+  const end = () => { o = null; }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; if (active !== it.id) activate(it.id); } });
+  el.addEventListener('keydown', e => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!k || flying.has(it.id)) return; e.preventDefault(); const s = e.shiftKey ? .02 : .004; move({ ...it.geo }, k[0] * s, k[1] * s); upd(); });
+}
+function pinAt(g) {
+  const it = add({ id: `N${++notes}`, kind: 'note', surface: 'image', title: g.w ? 'Area on the screenshot' : 'Point on the screenshot', geo: g, zoom, fit });
+  undo = null; active = it.id; drawPins(); refresh(); activate(it.id, { focus: true }); requestAnimationFrame(() => { reveal(anchor(it), vi); place(); });
+}
+let band = null, skip = false;
+const at = e => { const r = shot.getBoundingClientRect(); return { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1) }; };
+shot.addEventListener('pointerdown', e => { skip = false; if (!marking.image || e.pointerType === 'touch' || e.button || e.target.closest('.pin')) return; band = { a: at(e), sx: e.clientX, sy: e.clientY, el: null }; shot.setPointerCapture(e.pointerId); });
+shot.addEventListener('pointermove', e => {
+  if (!band || (!band.el && Math.hypot(e.clientX - band.sx, e.clientY - band.sy) < 6)) return;
+  if (!band.el) { band.el = h('div', { class: 'band' }); shot.append(band.el); }
+  const b = at(e), a = band.a, g = band.g = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+  Object.assign(band.el.style, { left: g.x * 100 + '%', top: g.y * 100 + '%', width: g.w * 100 + '%', height: g.h * 100 + '%' });
+});
+shot.addEventListener('pointerup', () => { if (band && band.el) { band.el.remove(); skip = true; if (band.g.w > .012 && band.g.h > .012) pinAt(band.g); } band = null; });
+shot.addEventListener('pointercancel', () => { if (band && band.el) band.el.remove(); band = null; });
+shot.addEventListener('click', e => { if (skip) { skip = false; return; } if (marking.image && !e.target.closest('.pin')) pinAt({ ...at(e), w: 0, h: 0 }); });
+shot.addEventListener('keydown', e => { if (e.target !== shot || e.key !== 'Enter' || !marking.image) return; e.preventDefault(); const b = vi.getBoundingClientRect(); pinAt({ ...at({ clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }), w: 0, h: 0 }); });
+
+/* ---------- prototype: two sandboxed frames ---------- */
+const panes = $('#panes'), frames = {};
+const KEY = /^[a-z0-9-]{1,32}$/, STEPS = ['form', 'saving', 'saved'];
+for (const v of ['a', 'b']) frames[v] = { el: $(`#frame-${v}`), marks: $(`.pane[data-v=${v}] .marks`), state: null, ready: false, hidden: new Set() };
+const tell = (v, m) => { const f = frames[v]; if (f && f.ready) f.el.contentWindow.postMessage({ ps: 1, ...m }, '*'); };
+const okState = s => s && typeof s === 'object' && STEPS.includes(s.step) && typeof s.dialog === 'boolean' && typeof s.details === 'boolean' && Array.isArray(s.items) && s.items.length === 3 && s.items.every(b => typeof b === 'boolean')
+  ? { step: s.step, dialog: s.dialog, details: s.details, items: [...s.items] } : null;
+const okRect = r => r && typeof r === 'object' && typeof r.id === 'string' && typeof r.on === 'boolean' && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(r[k]) && Math.abs(r[k]) < 1e5);
+addEventListener('message', e => {
+  // Opaque origin, so the window itself is the identity check.
+  const v = ['a', 'b'].find(k => frames[k].el.contentWindow === e.source), m = e.data;
+  if (!v || !m || typeof m !== 'object' || m.ps !== 1) return;
+  const f = frames[v];
+  if (m.type === 'ready') { f.ready = true; tell(v, { type: 'init', version: v }); tell(v, { type: 'mode', mark: marking.prototype }); syncTrack(); }
+  else if (m.type === 'state') { const s = okState(m.state); if (s) f.state = s; }
+  else if (m.type === 'rects' && Array.isArray(m.rects) && m.rects.length <= 200) drawMarks(v, m.rects.filter(okRect));
+  else if (m.type === 'escape' && surface === 'prototype') setMark(false);
+  else if (m.type === 'pick' && marking.prototype && surface === 'prototype') {
+    const state = okState(m.state); if (!state || typeof m.key !== 'string' || !KEY.test(m.key) || typeof m.label !== 'string' || typeof m.text !== 'string') return;
+    const old = [...items.values()].find(i => i.v === v && i.key === m.key); if (old) { activate(old.id, { focus: true }); return; }
+    const name = m.label.slice(0, 60), it = add({ id: `N${++notes}`, kind: 'note', surface: 'prototype', v, key: m.key, state, title: `${name}, version ${v.toUpperCase()}`, quote: m.text.slice(0, 120), where: `Prototype ${v.toUpperCase()}, ${name}` });
+    undo = null; active = it.id; syncTrack(); refresh(); activate(it.id, { focus: true });
+  }
+});
+function syncTrack() { for (const v of ['a', 'b']) tell(v, { type: 'track', items: [...items.values()].filter(i => i.v === v && i.key).map(i => ({ id: i.id, key: i.key })) }); }
+function drawMarks(v, rects) {
+  const f = frames[v], focus = document.activeElement && f.marks.contains(document.activeElement) ? document.activeElement.dataset.chip : null; f.hidden.clear();
+  const W = f.marks.clientWidth;
+  f.marks.replaceChildren(...rects.filter(r => items.has(r.id) && items.get(r.id).v === v).map(r => {
+    if (!r.on) { f.hidden.add(r.id); return ''; }
+    const m = h('div', { class: `mk${r.id === active ? ' on' : ''}`, 'data-id': r.id }, h('span', { class: 'box' }), chipFor(items.get(r.id))), x = Math.max(3, r.x - 4), y = Math.max(12, r.y - 4);
+    Object.assign(m.style, { left: x + 'px', top: y + 'px', width: Math.min(r.w + 8, W - x - 18) + 'px', height: Math.max(12, r.y + r.h + 4 - y) + 'px' }); return m;
+  }));
+  if (focus) { const c = $(`[data-chip="${focus}"]`, f.marks); if (c) c.focus({ preventScroll: true }); }
+  if (ui && ui.it.v === v) paintCard(); follow();
+}
+function setShow(s) {
+  panes.dataset.show = s; $$('[data-show]', $('.strip')).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.show === s)));
+  const own = $('#panes [data-chip="Q3"]') || chipFor(items.get('Q3')); $(`.pane[data-v=${s === 'a' ? 'a' : 'b'}] h2`).append(own); syncTrack(); place();
+}
+$$('.strip [data-show]').forEach(b => { b.onclick = () => setShow(b.dataset.show); });
+views.prototype.addEventListener('scroll', follow, { passive: true });
+
+/* ---------- wiring ---------- */
+$$('[data-surface]').forEach(b => { b.onclick = () => { if (b.dataset.surface === surface) return; setBack(null); undo = null; setSurface(b.dataset.surface); activate(lastOn[surface], { open: false }); }; });
+$$('[data-open]').concat($('#figBtn')).forEach(b => { b.addEventListener('click', () => { if (marking.plan && b.id === 'figBtn') return; const p = capture(); setSurface(b.dataset.open || 'image'); activate(lastOn[surface], { open: false }); setBack(p); }); });
+$('#back').onclick = () => { const p = back; setBack(null); restore(p); };
+$('#modeUse').onclick = () => setMark(false); $('#modeMark').onclick = () => setMark(true);
+document.addEventListener('click', e => { const c = e.target.closest('button[data-chip]'); if (c) goTo(c.dataset.chip); });
+$('#send').onclick = send; $('#obT').onclick = () => upOutbox(!$('#outbox').classList.contains('up'));
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.key === 'm' || e.key === 'M') setMark(!marking[surface]);
+  if (e.key === 'Escape' && marking[surface] && !e.target.closest('[popover]')) setMark(false);
+});
+$$('[popover]').forEach(p => p.addEventListener('beforetoggle', e => {
+  if (e.newState !== 'open') return; const b = $(`[popovertarget=${p.id}]`).getBoundingClientRect();
+  p.style.top = b.bottom + 6 + 'px'; p.style.left = clamp(b.left, 8, innerWidth - 294) + 'px';
+}));
+let small = phone.matches;
+addEventListener('resize', () => { if (small !== phone.matches) { small = phone.matches; if (small && panes.dataset.show === 'both') setShow('a'); buildCard(); } if (fit) fitShot(); place(); });
+
+const html = '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">' + $('#proto').innerHTML;
+frames.a.el.srcdoc = html; frames.b.el.srcdoc = html;
+$('#figBtn').append(h('img', { src: img.src, alt: '' })); img.addEventListener('load', () => { if (fit) fitShot(); });
+desk.classList.toggle('shut', phone.matches);
+drawPins(); setShow(innerWidth > 1140 ? 'both' : 'a'); setSurface('plan'); trackSection(); activate('Q1', { open: false }); refresh();
+document.fonts.ready.then(() => { place(); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('boot'))); });
+})();
+</script>
+</body>
+</html>

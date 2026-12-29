@@ -1,0 +1,1159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feedback delivery · R3 · Proofsheet</title>
+<style>
+:root{
+  --paper:#fcfcfb; --paper-2:#f3f4f3; --sheet:#fff;
+  --ink:#14181f; --ink-2:#424a56; --ink-3:#656d7a;
+  --rule:#e3e5e7; --rule-2:#cdd2d7;
+  --mark:#2b42c2; --mark-ink:#1f309c; --mark-wash:#e8ebfb; --mark-line:#9ba7e4;
+  --rev:#8f520b; --rev-wash:#fbf0dd;
+  --ok:#1d6b44; --ok-wash:#e3f2e9;
+  --req:#9c3c0e; --req-wash:#fcf1ea;
+  --serif:Charter,"Bitstream Charter","Iowan Old Style","Sitka Text",Cambria,Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.16,.84,.24,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+::selection{background:#d5dbfa;color:var(--ink)}
+:focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:4px}
+button{font:inherit;color:inherit}
+code{font:500 .84em/1 var(--mono);background:#eef0f2;border-radius:4px;padding:.12em .32em;color:#232a35}
+[hidden]{display:none!important}
+.boot *{transition:none!important}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+*{scrollbar-width:thin;scrollbar-color:#c3c8ce transparent}
+
+/* frame label */
+.sim{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:26px;padding:3px 12px;background:#1a1f27;color:#cfd4dc;font-size:12px;text-align:center}
+.sim b{color:#fff;font-weight:600}
+.sim-s{display:none}
+@media (max-width:760px){.sim-l{display:none}.sim-s{display:inline}}
+
+/* top bar */
+.bar{flex:none;height:52px;display:flex;align-items:center;gap:12px;padding:0 14px 0 16px;border-bottom:1px solid var(--rule);background:var(--paper);position:relative;z-index:30}
+.brand{display:flex;align-items:center;gap:8px;font-weight:650;font-size:15px;letter-spacing:-.01em;white-space:nowrap}
+.brand svg{width:22px;height:22px}
+.crumb{display:flex;align-items:center;gap:8px;min-width:0;color:var(--ink-3);font-size:13.5px;padding-left:12px;border-left:1px solid var(--rule)}
+.crumb .proj{font:500 12.5px var(--mono);color:var(--ink-3)}
+.crumb strong{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.revpill{font:600 11.5px var(--mono);padding:2px 6px;border:1px solid var(--rule-2);border-radius:6px;color:var(--ink-2);background:#fff}
+.spacer{flex:1}
+.presence{display:flex;gap:14px;font-size:12.5px;color:var(--ink-2);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:0}
+.dot.ok{background:var(--ok)}
+.dot.off{border:1.5px solid var(--ink-3)}
+.presence .lbl{color:var(--ink-3)}
+
+/* buttons */
+.btn{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--rule-2);background:#fff;color:var(--ink);font:500 13px var(--sans);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap;transition:background-color .15s,border-color .15s}
+.btn:hover{background:#f4f5f7;border-color:#b9bfc7}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.pri:hover{background:#2a313c}
+.btn.mk{background:var(--mark);border-color:var(--mark);color:#fff}
+.btn.mk:hover{background:#2337a6}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ink-2)}
+.btn.ghost:hover{background:#eef0f2}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px;border-radius:7px}
+.btn:disabled,.btn.mk:disabled,.btn.pri:disabled,.btn:disabled:hover{opacity:1;background:#f1f2f4;border-color:#e2e5e8;color:#79808b;cursor:not-allowed}
+.btn.sim-btn{border-style:dashed;border-color:#9aa1ab;background:#fff}
+.icon-btn{width:30px;height:30px;border-radius:7px;border:1px solid transparent;background:transparent;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink-2)}
+.icon-btn:hover{background:#eceef1;color:var(--ink)}
+.icon-btn:disabled{color:#b8bec6;cursor:default;background:transparent}
+.cnt{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--mark);color:#fff;font:600 11px/18px var(--sans);text-align:center;font-variant-numeric:tabular-nums}
+.btn.pri .cnt{background:#fff;color:var(--ink)}
+.cnt[data-zero]{background:#e3e6ea;color:var(--ink-2)}
+.link{background:none;border:0;padding:0;color:var(--mark-ink);text-decoration:underline;text-decoration-color:var(--mark-line);text-underline-offset:3px;cursor:pointer;font:inherit}
+.link:hover{text-decoration-color:var(--mark-ink)}
+#tocBtn{display:none}
+
+/* balloons: one ID system, state as ink weight */
+.bl{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:18px;padding:0 5px;border-radius:9px;border:1px solid var(--mark);background:#fff;color:var(--mark-ink);font:600 11px/1 var(--mono);letter-spacing:.01em;vertical-align:middle;flex:none;cursor:pointer;transition:background-color .2s,color .2s,box-shadow .2s}
+span.bl{cursor:inherit}
+.bl.agent{border-color:#8b929d;color:var(--ink-2)}
+.bl[data-s=queued]{background:var(--mark-wash);border-color:var(--mark);color:var(--mark-ink)}
+.bl[data-s=stored]{background:var(--mark);border-color:var(--mark);color:#fff}
+.bl[data-s=ack]{background:var(--ink);border-color:var(--ink);color:#fff}
+.bl[data-s=done]{background:var(--ok);border-color:var(--ok);color:#fff}
+.bl-in{margin:0 0 0 4px;position:relative;top:-1px}
+.bl-in.is-active{box-shadow:0 0 0 3px var(--mark-wash)}
+.sw{display:inline-block;width:16px;height:10px;border-radius:5px;border:1px solid var(--mark);background:#fff;margin-right:8px;vertical-align:0}
+.sw[data-s=queued]{background:var(--mark-wash)}
+.sw[data-s=stored]{background:var(--mark)}
+.sw[data-s=ack]{background:var(--ink);border-color:var(--ink)}
+.sw[data-s=done]{background:var(--ok);border-color:var(--ok)}
+
+/* layout */
+.work{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);position:relative;overflow:hidden}
+.rail{background:var(--paper-2);border-right:1px solid var(--rule);overflow:auto;padding:14px 10px 28px;min-height:0}
+.rail-top{display:none}
+.rail h2{font:600 12px var(--sans);color:var(--ink-3);margin:18px 8px 6px}
+.rail h2:first-of-type{margin-top:6px}
+.rail ul{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:start;width:100%;text-align:left;padding:6px 8px;border:0;background:transparent;border-radius:8px;cursor:pointer;color:var(--ink-2);font-size:13px;line-height:1.35}
+.row:hover{background:#e8eaed;color:var(--ink)}
+.row.is-active{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--rule-2)}
+.row small{display:block;color:var(--ink-3);font-size:12px;margin-top:1px}
+.row .bl{margin-top:0}
+.tn{font:600 11.5px var(--mono);color:var(--ink-3);min-width:22px;padding-top:1px}
+.row .dmini{color:var(--rev);font:600 11px var(--mono);margin-left:4px}
+.revs li{display:flex;gap:8px;padding:5px 8px;font-size:12.5px;color:var(--ink-3)}
+.revs b{font:600 11.5px var(--mono);color:var(--ink-2);min-width:22px}
+.revs .cur{color:var(--ink)}
+.switch{display:flex;align-items:center;gap:10px;padding:8px;margin-top:6px;font-size:13px;color:var(--ink);cursor:pointer;border-radius:8px}
+.switch:hover{background:#e8eaed}
+.switch input{appearance:none;width:28px;height:16px;border-radius:8px;background:#c4c9cf;position:relative;margin:0;cursor:pointer;flex:none;transition:background-color .18s}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .18s var(--ease)}
+.switch input:checked{background:var(--rev)}
+.switch input:checked::after{transform:translateX(12px)}
+.rail-hint{font-size:12px;color:var(--ink-3);padding:2px 8px 0;margin:4px 0 0}
+
+.scroll{overflow:auto;min-height:0;position:relative}
+.page{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 352px;max-width:1150px;margin:0 auto;min-height:100%}
+.doc{padding:34px 58px 160px 66px;min-width:0;position:relative}
+.doc > *, .doc section > *{max-width:36rem}
+.margin{position:relative;border-left:1px solid var(--rule);background:linear-gradient(var(--paper),var(--paper))}
+.leader{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:2}
+.leader path{fill:none;stroke:var(--mark);stroke-width:1.25}
+.leader circle{fill:var(--mark)}
+
+/* document type */
+.doc h1{font:700 2.05rem/1.14 var(--serif);letter-spacing:-.015em;margin:0 0 8px;text-wrap:balance}
+.doc .byline{font:13px/1.45 var(--sans);color:var(--ink-3);margin:0 0 20px}
+.doc > p,.doc > section:not(.card) > p,.doc li,.states dd{font:400 17px/1.6 var(--serif);color:#1d222b}
+.doc > p,.doc > section:not(.card) > p{margin:0 0 14px}
+.doc .lede{font-size:18.5px;line-height:1.52;color:#1f252e;margin-bottom:22px}
+.doc h2{font:700 1.3rem/1.25 var(--serif);margin:46px 0 12px;display:flex;align-items:baseline;gap:10px;position:relative;letter-spacing:-.005em}
+.doc h2 .n{font:600 12.5px var(--sans);color:var(--ink-3);min-width:1.4em;font-variant-numeric:tabular-nums}
+.doc h3{font:600 15px/1.3 var(--sans);margin:30px 0 10px}
+[data-block]{position:relative}
+.orient{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:8px 14px;margin:0 0 6px;padding:12px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font-size:13.5px}
+.orient dt{color:var(--ink-3)}
+.orient dd{margin:0;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:0;cursor:pointer;font-size:13.5px;color:var(--ink)}
+.chip:hover span:last-child{text-decoration:underline;text-underline-offset:3px}
+.chip .req{color:var(--req)}
+
+/* anchors and revision marks */
+.anc{background:linear-gradient(to top,#e1e6fb 0 38%,transparent 38%);color:inherit;border-radius:2px;padding:0 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background-color .25s,box-shadow .25s}
+.anc.is-active{background:#e1e6fb;box-shadow:0 1.5px 0 var(--mark)}
+.anc.flash{animation:flash 1.1s var(--ease)}
+@keyframes flash{0%{background:#c9d1fa}100%{background:var(--mark-wash)}}
+.blk-note.is-active{background:var(--mark-wash);box-shadow:-8px 0 0 var(--mark-wash),8px 0 0 var(--mark-wash);border-radius:4px}
+.delta{position:absolute;left:-42px;top:.15em;display:inline-flex}
+.delta svg{width:22px;height:19px}
+.delta path{fill:var(--rev-wash);stroke:var(--rev);stroke-width:1.3;stroke-linejoin:round}
+.delta text{font:700 9.5px var(--sans);fill:var(--rev);text-anchor:middle}
+.doc:not(.show-changes) .delta{display:none}
+.doc.show-changes ins{text-decoration:none;background:var(--rev-wash);box-shadow:0 1.5px 0 var(--rev);border-radius:2px}
+.doc ins{text-decoration:none}
+.doc.show-changes del{color:var(--ink-3);text-decoration-color:var(--rev)}
+.doc:not(.show-changes) del{display:none}
+
+/* gutter comment button */
+.gut{position:absolute;left:-42px;top:1px;width:28px;height:28px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--ink-3);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .15s}
+[data-block]:hover > .gut,.gut:focus-visible{opacity:1}
+.gut:hover{background:#fff;border-color:var(--rule-2);color:var(--mark-ink)}
+
+/* states list */
+.states{margin:16px 0 8px;border-top:1px solid var(--rule)}
+.states .sr{display:grid;grid-template-columns:10.5rem minmax(0,1fr);gap:16px;padding:11px 0;border-bottom:1px solid var(--rule)}
+.states dt{font:600 13.5px/1.6 var(--sans);color:var(--ink)}
+.states dd{margin:0;font-size:16px;line-height:1.55}
+
+/* diff */
+.diff{border:1px solid var(--rule-2);border-radius:12px;overflow:hidden;background:#fff;margin:14px 0 8px;max-width:40rem!important}
+.diff-h{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--rule);background:#f7f8f9;font-size:12.5px;color:var(--ink-2)}
+.diff-h .fn{font:600 12.5px var(--mono);color:var(--ink)}
+.diff-h .st2{margin-left:auto;font:600 12px var(--mono)}
+.diff-h .a{color:var(--ok)} .diff-h .d{color:#a2312c}
+.dr{display:grid;grid-template-columns:2.6em 2.6em 1.4em minmax(0,1fr);font:12.75px/1.62 var(--mono);color:#2a313c;padding:1px 4px}
+.dr span{padding:1px 0}
+.dr .ln{color:#656d7a;text-align:right;padding-right:8px;user-select:none;font-variant-numeric:tabular-nums}
+.dr .sg{text-align:center;user-select:none;color:#656d7a}
+.dr .tx{white-space:pre-wrap;overflow-wrap:anywhere;padding-right:12px}
+.dr.add{background:#ebf5ee}.dr.add .sg,.dr.add .tx{color:#134a2d}.dr.add .ln{color:#3a6a51}
+.dr.del{background:#fbeeed}.dr.del .sg,.dr.del .tx{color:#7b2622}.dr.del .ln{color:#8a4540}
+.dr.del .tx{text-decoration:line-through;text-decoration-color:#d4a19d}
+.dr .tx .anc{background:linear-gradient(to top,#d6dcfa 0 42%,transparent 42%)}
+.dr .tx .anc.is-active{background:#d6dcfa}
+
+/* cases table */
+.cases{width:100%;border-collapse:collapse;font:14px/1.45 var(--sans);max-width:40rem!important;margin:6px 0 10px}
+.cases th{text-align:left;font-weight:600;color:var(--ink-3);font-size:12.5px;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule-2)}
+.cases td{padding:10px 14px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top;color:var(--ink-2)}
+.cases td:first-child{font-weight:600;color:var(--ink);width:30%}
+.cases td:last-child{color:var(--ink)}
+
+/* preview */
+.pv{border:1px solid var(--rule-2);border-radius:12px;overflow:hidden;background:#fff;margin:14px 0 8px;max-width:40rem!important}
+.pv-h{display:flex;align-items:center;gap:10px;padding:7px 8px 7px 12px;border-bottom:1px solid var(--rule);background:#f7f8f9;font-size:12.5px;color:var(--ink-2)}
+.pv-h .fn{font:600 12.5px var(--mono);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pv-h .iso{color:var(--ink-3);white-space:nowrap}
+.seg{margin-left:auto;display:inline-flex;border:1px solid var(--rule-2);border-radius:8px;background:#fff;padding:2px;flex:none}
+.seg button{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;font-size:12.5px;font-weight:500;color:var(--ink-2);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.pv-stage{position:relative;height:330px;background:#e9ecf0;overflow:hidden;font-family:"Helvetica Neue",Arial,sans-serif}
+.pv.marking .pv-stage{cursor:crosshair}
+.pv.marking .pv-stage *{cursor:crosshair}
+.ag-bar{height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#fff;border-bottom:1px solid #d9dde3;font-size:13px;font-weight:600;color:#1c2430}
+.ag-chip{font-size:11.5px;font-weight:600;color:#8a3b12;background:#fdebdc;border-radius:10px;padding:2px 8px}
+.ag-body{padding:18px 16px;font-size:13px;color:#3b4452}
+.ag-body p{font:inherit;margin:0 0 10px;color:inherit}
+.ag-btn{height:32px;padding:0 14px;border-radius:6px;border:0;background:#1f5ad6;color:#fff;font:600 13px "Helvetica Neue",Arial,sans-serif;cursor:pointer}
+.ag-scrim{position:absolute;inset:40px 0 0;background:rgba(24,30,40,.42);display:flex;align-items:center;justify-content:center;padding:16px}
+.ag-scrim[hidden]{display:none}
+.ag-dlg{width:min(360px,100%);background:#fff;border-radius:10px;padding:18px 18px 14px;box-shadow:0 18px 40px -12px rgba(0,0,0,.45);color:#1c2430}
+.pv .ag-dlg h3{margin:0 0 8px;font:700 16px/1.3 "Helvetica Neue",Arial,sans-serif;color:#1c2430}
+.ag-dlg p{font:13.5px/1.45 "Helvetica Neue",Arial,sans-serif;margin:0 0 8px;color:#3b4452}
+.ag-dlg .sub{font-size:12.5px;color:#6a7382}
+.ag-act{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.ag-act button{height:32px;padding:0 12px;border-radius:6px;border:1px solid #c9ced6;background:#fff;font:600 13px "Helvetica Neue",Arial,sans-serif;color:#1c2430;cursor:pointer}
+.ag-act .p{background:#1f5ad6;border-color:#1f5ad6;color:#fff}
+.pv-hover{outline:1.5px dashed var(--mark);outline-offset:2px}
+.pv-picked{outline:2px solid var(--mark);outline-offset:2px}
+.pv-pins{position:absolute;inset:0;pointer-events:none}
+.pv-pins .bl{position:absolute;pointer-events:auto;box-shadow:0 2px 6px -2px rgba(0,0,0,.35);margin:0;top:0}
+.pv-foot{display:flex;gap:8px;align-items:center;padding:7px 12px;border-top:1px solid var(--rule);font-size:12px;color:var(--ink-3);background:#f7f8f9}
+
+/* conversation */
+.convo{list-style:none;padding:0;margin:8px 0 0}
+.convo li{display:grid;grid-template-columns:4.2rem minmax(0,1fr);gap:2px 14px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.convo .who{font:600 13px var(--sans);color:var(--ink)}
+.convo .who.ag{color:var(--ink-2)}
+.convo time{grid-column:1;font:12px/1.4 var(--sans);color:var(--ink-3);grid-row:2}
+.convo p{grid-column:2;grid-row:1 / span 2;margin:0;font-size:16px}
+.convo .tag{grid-column:2;font:500 12px var(--sans);color:var(--ok);display:inline-flex;align-items:center;gap:5px;margin-top:4px}
+
+/* margin cards */
+.card{position:absolute;left:18px;right:18px;top:0;background:var(--sheet);border:1px solid var(--rule-2);border-radius:12px;padding:12px 14px 12px;transition:top .26s var(--ease),border-color .2s,box-shadow .2s;z-index:3}
+.card.is-active{border-color:var(--mark-line);box-shadow:0 8px 22px -14px rgba(25,38,110,.45)}
+.card-h{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.card-k{flex:1;font-size:12.5px;color:var(--ink-3);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-k b{color:var(--req);font-weight:600}
+.nav{display:inline-flex;gap:0;margin-right:-6px}
+.nav .icon-btn{width:26px;height:26px}
+.card h3{font:600 14.5px/1.38 var(--sans);margin:0 0 4px;color:var(--ink);text-wrap:pretty}
+.card .why{font-size:12.5px;color:var(--ink-2);margin:0 0 10px;line-height:1.45}
+.card .body{font:15px/1.5 var(--serif);margin:0 0 4px;color:#1f252e}
+.opts{border:0;margin:0;padding:0;min-width:0}
+.opt{display:grid;grid-template-columns:16px minmax(0,1fr);gap:3px 9px;padding:8px 10px;border:1px solid var(--rule);border-radius:9px;margin-bottom:6px;cursor:pointer;transition:border-color .15s,background-color .15s}
+.opt:hover{border-color:var(--rule-2);background:#fafbfc}
+.opt:has(input:checked){border-color:var(--mark);background:var(--mark-wash)}
+.opt input{accent-color:var(--mark);margin:2px 0 0;width:15px;height:15px}
+.opt-t{font-weight:600;font-size:13.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--ink)}
+.rec{font:500 11px var(--sans);color:var(--mark-ink);border:1px solid var(--mark-line);border-radius:999px;padding:0 7px;height:18px;display:inline-flex;align-items:center;background:#fff}
+.opt-d{grid-column:2;font-size:12.5px;color:var(--ink-2);line-height:1.42}
+.fl{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 4px;font-weight:500}
+.fl span{color:var(--ink-3);font-weight:400}
+textarea{display:block;width:100%;min-height:54px;resize:vertical;border:1px solid var(--rule-2);border-radius:8px;padding:7px 9px;font:13.5px/1.45 var(--sans);color:var(--ink);background:#fff;caret-color:var(--mark)}
+textarea:focus{outline:none;border-color:var(--mark);box-shadow:0 0 0 3px var(--mark-wash)}
+textarea::placeholder{color:#6b7280}
+.card-f{display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap}
+.st{flex:1 1 140px;font-size:12px;color:var(--ink-3);margin:0;line-height:1.35}
+.st.ed{color:var(--rev)} .st.ok{color:var(--ok)} .st.sv{color:var(--mark-ink)}
+.q{background:var(--paper-2);border-radius:8px;padding:8px 10px;font:14px/1.5 var(--serif);color:var(--ink-2);overflow-wrap:anywhere}
+.q mark{background:var(--mark-wash);color:var(--ink);box-shadow:0 1.5px 0 var(--mark);border-radius:2px}
+.q .pv-t{display:block;font:600 12.5px var(--sans);color:var(--ink)}
+.q .pv-q{display:block;margin-top:2px}
+.loc{font-size:12px;color:var(--ink-3);margin:6px 0 0;display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
+
+/* outbox */
+.outbox{position:absolute;top:0;right:0;bottom:0;width:404px;max-width:100%;background:#fff;border-left:1px solid var(--rule-2);box-shadow:-14px 0 30px -18px rgba(16,24,40,.28);display:flex;flex-direction:column;transform:translateX(102%);visibility:hidden;transition:transform .24s var(--ease),visibility 0s .24s;z-index:20}
+.outbox.open{transform:none;visibility:visible;transition:transform .24s var(--ease)}
+.ob-h{display:flex;align-items:flex-start;gap:10px;padding:14px 14px 12px 18px;border-bottom:1px solid var(--rule)}
+.ob-h h2{font:600 16px var(--sans);margin:0 0 2px;outline:none}
+.ob-h p{margin:0;font-size:12.5px;color:var(--ink-3)}
+.ob-b{flex:1;overflow:auto;padding:6px 18px 18px}
+.ob-b h3{font:600 12.5px var(--sans);color:var(--ink-3);margin:16px 0 4px;display:flex;justify-content:space-between}
+.ob-f{border-top:1px solid var(--rule);padding:12px 14px 12px 18px;display:flex;gap:10px;align-items:center}
+.ob-f .sum{flex:1;font-size:12px;color:var(--ink-3);line-height:1.35}
+.reqbox{display:flex;gap:10px;border:1px solid #efcbb5;background:var(--req-wash);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px;color:#5f2508;line-height:1.45}
+.reqbox svg{color:var(--req);margin-top:1px}
+.qrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.qrow p{margin:0}
+.qrow .t{font-weight:600;font-size:13.5px;color:var(--ink)}
+.qrow .v{font-size:13px;color:var(--ink);grid-column:2}
+.qrow .n{font:13.5px/1.45 var(--serif);color:var(--ink-2);grid-column:2;overflow-wrap:anywhere}
+.qrow .fu{font-size:12px;color:var(--ink-3);grid-column:2}
+.qrow .flag{grid-column:2;font-size:12px;color:var(--rev);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:2px}
+.qrow .acts{grid-column:2;display:flex;gap:4px;margin:4px 0 0 -10px}
+.undo{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--ink-3);padding:10px 0;border-bottom:1px solid var(--rule)}
+.empty{font-size:13px;color:var(--ink-3);padding:12px 0;margin:0}
+.simopt{display:flex;gap:8px;align-items:center;margin:14px 0 0;padding:8px 10px;border:1px dashed #b3b9c2;border-radius:8px;font-size:12.5px;color:var(--ink-2);cursor:pointer}
+.simopt input{accent-color:var(--ink);margin:0}
+.sending{font-size:13px;color:var(--ink-2);padding:10px 12px;margin-top:12px;border-radius:8px;background:var(--paper-2)}
+.rcpt{border:1px solid var(--rule-2);border-radius:12px;padding:12px 14px;margin:8px 0 12px;background:#fff}
+.rcpt header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rcpt .bid{font:600 13px var(--mono);color:var(--ink)}
+.rcpt .rt{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.rcpt .retry{font-size:12.5px;color:var(--ink-2);background:var(--paper-2);border-radius:8px;padding:7px 9px;margin:8px 0 0;line-height:1.45}
+.ladder{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 10px;margin:12px 0 10px;padding:0}
+.ladder li{font-size:11.5px;color:var(--ink-3);line-height:1.25}
+.ladder li::before{content:"";display:block;height:3px;border-radius:2px;background:#e3e6ea;margin-bottom:5px}
+.ladder li.on{color:var(--ink)}
+.ladder li.on::before{background:var(--mark)}
+.ladder li.on.k::before{background:var(--ink)}
+.ladder li.on.g::before{background:var(--ok)}
+.ladder li.now{font-weight:600}
+.ritems{list-style:none;margin:0;padding:0}
+.ritems li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 9px;padding:6px 0;border-top:1px solid var(--rule);font-size:12.5px;align-items:center}
+.ritems .ist{grid-column:2;color:var(--ink-3);font-size:12px}
+.ritems .ist.ok{color:var(--ok)}
+.waitbox{margin:10px 0 0;padding:9px 10px;border-radius:8px;background:var(--mark-wash);font-size:12.5px;color:#1c2a74;line-height:1.45}
+.cmd{display:flex;align-items:center;gap:6px;margin-top:6px}
+.cmd code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#fff;padding:5px 7px;font-size:12px;user-select:all}
+.rc-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+
+/* selection button, toast, dock */
+.selbtn{position:fixed;z-index:60;height:30px;padding:0 10px;border-radius:8px;border:0;background:var(--ink);color:#fff;font:600 12.5px var(--sans);display:inline-flex;align-items:center;gap:6px;box-shadow:0 8px 18px -8px rgba(0,0,0,.45);cursor:pointer}
+.selbtn[hidden]{display:none}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,12px);opacity:0;z-index:70;background:var(--ink);color:#fff;border-radius:10px;padding:9px 12px 9px 14px;font-size:13px;display:flex;gap:12px;align-items:center;max-width:min(560px,calc(100vw - 24px));transition:opacity .2s,transform .25s var(--ease);pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{background:none;border:0;color:#b9c3ff;font-weight:600;cursor:pointer;padding:0}
+.dock{display:none}
+.scrim{display:none}
+
+@media (max-width:1100px){
+  .work{grid-template-columns:minmax(0,1fr)}
+  #tocBtn{display:inline-flex}
+  .rail{position:absolute;left:0;top:0;bottom:0;width:min(300px,86vw);z-index:25;transform:translateX(-102%);visibility:hidden;transition:transform .24s var(--ease),visibility 0s .24s;box-shadow:14px 0 30px -18px rgba(16,24,40,.3)}
+  .rail.open{transform:none;visibility:visible;transition:transform .24s var(--ease)}
+  .rail-top{display:flex;justify-content:space-between;align-items:center;padding:0 0 4px 8px;font-weight:600;font-size:14px}
+  .scrim.on{display:block;position:absolute;inset:0;background:rgba(20,24,31,.18);z-index:24;border:0;padding:0;cursor:default}
+  .page{grid-template-columns:minmax(0,1fr) 336px}
+  .doc{padding:30px 46px 160px 56px}
+  .card{left:14px;right:14px}
+}
+@media (max-width:860px) and (min-width:761px){
+  .presence .lbl{display:none}
+}
+@media (max-width:760px){
+  .bar{height:50px;gap:8px;padding:0 10px}
+  .brand span,.crumb .proj,.crumb .sep,.presence{display:none}
+  .crumb{padding-left:8px}
+  .page{grid-template-columns:minmax(0,1fr)}
+  .margin{display:none}
+  .doc{padding:22px 18px 120px}
+  .doc > *, .doc section > *{max-width:none}
+  .doc h1{font-size:1.7rem}
+  .doc .lede{font-size:17.5px}
+  .delta{position:static;margin-right:4px;vertical-align:-3px}
+  .doc h2 .delta{order:-1}
+  .gut{display:none}
+  .orient{grid-template-columns:1fr;gap:2px 0}
+  .orient dd{margin-bottom:8px}
+  .states .sr{grid-template-columns:1fr;gap:2px}
+  .cases thead{display:none}
+  .cases tr{display:block;padding:10px 0;border-bottom:1px solid var(--rule)}
+  .cases td{display:block;border:0;padding:2px 0;width:auto!important}
+  .cases td[data-l]::before{content:attr(data-l) " · ";color:var(--ink-3);font-weight:600;font-size:12px}
+  .card{position:static;margin:14px -4px 20px;box-shadow:none}
+  .card.is-active{box-shadow:0 0 0 3px var(--mark-wash)}
+  .pv-h{flex-wrap:wrap}
+  .pv-h .iso{display:none}
+  .pv-stage{height:350px}
+  .outbox{position:fixed;inset:26px 0 0;width:auto;z-index:50;border:0}
+  .dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;align-items:center;gap:10px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--rule-2);font-size:12.5px;color:var(--ink-2)}
+  .dock .dk{flex:1;min-width:0;line-height:1.35}
+  .dock .dk b{color:var(--ink);font-weight:600}
+  .toast{bottom:92px}
+  .convo li{grid-template-columns:1fr}
+  .convo p,.convo .tag{grid-column:1;grid-row:auto}
+  .convo time{grid-row:auto}
+}
+@media (max-width:360px){
+  .revpill{display:none}
+  .doc{padding:20px 14px 120px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body class="boot">
+<div class="sim" role="note"><b>Simulation</b> <span class="sim-l">Synthetic review of Proofsheet’s own plan. The host and agent are simulated in this page; nothing is stored or sent.</span><span class="sim-s">Synthetic data, nothing sent.</span></div>
+
+<header class="bar">
+  <button class="icon-btn" id="tocBtn" data-act="toc" aria-label="Contents and decisions" aria-expanded="false" aria-controls="rail"><svg class="i" viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg></button>
+  <div class="brand"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4.5 2.75h8.5l4.25 4.25v12.25H4.5z" fill="#fff" stroke="#14181f" stroke-width="1.4" stroke-linejoin="round"/><path d="M13 2.75V7h4.25" fill="none" stroke="#14181f" stroke-width="1.4" stroke-linejoin="round"/><path d="M7.25 10.5h4M7.25 13.25h6.5M7.25 16h3" stroke="#14181f" stroke-width="1.4" stroke-linecap="round"/><path d="M11.75 10.5h3.5l2.5-2.75" fill="none" stroke="#2b42c2" stroke-width="1.4" stroke-linecap="round"/><circle cx="18.6" cy="6.9" r="2.1" fill="#2b42c2"/></svg><span>Proofsheet</span></div>
+  <div class="crumb"><span class="proj">proofsheet</span><span class="sep" aria-hidden="true">/</span><strong>Feedback delivery</strong><span class="revpill" title="Revision 3 of 3">R3</span></div>
+  <div class="spacer"></div>
+  <div class="presence" aria-live="polite"><span><span class="dot ok"></span>Host <span class="lbl">connected</span></span><span id="agentPres"><span class="dot off" id="agentDot"></span>Agent <span class="lbl" id="agentLbl">offline since 09:14</span></span></div>
+  <button class="btn pri" id="obBtn" data-act="outbox" aria-expanded="false" aria-controls="outbox">Outbox <span class="cnt" id="obCount" data-zero>0</span></button>
+</header>
+
+<div class="work">
+  <nav class="rail" id="rail" aria-label="Contents, decisions and notes">
+    <div class="rail-top"><span>Review</span><button class="icon-btn" data-act="toc" aria-label="Close contents"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+    <h2>Contents</h2>
+    <ul id="toc">
+      <li><button class="row" data-act="sec" data-sec="top"><span class="tn">R3</span><span>Overview</span></button></li>
+      <li><button class="row" data-act="sec" data-sec="s1"><span class="tn">§1</span><span>The interrupted send</span></button></li>
+      <li><button class="row" data-act="sec" data-sec="s2"><span class="tn">§2</span><span>Delivery states<span class="dmini" title="Changed in R3">Δ3</span></span></button></li>
+      <li><button class="row" data-act="sec" data-sec="s3"><span class="tn">§3</span><span>Changes from R2<span class="dmini" title="Changed in R3">Δ3</span></span></button></li>
+      <li><button class="row" data-act="sec" data-sec="s4"><span class="tn">§4</span><span>Offline-send dialog</span></button></li>
+      <li><button class="row" data-act="sec" data-sec="s5"><span class="tn">§5</span><span>Conversation</span></button></li>
+    </ul>
+    <h2>Decisions</h2>
+    <div id="railQ"></div>
+    <h2>Notes and comments</h2>
+    <div id="railN"></div>
+    <p class="rail-hint">Select text, or switch the preview to Mark, to add a note.</p>
+    <h2>Revisions</h2>
+    <ul class="revs">
+      <li class="cur"><b>R3</b><span>Today 09:12 · current</span></li>
+      <li><b>R2</b><span>Yesterday 17:40</span></li>
+      <li><b>R1</b><span>Mon 11:05 · accepted for planning</span></li>
+    </ul>
+    <label class="switch"><input type="checkbox" id="chg" checked> Show changes since R2</label>
+  </nav>
+  <button class="scrim" id="scrim" data-act="toc" aria-label="Close contents" tabindex="-1"></button>
+
+  <main class="scroll" id="scroll">
+    <div class="page" id="page">
+      <article class="doc show-changes" id="doc" aria-label="Feedback delivery, revision 3">
+        <h1 id="top">Feedback delivery</h1>
+        <p class="byline">Technical plan · Revision 3, published by the agent today at 09:12 · replaces R2 from yesterday</p>
+        <p class="lede" data-block>When you send feedback, the agent may not be listening. R3 separates the host’s receipt from the agent’s acknowledgement, keeps a queued log on the host and makes a retry return the same batch instead of a duplicate. <mark class="anc" data-for="Q1">One decision blocks the build: what the page does when the send itself is interrupted.</mark><button class="bl bl-in" data-go="Q1" data-act="goto" data-id="Q1" aria-label="Open decision Q1">Q1</button></p>
+        <dl class="orient">
+          <dt>Changed since R2</dt>
+          <dd><button class="link" data-act="sec" data-sec="s2">§2 Delivery states</button><button class="link" data-act="sec" data-sec="s3">§3 Changes from R2</button></dd>
+          <dt>Needs your answer</dt>
+          <dd><button class="chip" data-act="goto" data-id="Q1"><span class="bl" data-bl="Q1">Q1</span><span>Interrupted delivery · <span class="req">required</span></span></button><button class="chip" data-act="goto" data-id="Q2"><span class="bl" data-bl="Q2">Q2</span><span>Acknowledgement detail</span></button></dd>
+          <dt>Preview</dt>
+          <dd><button class="link" data-act="sec" data-sec="s4">§4 Offline-send dialog</button></dd>
+        </dl>
+
+        <section id="s1">
+          <h2><span class="n">§1</span>The interrupted send</h2>
+          <p data-block>You press Send while the agent is between turns. The page posts the batch to the Proofsheet service on this computer. The service writes it to SQLite and only then returns a receipt. None of that needs the agent.</p>
+          <p data-block>The weak point is the request itself. The laptop sleeps, or the Mac mini drops off Tailscale between the write and the response. The page cannot tell whether the host stored the batch, so it must either retry safely or refuse to send without the agent.</p>
+          <p data-block>Every batch carries a client batch ID, written on this device before the first attempt. The host treats a repeat of that ID with identical content as the same batch and returns the receipt it already issued.</p>
+        </section>
+
+        <section id="s2">
+          <h2><span class="delta" title="Changed in R3"><svg viewBox="0 0 22 19" aria-hidden="true"><path d="M11 1.6 20.4 17.4H1.6Z"/><text x="11" y="15.2">3</text></svg><span class="vh">Changed in R3.</span></span><span class="n">§2</span>Delivery states</h2>
+          <p data-block>R2 used one word, <del>delivered</del>, for two different events. A batch looked complete the moment the agent’s poll returned it, even if the agent crashed before reading an item. <ins>R3 gives each event its own state, and only the agent can move an item past the host.</ins></p>
+          <dl class="states" data-block>
+            <div class="sr"><dt><span class="sw" data-s="queued" aria-hidden="true"></span>On this device</dt><dd>Queued or sending. Survives a reload here; not on the host yet.</dd></div>
+            <div class="sr"><dt><span class="sw" data-s="stored" aria-hidden="true"></span>Saved on host</dt><dd><ins>Committed to SQLite. The page shows the receipt with its batch ID and time, and says it is waiting for the agent.</ins></dd></div>
+            <div class="sr"><dt><span class="sw" data-s="ack" aria-hidden="true"></span>Acknowledged</dt><dd><ins>The agent ran <code>proofsheet ack</code>. <mark class="anc" data-for="Q2">Recorded for each item, or once for the batch.</mark><button class="bl bl-in" data-go="Q2" data-act="goto" data-id="Q2" aria-label="Open decision Q2">Q2</button></ins></dd></div>
+            <div class="sr"><dt><span class="sw" data-s="done" aria-hidden="true"></span>Addressed</dt><dd>The agent replied with applied, answered, deferred or needs clarification. A general reply cannot close unrelated items.</dd></div>
+          </dl>
+        </section>
+
+        <section id="s3">
+          <h2><span class="delta" title="Changed in R3"><svg viewBox="0 0 22 19" aria-hidden="true"><path d="M11 1.6 20.4 17.4H1.6Z"/><text x="11" y="15.2">3</text></svg><span class="vh">Changed in R3.</span></span><span class="n">§3</span>Changes from R2</h2>
+          <p data-block>The delivery rule in the plan, and the status values the CLI returns.</p>
+          <div class="diff" data-block aria-label="Diff of plan/delivery.md from R2 to R3">
+            <div class="diff-h"><span class="fn">plan/delivery.md</span><span>R2 → R3</span><span class="st2"><span class="a">+4</span> <span class="d">−2</span></span></div>
+            <div class="dr"><span class="ln">41</span><span class="ln">41</span><span class="sg"> </span><span class="tx">## Delivery</span></div>
+            <div class="dr del"><span class="ln">42</span><span class="ln"></span><span class="sg">−</span><span class="tx">The service marks a batch delivered when the agent’s poll returns it.</span></div>
+            <div class="dr add"><span class="ln"></span><span class="ln">42</span><span class="sg">+</span><span class="tx">The service marks a batch saved on host when the SQLite transaction commits.</span></div>
+            <div class="dr add"><span class="ln"></span><span class="ln">43</span><span class="sg">+</span><span class="tx">Each item becomes acknowledged only after `proofsheet ack &lt;item-id&gt;`.</span></div>
+            <div class="dr"><span class="ln">43</span><span class="ln">44</span><span class="sg"> </span><span class="tx"> </span></div>
+            <div class="dr del"><span class="ln">44</span><span class="ln"></span><span class="sg">−</span><span class="tx">status: pending | delivered</span></div>
+            <div class="dr add"><span class="ln"></span><span class="ln">45</span><span class="sg">+</span><span class="tx">status: local | <mark class="anc" data-for="A1">stored</mark><button class="bl bl-in agent" data-go="A1" data-act="goto" data-id="A1" aria-label="Open agent comment A1">A1</button> | acknowledged | addressed</span></div>
+            <div class="dr"><span class="ln">45</span><span class="ln">46</span><span class="sg"> </span><span class="tx">Retries reuse the client batch ID.</span></div>
+            <div class="dr add"><span class="ln"></span><span class="ln">47</span><span class="sg">+</span><span class="tx">A retry with identical content returns the original receipt. A reused ID with different content is rejected.</span></div>
+          </div>
+          <h3>What fails, and what R3 does</h3>
+          <table class="cases" data-block>
+            <thead><tr><th>Case</th><th>R2</th><th>R3</th></tr></thead>
+            <tbody>
+              <tr><td>Agent offline at Send</td><td data-l="R2">Batch waits; the page says “Sent”.</td><td data-l="R3">“Saved on host · waiting for agent”, with the time.</td></tr>
+              <tr><td>Response lost after commit</td><td data-l="R2">Retry stores a second batch.</td><td data-l="R3">Retry returns the original receipt.</td></tr>
+              <tr><td>Agent crashes after poll</td><td data-l="R2">Batch is already “delivered”.</td><td data-l="R3">Unacknowledged items are offered again on resume.</td></tr>
+              <tr><td>Double-click on Send</td><td data-l="R2">Two batches.</td><td data-l="R3">One batch; Send locks until the receipt.</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="s4">
+          <h2><span class="n">§4</span>Offline-send dialog</h2>
+          <p data-block>The agent’s proposed dialog for a send while it is disconnected. Switch the preview to Mark to comment on any element; the dialog stays open while you write.</p>
+          <div class="pv" id="pv" data-block>
+            <div class="pv-h"><span class="fn">offline-send-dialog.html</span><span class="iso">Isolated preview</span>
+              <div class="seg" role="group" aria-label="Preview mode"><button type="button" data-pvmode="use" aria-pressed="true">Use</button><button type="button" data-pvmode="mark" aria-pressed="false"><svg class="i" viewBox="0 0 16 16" style="width:14px;height:14px"><circle cx="8" cy="8" r="4.5"/><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"/></svg>Mark</button></div>
+            </div>
+            <div class="pv-stage" id="pvStage">
+              <div class="ag-bar" data-pv="Header bar"><span>Review · Feedback delivery</span><span class="ag-chip" data-pv="Agent status chip">Agent offline</span></div>
+              <div class="ag-body" data-pv="Page body"><p data-pv="Queue summary">3 items queued for the agent.</p><button class="ag-btn" type="button" data-pv="Button “Send 3 items”" data-pvact="open">Send 3 items</button></div>
+              <div class="ag-scrim" id="agScrim">
+                <div class="ag-dlg" role="dialog" aria-labelledby="agT" data-pv="Dialog">
+                  <h3 id="agT" data-pv="Dialog title">Your agent is offline</h3>
+                  <p data-pv="Dialog message" id="agMsg">Proofsheet will save 3 items on this computer. Your agent receives them when it reconnects.</p>
+                  <p class="sub" data-pv="Dialog footnote" id="agSub">You can keep reviewing while you wait.</p>
+                  <div class="ag-act" id="agAct"><button type="button" data-pv="Button “Keep editing”" data-pvact="close">Keep editing</button><button type="button" class="p" data-pv="Button “Save and send”" data-pvact="save">Save and send</button></div>
+                </div>
+              </div>
+              <div class="pv-pins" id="pvPins"></div>
+            </div>
+            <div class="pv-foot" id="pvFoot">Use mode · the preview behaves as the agent built it.</div>
+          </div>
+        </section>
+
+        <section id="s5">
+          <h2><span class="n">§5</span>Conversation</h2>
+          <ol class="convo">
+            <li><span class="who">You</span><time>Yesterday 17:52</time><p>On R2 §2: “Delivered” showed up before you had read anything. I can’t tell what you actually have.</p><span class="tag"><svg class="i" viewBox="0 0 16 16" style="width:13px;height:13px"><path d="M3 8.5l3 3 7-7"/></svg>Addressed in R3 §2</span></li>
+            <li><span class="who ag">Agent</span><time>Yesterday 18:03</time><p>Agreed. R3 will separate the host receipt from my acknowledgement and add a retry rule.</p></li>
+            <li><span class="who ag">Agent</span><time>Today 09:12</time><p>R3 is up; §2 and §3 changed. I need Q1 before I start the build. Q2 can follow.</p></li>
+          </ol>
+        </section>
+      </article>
+
+      <aside class="margin" id="margin" aria-label="Decisions and notes">
+        <section class="card" data-item="Q1" data-kind="q" data-req="1" data-title="Interrupted delivery" aria-labelledby="q1h">
+          <header class="card-h"><button class="bl" data-bl="Q1" data-act="passage" data-id="Q1" aria-label="Show the Q1 passage">Q1</button><span class="card-k"><b>Required</b> · decision</span><span class="nav"></span></header>
+          <h3 id="q1h">If a send is interrupted before the host answers, what should the page do?</h3>
+          <p class="why">Sets what Send promises when the laptop sleeps or the private route drops mid-request.</p>
+          <fieldset class="opts"><legend class="vh">Answer for Q1</legend>
+            <label class="opt"><input type="radio" name="Q1" value="retry"><span class="opt-t">Save and retry <span class="rec">Recommended</span></span><span class="opt-d">Keep the batch on this device and resend the same batch ID until the host confirms. You keep reviewing.</span></label>
+            <label class="opt"><input type="radio" name="Q1" value="wait"><span class="opt-t">Wait for agent</span><span class="opt-d">Disable Send until the agent is connected. The host stores nothing while it is away.</span></label>
+          </fieldset>
+          <label class="fl" for="ta-Q1">Note <span>· optional</span></label>
+          <textarea id="ta-Q1" rows="2" placeholder="Anything the agent should know about this answer"></textarea>
+          <footer class="card-f"><p class="st" aria-live="polite"></p><button class="btn ghost sm" data-act="revert" data-id="Q1" hidden>Revert</button><button class="btn mk sm" data-act="queue" data-id="Q1">Queue answer</button></footer>
+        </section>
+        <section class="card" data-item="Q2" data-kind="q" data-title="Acknowledgement detail" aria-labelledby="q2h">
+          <header class="card-h"><button class="bl" data-bl="Q2" data-act="passage" data-id="Q2" aria-label="Show the Q2 passage">Q2</button><span class="card-k">Optional · decision</span><span class="nav"></span></header>
+          <h3 id="q2h">How detailed should the agent’s acknowledgement be?</h3>
+          <p class="why">Decides whether a crash mid-batch can hide items the agent never read.</p>
+          <fieldset class="opts"><legend class="vh">Answer for Q2</legend>
+            <label class="opt"><input type="radio" name="Q2" value="item"><span class="opt-t">Per item <span class="rec">Recommended</span></span><span class="opt-d">The agent acknowledges each item by ID. Unread items stay visibly open after a crash.</span></label>
+            <label class="opt"><input type="radio" name="Q2" value="batch"><span class="opt-t">Per batch</span><span class="opt-d">One acknowledgement covers the batch. Simpler CLI, less precise recovery.</span></label>
+          </fieldset>
+          <label class="fl" for="ta-Q2">Note <span>· optional</span></label>
+          <textarea id="ta-Q2" rows="2" placeholder="Anything the agent should know about this answer"></textarea>
+          <footer class="card-f"><p class="st" aria-live="polite"></p><button class="btn ghost sm" data-act="revert" data-id="Q2" hidden>Revert</button><button class="btn mk sm" data-act="queue" data-id="Q2">Queue answer</button></footer>
+        </section>
+        <section class="card" data-item="A1" data-kind="agent" data-title="CLI wording for “stored”" aria-label="Agent comment A1">
+          <header class="card-h"><button class="bl agent" data-bl="A1" data-act="passage" data-id="A1" aria-label="Show the A1 passage">A1</button><span class="card-k">Agent · today 09:12</span><span class="nav"></span></header>
+          <p class="body">I dropped “delivered” from the CLI too. <code>proofsheet status</code> now prints stored and acknowledged counts separately. Should I keep “delivered” as an alias for old scripts?</p>
+          <label class="fl" for="ta-A1">Reply <span>· optional</span></label>
+          <textarea id="ta-A1" rows="2" placeholder="Reply to the agent"></textarea>
+          <footer class="card-f"><p class="st" aria-live="polite"></p><button class="btn ghost sm" data-act="revert" data-id="A1" hidden>Revert</button><button class="btn mk sm" data-act="queue" data-id="A1">Queue reply</button></footer>
+        </section>
+      </aside>
+      <svg class="leader" id="leader" aria-hidden="true"></svg>
+    </div>
+  </main>
+
+  <aside class="outbox" id="outbox" aria-labelledby="obTitle">
+    <div class="ob-h"><div style="flex:1"><h2 id="obTitle" tabindex="-1">Outbox</h2><p>Queued items stay on this device until the host confirms a send.</p></div><button class="icon-btn" data-act="outbox" aria-label="Close outbox"><svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+    <div class="ob-b" id="obBody"></div>
+    <div class="ob-f"><p class="sum" id="obSum"></p><button class="btn pri" id="sendBtn" data-act="send">Send to host</button></div>
+  </aside>
+</div>
+
+<div class="dock" id="dock"><p class="dk" id="dockTxt"></p><button class="btn pri sm" data-act="outbox" aria-controls="outbox">Outbox <span class="cnt" id="dockCount" data-zero>0</span></button></div>
+<button class="selbtn" id="selBtn" hidden><svg class="i" viewBox="0 0 16 16"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/><path d="M8 5.5v3M6.5 7h3"/></svg>Add note</button>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastAct" hidden></button></div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const doc = $('#doc'), page = $('#page'), margin = $('#margin'), scroller = $('#scroll'), leader = $('#leader');
+const mq = matchMedia('(max-width: 760px)');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const items = new Map();
+const queue = new Map();
+const sent = {};
+const batches = [];
+let active = null, noteSeq = 0, sending = false, agentOnline = false, removed = null, pvMode = 'use', loseFirst = false, sendMsg = '';
+const now = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const short = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
+const textOf = el => { const c = el.cloneNode(true); c.querySelectorAll('button,.delta,del').forEach(b => b.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
+const icon = {
+  up: '<svg class="i" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg>',
+  down: '<svg class="i" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>',
+  check: '<svg class="i" viewBox="0 0 16 16" style="width:14px;height:14px"><path d="M3 8.5l3 3 7-7"/></svg>',
+  alert: '<svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.5M8 11v.01"/></svg>',
+  edit: '<svg class="i" viewBox="0 0 16 16" style="width:14px;height:14px"><path d="M10.5 3l2.5 2.5L6 12.5H3.5V10z"/></svg>',
+  trash: '<svg class="i" viewBox="0 0 16 16" style="width:14px;height:14px"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"/></svg>',
+  copy: '<svg class="i" viewBox="0 0 16 16" style="width:14px;height:14px"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5h-1v-8h8v1"/></svg>',
+  note: '<svg class="i" viewBox="0 0 16 16"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/><path d="M8 5.5v3M6.5 7h3"/></svg>'
+};
+
+/* ---------- items ---------- */
+function reg(card) {
+  const it = { id: card.dataset.item, kind: card.dataset.kind, card, title: card.dataset.title, req: card.dataset.req === '1', target: null };
+  items.set(it.id, it);
+  card.querySelector('.nav').innerHTML = `<button class="icon-btn" data-act="prev" data-id="${it.id}" aria-label="Previous item">${icon.up}</button><button class="icon-btn" data-act="next" data-id="${it.id}" aria-label="Next item">${icon.down}</button>`;
+  const onEdit = () => { update(it); renderSide(); };
+  card.addEventListener('input', onEdit);
+  // Both text and radio edits emit input. Avoid rerendering the controls on blur.
+  card.addEventListener('focusin', () => { if (active !== it.id) setActive(it.id); });
+  card.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); const a = anchorOf(it); a && a.focus({ preventScroll: true }); }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); primary(it); }
+  });
+  if (window.ResizeObserver) ro.observe(card);
+  return it;
+}
+const anchorOf = it => doc.querySelector(`.bl-in[data-go="${it.id}"]`);
+const blockOf = it => { const a = anchorOf(it); return a && a.closest('section > [data-block], .doc > [data-block]'); };
+function ordered() {
+  return [...items.values()].filter(anchorOf).sort((a, b) => anchorOf(a).compareDocumentPosition(anchorOf(b)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+}
+function snap(it) {
+  const c = it.card, ta = c.querySelector('textarea');
+  if (it.kind === 'q') {
+    const r = c.querySelector('input[type=radio]:checked');
+    return { value: r ? r.value : '', label: r ? r.closest('.opt').querySelector('.opt-t').firstChild.textContent.trim() : '', note: ta.value.trim() };
+  }
+  return { note: ta.value.trim() };
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function state(it) {
+  const s = snap(it), q = queue.get(it.id), d = sent[it.id];
+  if (q) return same(q.snap, s) ? 'queued' : 'edited';
+  if (d && same(d.snap, s)) return d.state;
+  if (s.value || s.note) return d ? 'changed' : 'draft';
+  return 'open';
+}
+const ladder = { open: 'open', draft: 'open', changed: 'open', queued: 'queued', edited: 'queued', stored: 'stored', ack: 'ack', done: 'done' };
+const word = st => ({ open: 'Open', draft: 'Draft', changed: 'Changed since sent', queued: 'Queued', edited: 'Edited after queueing', stored: 'Saved on host', ack: 'Acknowledged', done: 'Addressed' }[st]);
+function answered(it) {
+  const q = queue.get(it.id), d = sent[it.id];
+  return !!((q && q.snap.value) || (d && d.snap.value));
+}
+function primaryLabel(it, st) {
+  const s = snap(it);
+  if (st === 'queued') return 'Queued';
+  if (st === 'edited') return 'Update queue';
+  if (['stored', 'ack', 'done'].includes(st)) return 'Sent';
+  if (st === 'changed') return 'Queue follow-up';
+  if (it.kind === 'q') return s.value || !s.note ? 'Queue answer' : 'Queue as comment';
+  return it.kind === 'agent' ? 'Queue reply' : 'Queue note';
+}
+function update(it) {
+  const st = state(it), s = snap(it), q = queue.get(it.id), d = sent[it.id];
+  $$(`[data-bl="${it.id}"], .bl-in[data-go="${it.id}"]`).forEach(b => b.dataset.s = ladder[st]);
+  const stEl = it.card.querySelector('.st'), btn = it.card.querySelector('[data-act=queue]'), rv = it.card.querySelector('[data-act=revert]');
+  let t = '', cls = '';
+  if (st === 'open') t = it.kind === 'q' ? (it.req ? 'Required · not answered' : 'Optional · not answered') : (it.kind === 'agent' ? 'No reply yet' : 'Empty note · write something to queue it');
+  else if (st === 'draft') t = it.kind === 'q' ? (s.value ? `Draft · “${s.label}” is not queued` : 'Note only · the decision stays open') : 'Draft · not queued';
+  else if (st === 'changed') t = `Changed since batch ${d.batch} · not queued`;
+  else if (st === 'queued') { t = q.followUp ? `Queued as a follow-up to ${q.followUp}` : 'Queued on this device'; cls = 'sv'; }
+  else if (st === 'edited') { t = it.kind === 'q' && q.snap.label !== s.label ? `Edited · the outbox still has “${q.snap.label || 'comment only'}”` : 'Edited · the outbox has the older text'; cls = 'ed'; }
+  else if (st === 'stored') { t = `Batch ${d.batch} · saved on host, waiting for agent`; cls = 'sv'; }
+  else if (st === 'ack') t = `Acknowledged by the agent at ${d.at}${it.kind === 'note' ? ' · still open' : ''}`;
+  else if (st === 'done') { t = `Addressed · ${d.reply}`; cls = 'ok'; }
+  stEl.textContent = t; stEl.className = 'st ' + cls;
+  const lbl = primaryLabel(it, st);
+  btn.innerHTML = lbl === 'Queued' || lbl === 'Sent' ? icon.check + lbl : lbl;
+  btn.disabled = st === 'open' || ['queued', 'stored', 'ack', 'done'].includes(st);
+  rv.hidden = st !== 'edited';
+  const list = ordered(), i = list.indexOf(it);
+  const pv = it.card.querySelector('[data-act=prev]'), nx = it.card.querySelector('[data-act=next]');
+  if (pv) { pv.disabled = i <= 0; nx.disabled = i < 0 || i >= list.length - 1; }
+}
+function primary(it) {
+  const st = state(it);
+  if (st === 'open' || ['queued', 'stored', 'ack', 'done'].includes(st)) return;
+  const had = queue.has(it.id);
+  queue.set(it.id, { id: it.id, kind: it.kind, title: it.title, snap: snap(it), followUp: sent[it.id] ? sent[it.id].batch : null, target: it.target });
+  if (removed && removed.id === it.id) removed = null;
+  refresh();
+  const obOpen = $('#outbox').classList.contains('open');
+  toast(had ? `${it.id} updated in the outbox. Still one entry.` : `${it.id} added to the outbox.`, obOpen ? '' : 'Open outbox', () => openOutbox(true));
+}
+function revert(it) {
+  const q = queue.get(it.id); if (!q) return;
+  if (it.kind === 'q') $$('input[type=radio]', it.card).forEach(r => r.checked = r.value === q.snap.value);
+  it.card.querySelector('textarea').value = q.snap.note;
+  refresh();
+}
+
+/* ---------- active item, leader, layout ---------- */
+function setActive(id, { scroll = false, focus = false } = {}) {
+  if (!items.has(id)) return;
+  active = id;
+  const it = items.get(id);
+  items.forEach(o => o.card.classList.toggle('is-active', o.id === id));
+  $$('.anc').forEach(m => m.classList.toggle('is-active', m.dataset.for === id));
+  $$('.blk-note').forEach(b => b.classList.toggle('is-active', b.dataset.note === id));
+  $$('.bl-in').forEach(b => b.classList.toggle('is-active', b.dataset.go === id));
+  renderRail();
+  layout();
+  if (scroll) reveal(mq.matches ? it.card : anchorOf(it));
+  if (focus) { const f = it.card.querySelector('input:checked') || it.card.querySelector('input, textarea'); f && f.focus({ preventScroll: true }); }
+}
+function reveal(el) {
+  if (!el) return;
+  const r = el.getBoundingClientRect(), sr = scroller.getBoundingClientRect();
+  if (r.top < sr.top + 70 || r.bottom > sr.bottom - 60) scroller.scrollTo({ top: scroller.scrollTop + r.top - sr.top - Math.min(sr.height * 0.26, 180), behavior: reduced ? 'auto' : 'smooth' });
+}
+function flash(id) {
+  const m = doc.querySelector(`.anc[data-for="${id}"]`) || doc.querySelector(`[data-note="${id}"]`) || doc.querySelector(`[data-picked="${id}"]`);
+  if (!m) return;
+  m.classList.remove('flash'); void m.offsetWidth; m.classList.add('flash');
+}
+function placeCards() {
+  const mobile = mq.matches;
+  ordered().forEach(it => {
+    if (mobile) {
+      let ref = blockOf(it);
+      if (!ref) return;
+      while (ref.nextElementSibling && ref.nextElementSibling.classList.contains('card')) ref = ref.nextElementSibling;
+      if (ref !== it.card) ref.after(it.card);
+      it.card.style.top = '';
+    } else if (it.card.parentElement !== margin) margin.appendChild(it.card);
+  });
+  if (!mobile) ordered().forEach(it => margin.appendChild(it.card));
+  layout();
+}
+let lastLeader = null;
+function layout() {
+  positionPins();
+  if (mq.matches) { leader.innerHTML = ''; lastLeader = null; return; }
+  const list = ordered(); if (!list.length) return;
+  const pr = page.getBoundingClientRect(), gap = 12;
+  const ideal = list.map(it => anchorOf(it).getBoundingClientRect().top - pr.top - 12);
+  const h = list.map(it => it.card.offsetHeight), pos = ideal.slice();
+  let k = list.findIndex(it => it.id === active); if (k < 0) k = 0;
+  for (let i = k + 1; i < list.length; i++) pos[i] = Math.max(ideal[i], pos[i - 1] + h[i - 1] + gap);
+  for (let i = k - 1; i >= 0; i--) pos[i] = Math.min(ideal[i], pos[i + 1] - h[i] - gap);
+  if (pos[0] < 16) { pos[0] = 16; for (let i = 1; i < list.length; i++) pos[i] = Math.max(pos[i], pos[i - 1] + h[i - 1] + gap); }
+  list.forEach((it, i) => it.card.style.top = pos[i] + 'px');
+  margin.style.minHeight = (pos[pos.length - 1] + h[h.length - 1] + 60) + 'px';
+  drawLeader();
+}
+function drawLeader() {
+  const it = items.get(active);
+  if (!it || mq.matches || !anchorOf(it)) { leader.innerHTML = ''; return; }
+  const pr = page.getBoundingClientRect(), a = anchorOf(it).getBoundingClientRect(), m = margin.getBoundingClientRect();
+  const ctop = parseFloat(it.card.style.top) || 0, cx = m.left - pr.left + 18, cy = ctop + 21;
+  const ax = a.right - pr.left + 1, ay = a.top - pr.top + a.height / 2, gx = Math.max(ax + 6, m.left - pr.left - 16);
+  leader.setAttribute('width', page.scrollWidth); leader.setAttribute('height', page.scrollHeight);
+  leader.style.width = page.scrollWidth + 'px'; leader.style.height = page.scrollHeight + 'px';
+  const d = `M${ax.toFixed(1)} ${ay.toFixed(1)} H${gx.toFixed(1)} L${(cx - 9).toFixed(1)} ${cy.toFixed(1)} H${cx.toFixed(1)}`;
+  leader.innerHTML = `<path d="${d}"/><circle cx="${cx}" cy="${cy}" r="2.4"/>`;
+  if (lastLeader !== active && !reduced) {
+    const p = leader.querySelector('path'), len = p.getTotalLength();
+    p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
+    p.getBoundingClientRect();
+    p.style.transition = 'stroke-dashoffset .38s cubic-bezier(.16,.84,.24,1)';
+    p.style.strokeDashoffset = 0;
+  }
+  lastLeader = active;
+}
+let raf = 0;
+const layoutSoon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(layout); };
+const ro = window.ResizeObserver ? new ResizeObserver(layoutSoon) : null;
+let wasMobile = mq.matches;
+addEventListener('resize', () => { if (mq.matches !== wasMobile) { wasMobile = mq.matches; placeCards(); } layoutSoon(); hideSel(); });
+
+/* ---------- rail, outbox, counts ---------- */
+function railRow(it) {
+  const st = state(it);
+  let sub;
+  if (it.kind === 'q') sub = (it.req ? 'Required · ' : 'Optional · ') + word(st);
+  else if (it.kind === 'agent') sub = 'Agent comment · ' + word(st);
+  else sub = (it.target && it.target.type === 'preview' ? 'Preview' : 'Text') + ' · ' + word(st);
+  return `<button class="row${active === it.id ? ' is-active' : ''}" data-act="goto" data-id="${it.id}"><span class="bl${it.kind === 'agent' ? ' agent' : ''}" data-bl="${it.id}" data-s="${ladder[st]}">${it.id}</span><span>${esc(it.title)}<small>${esc(sub)}</small></span></button>`;
+}
+function renderRail() {
+  const list = ordered();
+  $('#railQ').innerHTML = list.filter(i => i.kind === 'q').map(railRow).join('');
+  $('#railN').innerHTML = list.filter(i => i.kind !== 'q').map(railRow).join('') || '';
+}
+function entryRow(e) {
+  const it = items.get(e.id), st = it ? state(it) : 'queued';
+  let v = '';
+  if (e.kind === 'q') v = e.snap.value ? `<p class="v">Answer: <b>${esc(e.snap.label)}</b></p>` : `<p class="v">Comment only · the decision stays open</p>`;
+  if (e.kind === 'note' && e.target) v = `<p class="fu">${e.target.type === 'preview' ? 'Preview · ' + esc(e.target.loc) + (e.target.extra ? ' · ' + esc(e.target.extra) : '') : esc(e.target.loc)}</p>`;
+  const n = e.snap.note ? `<p class="n">“${esc(short(e.snap.note, 220))}”</p>` : '';
+  const fu = e.followUp ? `<p class="fu">Follow-up to batch ${e.followUp}</p>` : '';
+  const flag = st === 'edited' ? `<p class="flag">${icon.alert}Changed on the page after queueing. <button class="link" data-act="update" data-id="${e.id}">Update entry</button><button class="link" data-act="revert" data-id="${e.id}">Revert page</button></p>` : '';
+  return `<div class="qrow"><span class="bl${e.kind === 'agent' ? ' agent' : ''}" data-s="queued">${e.id}</span><p class="t" style="margin:0">${esc(e.title)}</p>${v}${n}${fu}${flag}<div class="acts"><button class="btn ghost sm" data-act="edit" data-id="${e.id}">${icon.edit}Edit</button><button class="btn ghost sm" data-act="remove" data-id="${e.id}">${icon.trash}Remove</button></div></div>`;
+}
+function level(b) {
+  const s = b.items.map(i => i.state);
+  if (s.every(x => x === 'done')) return 3;
+  if (s.every(x => x !== 'stored')) return 2;
+  return 1;
+}
+function receipt(b) {
+  const lv = level(b), open = b.items.filter(i => i.state !== 'done').length;
+  const steps = [['On this device', ''], ['Saved on host', ''], ['Acknowledged', 'k'], ['Addressed', 'g']];
+  const lad = steps.map((s, i) => `<li class="${i <= lv ? 'on ' + s[1] : ''}${i === lv ? ' now' : ''}">${s[0]}</li>`).join('');
+  const rows = b.items.map(i => {
+    const it = items.get(i.id);
+    const t = i.state === 'stored' ? 'Saved on host · waiting for agent' : i.state === 'ack' ? `Acknowledged ${i.at}${i.kind === 'note' || (i.kind === 'q' && !i.value) ? ' · still open' : ''}` : `Addressed · ${i.reply}`;
+    return `<li><span class="bl${i.kind === 'agent' ? ' agent' : ''}" data-s="${i.state}">${i.id}</span><span>${esc(it ? it.title : i.title)}</span><span class="ist${i.state === 'done' ? ' ok' : ''}">${esc(t)}</span></li>`;
+  }).join('');
+  const wait = lv === 1 ? `<div class="waitbox"><b>Waiting for agent.</b> The host keeps this batch until the agent reads it; closing this page loses nothing. To resume in the agent’s terminal:<div class="cmd"><code id="cmd-${b.id}">proofsheet resume feedback-delivery</code><button class="btn sm" data-act="copy" data-id="${b.id}">${icon.copy}Copy</button></div></div>` : '';
+  const acts = lv === 1 ? `<button class="btn sm sim-btn" data-act="pickup" data-id="${b.id}">Simulate agent pickup</button>` : (b.items.some(i => i.state === 'ack' && !i.replied) ? `<button class="btn sm sim-btn" data-act="reply" data-id="${b.id}">Simulate agent reply</button>` : '');
+  const status = lv === 1 ? `Saved on host ${b.at}` : lv === 2 ? `Acknowledged${open ? ` · ${open} not yet addressed` : ''}` : 'Addressed';
+  return `<article class="rcpt"><header><span class="bid">Batch ${b.id}</span><span class="rt">${status}</span></header>${b.retried ? `<p class="retry">The host’s first response was lost. The retry reused ID ${b.id} and the host returned this original receipt, so nothing was stored twice.</p>` : ''}<ol class="ladder" aria-label="Delivery progress">${lad}</ol><ul class="ritems">${rows}</ul>${wait}${acts ? `<div class="rc-act">${acts}</div>` : ''}</article>`;
+}
+function hasUnqueuedChanges() {
+  return [...queue.keys()].some(id=>items.has(id) && state(items.get(id))==='edited');
+}
+function renderOutbox() {
+  const q1 = items.get('Q1');
+  const reqOpen = [...items.values()].filter(i => i.req && !answered(i));
+  let h = '';
+  reqOpen.forEach(i => { h += `<div class="reqbox">${icon.alert}<div><b>${i.id} is required and still open.</b> You can send the rest now; ${i.id} stays open for a later batch. <button class="link" data-act="edit" data-id="${i.id}">Answer ${i.id}</button></div></div>`; });
+  h += `<h3><span>Queued on this device</span><span>${queue.size}</span></h3>`;
+  if (removed) h += `<div class="undo"><span>Removed ${removed.id} from the outbox. Its text is still on the page.</span><button class="link" data-act="undo">Undo</button></div>`;
+  h += queue.size ? [...queue.values()].map(entryRow).join('') : `<p class="empty">Nothing queued. Answer a decision or write a note, then queue it here.</p>`;
+  h += `<label class="simopt"><input type="checkbox" id="loseResp"${loseFirst ? ' checked' : ''}> Simulation: lose the host’s first response</label>`;
+  if (sending) h += `<p class="sending" role="status">${esc(sendMsg)}</p>`;
+  if (batches.length) h += `<h3><span>Sent</span><span>${batches.length}</span></h3>` + batches.map(receipt).join('');
+  const body = $('#obBody'), keep = body.scrollTop;
+  body.innerHTML = h; body.scrollTop = keep;
+  const n = queue.size;
+  $('#obSum').textContent = sending ? 'Sending…' : n ? `${n} item${n > 1 ? 's' : ''} · removed from this device only after the host confirms` : 'Nothing to send';
+  const sb = $('#sendBtn');
+  sb.disabled = !n || sending || hasUnqueuedChanges();
+  if (hasUnqueuedChanges()) $('#obSum').textContent = 'Update or revert edited entries before sending.';
+  sb.textContent = sending ? 'Sending…' : n ? `Send ${n} item${n > 1 ? 's' : ''} to host` : 'Send to host';
+}
+function renderCounts() {
+  const n = queue.size;
+  [$('#obCount'), $('#dockCount')].forEach(c => { c.textContent = n; c.toggleAttribute('data-zero', !n); });
+  $('#obBtn').setAttribute('aria-label', `Outbox, ${n} queued`);
+  const reqOpen = [...items.values()].filter(i => i.req && !answered(i)).map(i => i.id);
+  const waiting = batches.filter(b => level(b) === 1).length;
+  $('#dockTxt').innerHTML = `<b>${agentOnline ? 'Agent connected' : 'Agent offline'}</b> · ${reqOpen.length ? reqOpen.join(', ') + ' required · ' : ''}${n} queued${waiting ? ` · ${waiting} waiting` : ''}`;
+}
+function renderSide() { renderRail(); renderOutbox(); renderCounts(); }
+function refresh() { items.forEach(update); renderSide(); layoutSoon(); }
+
+/* ---------- send, receipts, simulated agent ---------- */
+function send() {
+  if (!queue.size || sending || hasUnqueuedChanges()) return;
+  sending = true; document.body.inert = true;
+  const id = String(193 + batches.length).padStart(4, '0');
+  const entries = [...queue.values()].map(e => ({ ...e, snap: { ...e.snap } }));
+  sendMsg = `Sending batch ${id} to the host…`;
+  renderOutbox();
+  const finish = retried => {
+    const b = { id, at: now(), retried, items: entries.map(e => ({ id: e.id, kind: e.kind, title: e.title, value: e.snap.value || '', state: 'stored' })) };
+    batches.unshift(b);
+    entries.forEach(e => { sent[e.id] = { batch: id, snap: e.snap, state: 'stored' }; });
+    queue.clear(); removed = null; sending = false; document.body.inert = false;
+    refresh();
+    toast(`Batch ${id} saved on host · waiting for agent.`, 'View receipt', () => openOutbox(true));
+  };
+  setTimeout(() => {
+    if (loseFirst) {
+      sendMsg = `No response from the host after 8 s. Retrying batch ${id} with the same ID…`;
+      renderOutbox();
+      setTimeout(() => finish(true), 1100);
+    } else finish(false);
+  }, 650);
+}
+const replies = { Q1: { retry: 'R4 §1 retries with the same batch ID.', wait: 'R4 §1 disables Send until the agent connects.' }, Q2: { item: 'R4 acknowledges each item by ID.', batch: 'R4 uses one acknowledgement per batch.' } };
+function pickup(bid) {
+  const b = batches.find(x => x.id === bid); if (!b) return;
+  agentOnline = true; renderPresence();
+  const t = now();
+  b.items.forEach(i => { if (i.state === 'stored') { i.state = 'ack'; i.at = t; if (sent[i.id] && sent[i.id].batch === b.id) { sent[i.id].state = 'ack'; sent[i.id].at = t; } } });
+  refresh();
+  toast(`Agent picked up batch ${b.id} and acknowledged ${b.items.length} item${b.items.length > 1 ? 's' : ''}.`);
+}
+function reply(bid) {
+  const b = batches.find(x => x.id === bid); if (!b) return;
+  let closed = 0;
+  b.items.forEach(i => {
+    if (i.state !== 'ack') return;
+    i.replied = true;
+    let r = null;
+    if (i.kind === 'q' && i.value) r = replies[i.id] ? replies[i.id][i.value] : 'Applied.';
+    if (i.kind === 'agent') r = 'Kept “stored”; no alias added.';
+    if (r) { i.state = 'done'; i.reply = r; closed++; if (sent[i.id] && sent[i.id].batch === b.id) { sent[i.id].state = 'done'; sent[i.id].reply = r; } }
+  });
+  refresh();
+  const open = b.items.filter(i => i.state !== 'done').length;
+  toast(`Agent addressed ${closed} item${closed === 1 ? '' : 's'}${open ? `; ${open} still open` : ''}.`);
+}
+function renderPresence() {
+  $('#agentDot').className = 'dot ' + (agentOnline ? 'ok' : 'off');
+  $('#agentLbl').textContent = agentOnline ? 'connected' : 'offline since 09:14';
+  renderCounts();
+}
+
+/* ---------- notes: text selection, paragraph, preview element ---------- */
+function balloonBtn(id) {
+  const b = document.createElement('button');
+  b.className = 'bl bl-in'; b.dataset.go = id; b.dataset.act = 'goto'; b.dataset.id = id; b.dataset.s = 'open';
+  b.setAttribute('aria-label', `Open note ${id}`); b.textContent = id;
+  return b;
+}
+function sectionLabel(el) {
+  const s = el.closest('section');
+  if (!s) return 'Overview';
+  const h = s.querySelector('h2');
+  return h ? textOf(h).replace(/^(§\d)/, '$1 ') : 'Overview';
+}
+function createNote(id, t) {
+  const card = document.createElement('section');
+  card.className = 'card'; card.dataset.item = id; card.dataset.kind = 'note';
+  card.dataset.title = t.type === 'preview' ? t.label : `“${short(t.quote, 44)}”`;
+  card.setAttribute('aria-label', `Note ${id}`);
+  const q = t.type === 'preview'
+    ? `<span class="pv-t">${esc(t.label)}</span>${t.quote ? `<span class="pv-q">“${esc(short(t.quote, 160))}”</span>` : ''}`
+    : `${t.before ? '…' + esc(t.before) : ''}<mark>${esc(short(t.quote, 240))}</mark>${t.after ? esc(t.after) + '…' : ''}`;
+  card.innerHTML = `<header class="card-h"><button class="bl" data-bl="${id}" data-act="passage" data-id="${id}" aria-label="Show the target of ${id}">${id}</button><span class="card-k">${t.type === 'preview' ? 'Note on a preview element' : t.type === 'block' ? 'Note on a paragraph' : 'Note on selected text'}</span><span class="nav"></span></header>
+<div class="q">${q}</div>
+<p class="loc"><span>R3 · ${esc(t.loc)}${t.extra ? ' · ' + esc(t.extra) : ''}</span><button class="link" data-act="passage" data-id="${id}">Show target</button></p>
+<label class="fl" for="ta-${id}">Your note</label>
+<textarea id="ta-${id}" rows="3" placeholder="What should change here?"></textarea>
+<footer class="card-f"><p class="st" aria-live="polite"></p><button class="btn ghost sm" data-act="discard" data-id="${id}">Discard</button><button class="btn ghost sm" data-act="revert" data-id="${id}" hidden>Revert</button><button class="btn mk sm" data-act="queue" data-id="${id}">Queue note</button></footer>`;
+  margin.appendChild(card);
+  const it = reg(card); it.target = t;
+  placeCards(); refresh(); setActive(id, { scroll: true });
+  card.querySelector('textarea').focus({ preventScroll: true });
+}
+const selBtn = $('#selBtn');
+let pending = null, selT = 0;
+function hideSel() { selBtn.hidden = true; pending = null; }
+function checkSel() {
+  const s = getSelection();
+  if (!s.rangeCount || s.isCollapsed) return hideSel();
+  const r = s.getRangeAt(0), c = r.commonAncestorContainer, el = c.nodeType === 1 ? c : c.parentElement;
+  if (!el || !doc.contains(el) || el.closest('.card, .pv, button, .orient, .byline, h1, h2, thead')) return hideSel();
+  if (!el.closest('[data-block]')) return hideSel();
+  if (r.toString().trim().length < 2) return hideSel();
+  pending = r.cloneRange();
+  const rects = r.getClientRects(), last = rects[rects.length - 1] || r.getBoundingClientRect();
+  selBtn.style.left = Math.max(8, Math.min(innerWidth - 120, last.right - 40)) + 'px';
+  selBtn.style.top = Math.min(innerHeight - 90, last.bottom + 8) + 'px';
+  selBtn.hidden = false;
+}
+document.addEventListener('selectionchange', () => { clearTimeout(selT); selT = setTimeout(checkSel, 140); });
+selBtn.addEventListener('mousedown', e => e.preventDefault());
+selBtn.addEventListener('click', () => { const r = pending; hideSel(); if (r) annotateRange(r); getSelection().removeAllRanges(); });
+scroller.addEventListener('scroll', () => { if (!selBtn.hidden) checkSel(); trackSection(); }, { passive: true });
+function annotateRange(r) {
+  const id = 'N' + (++noteSeq);
+  const quote = r.toString().replace(/\s+/g, ' ').trim();
+  const c = r.commonAncestorContainer, el = c.nodeType === 1 ? c : c.parentElement;
+  const ctx = el.closest('.tx, p, dd, td, li') || el.closest('[data-block]');
+  const full = textOf(ctx), i = full.indexOf(quote);
+  const before = i > 0 ? full.slice(Math.max(0, i - 56), i) : '';
+  const after = i >= 0 ? full.slice(i + quote.length, i + quote.length + 56) : '';
+  const m = document.createElement('mark'); m.className = 'anc'; m.dataset.for = id;
+  try { r.surroundContents(m); } catch (_) { m.appendChild(r.extractContents()); r.insertNode(m); }
+  m.after(balloonBtn(id));
+  createNote(id, { type: 'text', quote, before, after, loc: sectionLabel(m) });
+}
+function annotateBlock(block) {
+  const id = 'N' + (++noteSeq);
+  const quote = textOf(block);
+  block.classList.add('blk-note'); block.dataset.note = id;
+  const target = block.matches('table') ? block.querySelector('tbody tr:last-child td:last-child') : block.matches('dl') ? block.querySelector('.sr:last-child dd') : block;
+  target.appendChild(balloonBtn(id));
+  createNote(id, { type: 'block', quote: short(quote, 150), before: '', after: '', loc: sectionLabel(block) });
+}
+$$('.doc [data-block]').forEach(b => {
+  if (b.id === 'pv' || b.classList.contains('diff')) return;
+  const g = document.createElement('button');
+  g.className = 'gut'; g.type = 'button'; g.setAttribute('aria-label', 'Add a note on this paragraph'); g.innerHTML = icon.note;
+  g.addEventListener('click', () => annotateBlock(b));
+  b.appendChild(g);
+});
+
+/* preview: Use vs Mark */
+const pv = $('#pv'), stage = $('#pvStage'), pins = $('#pvPins');
+function setPvMode(mode) {
+  pvMode = mode;
+  $$('[data-pvmode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pvmode === mode)));
+  pv.classList.toggle('marking', mode === 'mark');
+  $('#pvFoot').textContent = mode === 'mark' ? 'Mark mode · click an element to note it. Nothing in the preview is activated.' : 'Use mode · the preview behaves as the agent built it.';
+  $$('.pv-hover').forEach(e => e.classList.remove('pv-hover'));
+}
+$$('[data-pvmode]').forEach(b => b.addEventListener('click', () => setPvMode(b.dataset.pvmode)));
+stage.addEventListener('mouseover', e => {
+  if (pvMode !== 'mark') return;
+  $$('.pv-hover').forEach(x => x.classList.remove('pv-hover'));
+  const el = e.target.closest('[data-pv]'); el && el.classList.add('pv-hover');
+});
+stage.addEventListener('mouseleave', () => $$('.pv-hover').forEach(x => x.classList.remove('pv-hover')));
+stage.addEventListener('click', e => {
+  if (e.target.closest('.pv-pins')) return;
+  if (pvMode === 'mark') {
+    e.preventDefault(); e.stopPropagation();
+    const el = e.target.closest('[data-pv]'); if (!el) return;
+    if (el.dataset.picked) { setActive(el.dataset.picked, { scroll: true, focus: true }); return; }
+    pickPreview(el); return;
+  }
+  const a = e.target.closest('[data-pvact]'); if (!a) return;
+  const scrim = $('#agScrim');
+  if (a.dataset.pvact === 'open') { scrim.hidden = false; resetDialog(); }
+  if (a.dataset.pvact === 'close') scrim.hidden = true;
+  if (a.dataset.pvact === 'save') {
+    $('#agT').textContent = 'Saved on this computer';
+    $('#agMsg').textContent = 'Batch 0193 is stored. Your agent will pick it up when it reconnects.';
+    $('#agSub').textContent = '';
+    $('#agAct').innerHTML = '<button type="button" class="p" data-pv="Button “Done”" data-pvact="close">Done</button>';
+  }
+  layoutSoon();
+}, true);
+function resetDialog() {
+  $('#agT').textContent = 'Your agent is offline';
+  $('#agMsg').textContent = 'Proofsheet will save 3 items on this computer. Your agent receives them when it reconnects.';
+  $('#agSub').textContent = 'You can keep reviewing while you wait.';
+  $('#agAct').innerHTML = '<button type="button" data-pv="Button “Keep editing”" data-pvact="close">Keep editing</button><button type="button" class="p" data-pv="Button “Save and send”" data-pvact="save">Save and send</button>';
+}
+const pinFor = new Map();
+function pickPreview(el) {
+  const id = 'N' + (++noteSeq);
+  el.classList.remove('pv-hover'); el.classList.add('pv-picked'); el.dataset.picked = id;
+  const pin = balloonBtn(id); pins.appendChild(pin); pinFor.set(id, el);
+  const open = !$('#agScrim').hidden;
+  let txt = el.matches('[data-pv="Dialog"], .ag-body, .ag-bar') ? '' : textOf(el);
+  if (txt && el.dataset.pv.includes(txt)) txt = '';
+  createNote(id, { type: 'preview', label: el.dataset.pv, quote: txt, loc: '§4 offline-send-dialog.html', extra: open ? 'dialog open' : 'dialog closed' });
+}
+function positionPins() {
+  const sr = stage.getBoundingClientRect();
+  pinFor.forEach((el, id) => {
+    const pin = pins.querySelector(`[data-go="${id}"]`); if (!pin) return;
+    const r = el.getBoundingClientRect(), visible = r.width > 0 && el.isConnected;
+    pin.hidden = !visible;
+    pin.style.left = Math.max(2, Math.min(sr.width - 30, r.right - sr.left - 14)) + 'px';
+    pin.style.top = Math.max(2, r.top - sr.top - 10) + 'px';
+  });
+}
+function discard(id, btn) {
+  const it = items.get(id); if (!it) return;
+  const ta = it.card.querySelector('textarea');
+  if ((ta.value.trim() || queue.has(id)) && btn.dataset.confirm !== '1') {
+    btn.dataset.confirm = '1'; btn.textContent = queue.has(id) ? 'Discard and unqueue?' : 'Discard text?';
+    setTimeout(() => { btn.dataset.confirm = ''; btn.textContent = 'Discard'; }, 3500);
+    return;
+  }
+  queue.delete(id);
+  const m = doc.querySelector(`.anc[data-for="${id}"]`); if (m) m.replaceWith(...m.childNodes);
+  const blk = doc.querySelector(`[data-note="${id}"]`); if (blk) { blk.classList.remove('blk-note', 'is-active'); delete blk.dataset.note; }
+  const el = pinFor.get(id); if (el) { el.classList.remove('pv-picked'); delete el.dataset.picked; pinFor.delete(id); }
+  const a = anchorOf(it); a && a.remove();
+  if (ro) ro.unobserve(it.card);
+  it.card.remove(); items.delete(id);
+  if (active === id) active = (ordered()[0] || {}).id || null;
+  refresh(); if (active) setActive(active);
+  toast(`Note ${id} discarded.`);
+}
+
+/* ---------- outbox open/close, contents drawer ---------- */
+function openOutbox(force) {
+  const ob = $('#outbox'), open = force === undefined ? !ob.classList.contains('open') : force;
+  ob.classList.toggle('open', open);
+  $$('[data-act=outbox][aria-controls]').forEach(b => b.setAttribute('aria-expanded', String(open)));
+  $('#obBtn').setAttribute('aria-expanded', String(open));
+  if (open) { renderOutbox(); setTimeout(() => $('#obTitle').focus({ preventScroll: true }), 30); }
+}
+function toggleToc(force) {
+  const r = $('#rail'), open = force === undefined ? !r.classList.contains('open') : force;
+  r.classList.toggle('open', open); $('#scrim').classList.toggle('on', open);
+  $('#tocBtn').setAttribute('aria-expanded', String(open));
+}
+const drawerMode = () => matchMedia('(max-width: 1100px)').matches;
+function gotoItem(id, focus) {
+  if (drawerMode()) toggleToc(false);
+  if ($('#outbox').classList.contains('open')) openOutbox(false);
+  setActive(id, { scroll: true, focus });
+  flash(id);
+}
+function gotoSection(sec) {
+  if (drawerMode()) toggleToc(false);
+  const el = document.getElementById(sec); if (!el) return;
+  const sr = scroller.getBoundingClientRect(), r = el.getBoundingClientRect();
+  scroller.scrollTo({ top: scroller.scrollTop + r.top - sr.top - 18, behavior: reduced ? 'auto' : 'smooth' });
+}
+let secRaf = 0;
+function trackSection() {
+  cancelAnimationFrame(secRaf);
+  secRaf = requestAnimationFrame(() => {
+    const top = scroller.getBoundingClientRect().top + 120;
+    let cur = 'top';
+    ['s1', 's2', 's3', 's4', 's5'].forEach(s => { if (document.getElementById(s).getBoundingClientRect().top < top) cur = s; });
+    $$('#toc .row').forEach(b => b.classList.toggle('is-active', b.dataset.sec === cur));
+  });
+}
+
+/* ---------- toast ---------- */
+let toastT = 0;
+function toast(msg, label, fn) {
+  const t = $('#toast'), a = $('#toastAct');
+  $('#toastMsg').textContent = msg;
+  a.hidden = !label; a.textContent = label || ''; a.onclick = () => { t.classList.remove('show'); fn && fn(); };
+  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 4200);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const id = t.dataset.id, it = id && items.get(id);
+  switch (t.dataset.act) {
+    case 'goto': gotoItem(id, false); break;
+    case 'passage': setActive(id); reveal(anchorOf(it)); flash(id); break;
+    case 'prev': case 'next': {
+      const list = ordered(), i = list.findIndex(x => x.id === id), n = list[i + (t.dataset.act === 'next' ? 1 : -1)];
+      if (n) { setActive(n.id, { scroll: true }); const nb = n.card.querySelector(`[data-act=${t.dataset.act}]`); (nb && !nb.disabled ? nb : n.card.querySelector('.bl')).focus({ preventScroll: true }); }
+      break;
+    }
+    case 'queue': case 'update': it && primary(it); break;
+    case 'revert': it && revert(it); break;
+    case 'edit': gotoItem(id, true); break;
+    case 'remove': removed = queue.get(id); queue.delete(id); refresh(); break;
+    case 'undo': if (removed) { queue.set(removed.id, removed); removed = null; refresh(); } break;
+    case 'send': send(); break;
+    case 'pickup': pickup(id); break;
+    case 'reply': reply(id); break;
+    case 'discard': discard(id, t); break;
+    case 'outbox': openOutbox(); break;
+    case 'toc': toggleToc(); break;
+    case 'sec': gotoSection(t.dataset.sec); break;
+    case 'copy': {
+      const code = document.getElementById('cmd-' + id), txt = code.textContent;
+      const ok = () => toast('Resume command copied.');
+      const fallback = () => { const s = getSelection(), r = document.createRange(); r.selectNodeContents(code); s.removeAllRanges(); s.addRange(r); toast('Command selected. Press ⌘C or Ctrl+C to copy.'); };
+      try { navigator.clipboard.writeText(txt).then(ok, fallback); } catch (_) { fallback(); }
+      break;
+    }
+  }
+});
+document.addEventListener('change', e => { if (e.target.id === 'loseResp') loseFirst = e.target.checked; if (e.target.id === 'chg') { doc.classList.toggle('show-changes', e.target.checked); layoutSoon(); } });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if ($('#rail').classList.contains('open')) { toggleToc(false); $('#tocBtn').focus(); return; }
+    if ($('#outbox').classList.contains('open') && $('#outbox').contains(document.activeElement)) { openOutbox(false); $('#obBtn').focus(); return; }
+    if (!selBtn.hidden) hideSel();
+  }
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (['input', 'textarea', 'select'].includes(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'j' || e.key === 'k') {
+    const list = ordered(), i = list.findIndex(x => x.id === active), n = list[i + (e.key === 'j' ? 1 : -1)];
+    if (n) { e.preventDefault(); setActive(n.id, { scroll: true }); }
+  }
+});
+
+/* ---------- start ---------- */
+$$('.margin .card').forEach(reg);
+if (ro) ro.observe(doc);
+placeCards();
+refresh();
+setActive('Q1');
+trackSection();
+const ready = () => { layout(); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('boot'))); };
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(ready); else ready();
+})();
+</script>
+</body>
+</html>

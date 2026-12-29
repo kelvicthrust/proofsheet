@@ -1,0 +1,148 @@
+{
+  "serviceId": "storeAlpha",
+  "review": "example7",
+  "epoch": 1,
+  "revision": 1,
+  "head": 1,
+  "digest": "a4c2e154d8ecb87b9f765844605daf0bc7c350ee4c960808b2c298de19f8a8f4",
+  "version": 2,
+  "closed": "open",
+  "packet": {
+    "schemaVersion": 1,
+    "key": "retention",
+    "project": "Harbor",
+    "title": "History policy",
+    "summary": "Decide what remains accessible.",
+    "outcome": "Choose a policy and inspect its confirmation.",
+    "changes": [],
+    "documents": [
+      {
+        "id": "policy",
+        "title": "History",
+        "blocks": [
+          {
+            "id": "history",
+            "kind": "prose",
+            "markdown": "Keep previous revisions available during review."
+          },
+          {
+            "id": "demo",
+            "kind": "preview",
+            "title": "Confirmation dialog",
+            "asset": "html",
+            "resources": []
+          }
+        ],
+        "sources": []
+      }
+    ],
+    "questions": [
+      {
+        "id": "Q7",
+        "kind": "single",
+        "prompt": "Keep revision history?",
+        "why": "Earlier decisions need evidence.",
+        "context": "history",
+        "required": true,
+        "options": [
+          {
+            "value": "keep",
+            "label": "Keep history",
+            "consequence": "Earlier versions remain readable."
+          },
+          {
+            "value": "latest",
+            "label": "Latest only",
+            "consequence": "Older evidence is unavailable."
+          }
+        ],
+        "recommend": "keep",
+        "custom": true
+      },
+      {
+        "id": "approve",
+        "kind": "approval",
+        "prompt": "Accept this policy?",
+        "why": "Freeze the reviewed scope.",
+        "context": "history",
+        "required": false,
+        "scope": "policy",
+        "covers": [
+          "policy"
+        ],
+        "requires": [
+          "Q7"
+        ]
+      }
+    ],
+    "assets": [
+      {
+        "id": "html",
+        "path": "asset/html",
+        "mediaType": "text/html"
+      }
+    ],
+    "sources": []
+  },
+  "questions": [
+    {
+      "id": "Q7",
+      "state": "answered",
+      "version": 1,
+      "answer": {
+        "itemId": "A7",
+        "batchId": "B7",
+        "revision": 1,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "keep"
+          ]
+        },
+        "note": "Show the last five revisions.",
+        "status": "answered",
+        "itemVersion": 3
+      }
+    },
+    {
+      "id": "approve",
+      "state": "open",
+      "version": 0
+    }
+  ],
+  "openItems": [
+    {
+      "id": "N7",
+      "kind": "annotation",
+      "revision": 1,
+      "batchId": "B7",
+      "status": "acknowledged",
+      "version": 2
+    },
+    {
+      "id": "M7",
+      "kind": "message",
+      "revision": 1,
+      "batchId": "B7",
+      "status": "received",
+      "version": 1
+    }
+  ],
+  "approvals": [],
+  "cursor": 5,
+  "readSeq": 2,
+  "unreadCount": 1,
+  "presence": {
+    "listener": "absent",
+    "heartbeat": null,
+    "browsers": 1
+  },
+  "blobs": {
+    "html": "4095829e32e09d4d68bf3b9e5bb3be856528ea5c8ec4ec241861f4ece259b080"
+  },
+  "issues": [],
+  "recontact": {
+    "mode": "copy",
+    "state": "idle"
+  }
+}

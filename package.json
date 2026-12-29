@@ -1,0 +1,72 @@
+{
+  "name": "proofsheet-cli",
+  "version": "0.1.0",
+  "description": "Private, host-local browser review tool for one reviewer and local coding agents.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=26.15 <27"
+  },
+  "bin": {
+    "proofsheet": "./dist/cli/src/index.js"
+  },
+  "files": [
+    "dist",
+    "skills/proofsheet",
+    "examples/field-guide",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "keywords": [
+    "ai-agents",
+    "code-review",
+    "html-review",
+    "annotations",
+    "claude-code",
+    "codex",
+    "cli"
+  ],
+  "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "typecheck": "pnpm generate && tsc --noEmit",
+    "build": "pnpm generate && tsc -p tsconfig.build.json && node scripts/build.mjs",
+    "pack:cli": "rm -rf release-artifacts && mkdir -p release-artifacts && npm pack --pack-destination release-artifacts",
+    "test:cli-package": "node scripts/test-cli-package.ts",
+    "lint": "eslint packages tests scripts",
+    "format:check": "prettier --check packages tests scripts package.json tsconfig*.json",
+    "test": "pnpm generate && node --test --test-concurrency=2 tests/*.test.ts",
+    "test:browser": "playwright test",
+    "proofsheet": "node packages/cli/src/index.ts"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "canonicalize": "2.1.0",
+    "parse5": "8",
+    "postcss": "8",
+    "postcss-value-parser": "4",
+    "sharp": "0.34"
+  },
+  "devDependencies": {
+    "@eslint/js": "10",
+    "@excalidraw/excalidraw": "0.18.1",
+    "@excalidraw/mermaid-to-excalidraw": "3.6.0",
+    "@playwright/test": "1.64.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.2",
+    "@types/react-dom": "19.2",
+    "eslint": "10",
+    "idb": "8.0.3",
+    "mermaid": "11.17.2",
+    "prettier": "3",
+    "react": "19.2",
+    "react-dom": "19.2",
+    "react-router": "7",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vite": "8.4.5"
+  }
+}

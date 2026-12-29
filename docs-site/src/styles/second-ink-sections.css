@@ -1,0 +1,464 @@
+/* ===================================================================== */
+/* SECTION 2 MARKUP STAGE & BOARD, WORKFLOW & LAVISH SECTIONS            */
+/* ===================================================================== */
+
+/* Section 2: both rows share one column axis (stacked copy left, artifact right) */
+.si-mark-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+}
+.si-mark-row-board {
+  margin-top: 48px;
+  padding-top: 48px;
+  border-top: 1px solid var(--si-rule-strong);
+}
+.si-mark-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.si-mark-copy h3 {
+  font-family: var(--si-font-display) !important;
+  font-weight: 500 !important;
+  font-size: 1.55rem !important;
+  line-height: 1.2 !important;
+  margin: 0 !important;
+  color: var(--si-ink);
+}
+.si-mark-row-board p {
+  margin: 0 !important;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--si-muted);
+  text-wrap: pretty;
+}
+
+/* One 808-unit plane at true relative scale: the 500-unit dialog, and the
+   330-unit note starting at unit 478. The 22-unit overlap covers only backdrop
+   and dialog padding; the marked Submit button ends at unit 465. */
+.si-markup-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 478fr) minmax(0, 22fr) minmax(0, 308fr);
+  align-items: start;
+  width: 100%;
+  max-width: 808px;
+}
+.si-markup-dialog {
+  grid-area: 1 / 1 / 2 / 3;
+}
+.si-markup-dialog .si-fig-cap {
+  /* Stay clear of the note, which hangs below the dialog. */
+  max-width: calc(95.6% - 16px);
+}
+.si-markup-note {
+  grid-area: 1 / 2 / 2 / 4;
+  position: relative;
+  z-index: 1;
+  /* 190 units down, as a share of the note's own 330-unit track. */
+  margin-top: 57.6%;
+}
+.si-capture-box.si-capture-note {
+  border: 1.5px dashed var(--si-you-ink);
+  border-radius: 15px;
+  box-shadow: var(--si-shadow);
+}
+
+.si-wb-fig {
+  margin: 0;
+  padding: 28px;
+  min-width: 0;
+}
+.si-wb-svg {
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+  display: block;
+  margin-inline: auto;
+}
+.si-illus-cap {
+  margin-top: 16px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--si-muted);
+  text-align: center;
+}
+.wb-box-agent {
+  fill: var(--si-ground);
+  stroke: var(--si-agent-ink);
+  stroke-width: 1.5;
+}
+.wb-line-agent {
+  stroke: var(--si-agent-ink);
+  stroke-width: 1.5;
+}
+.wb-box-you {
+  fill: var(--si-you-wash);
+  stroke: var(--si-you-ink);
+  stroke-width: 1.75;
+  stroke-dasharray: 5 3;
+}
+.wb-txt {
+  fill: var(--si-ink);
+  font-family: var(--si-font-body);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.wb-sub {
+  fill: var(--si-you-ink);
+  font-family: var(--si-font-mono);
+  font-size: 10.5px;
+}
+.wb-tag-bg {
+  fill: var(--si-you-btn-bg);
+}
+.wb-tag-txt {
+  fill: var(--si-you-btn-text);
+  font-family: var(--si-font-body);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.si-band-workflow {
+  background: var(--si-ground);
+}
+.si-band-lavish {
+  background: var(--si-sheet);
+}
+.si-band-cta {
+  background: var(--si-ground);
+}
+.si-cta-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+  max-width: 60ch;
+  margin-inline: auto;
+}
+.si-cta-panel .si-band-summary {
+  text-wrap: balance;
+}
+.si-cta-code {
+  width: fit-content;
+  max-width: 100%;
+  margin: 4px 0 !important;
+}
+.si-cta-row-center {
+  justify-content: center;
+  margin-top: 4px;
+}
+
+/* Compact 3-step "How to use it" + direct CLI beside chat transcript */
+.si-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+  align-items: start;
+}
+.si-step-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.si-step-block {
+  padding-top: 16px;
+  border-top: 1px solid var(--si-rule-strong);
+  min-width: 0;
+}
+.si-step-direct {
+  border-top-style: dashed;
+  border-top-color: var(--si-rule-strong);
+}
+.si-step-direct .si-code {
+  margin-top: 10px !important;
+}
+.si-step-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.si-step-num {
+  font: 600 12.5px/1 var(--si-font-mono);
+  color: var(--si-you-ink);
+  font-variant-numeric: tabular-nums;
+}
+.si-step-head h3 {
+  font-family: var(--si-font-display) !important;
+  font-weight: 500 !important;
+  font-size: 1.32rem !important;
+  line-height: 1.2 !important;
+  margin: 0 !important;
+  color: var(--si-ink);
+}
+.si-step-copy {
+  margin: 0 !important;
+  font-size: 15px;
+  line-height: 1.54;
+  color: var(--si-muted);
+}
+.si-step-note {
+  margin: 8px 0 0 !important;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--si-muted);
+}
+.si-code {
+  margin: 0 !important;
+  max-width: 100%;
+  padding: 13px 16px !important;
+  background: var(--si-code-bg) !important;
+  color: var(--si-code-fg) !important;
+  border: 1px solid var(--si-rule) !important;
+  border-radius: 8px !important;
+  font: 13.5px/1.55 var(--si-font-mono) !important;
+  overflow-x: auto;
+}
+.si-code code {
+  background: transparent !important;
+  color: inherit !important;
+  padding: 0 !important;
+}
+
+/* Realistic agent chat transcript card */
+.si-chat-card {
+  align-self: start;
+  overflow: hidden;
+  min-width: 0;
+}
+.si-chat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  background: var(--si-band-alt);
+  border-bottom: 1px solid var(--si-rule);
+  font-size: 13px;
+  color: var(--si-muted);
+}
+.si-chat-bar strong {
+  color: var(--si-ink);
+  font-weight: 600;
+}
+.si-chat-stream {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.si-chat-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.si-chat-who {
+  font: 600 11.5px/1.2 var(--si-font-mono);
+  color: var(--si-muted);
+}
+.si-chat-who-you {
+  color: var(--si-you-ink);
+}
+.si-chat-who-agent {
+  color: var(--si-agent-ink);
+}
+.si-chat-msg {
+  margin: 0 !important;
+  padding: 10px 13px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.48;
+  color: var(--si-ink);
+  background: var(--si-ground);
+  border: 1px solid var(--si-rule);
+}
+.si-chat-msg-you {
+  background: var(--si-you-wash);
+  border-color: var(--si-rule);
+}
+.si-chat-url {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--si-sheet);
+  border: 1px solid var(--si-rule);
+  color: var(--si-you-ink);
+  font: 500 12px/1.4 var(--si-font-mono);
+  word-break: break-all;
+}
+.si-chat-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 12px/1.3 var(--si-font-body);
+  color: var(--si-saved-ink);
+  padding: 2px 0;
+}
+.si-chat-divider::before,
+.si-chat-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--si-rule);
+}
+
+.si-home :is(.si-step-note, .si-step-copy, .si-band-summary) a {
+  color: var(--si-you-ink);
+}
+
+/* Lavish alternative 2x2 card grid; equal rows whatever the copy length */
+.si-compare-grid {
+  list-style: none;
+  margin: 0 0 48px !important;
+  padding: 0 !important;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 20px;
+}
+.si-compare-card {
+  padding: 22px 24px;
+  background: var(--si-ground);
+  border: 1px solid var(--si-rule);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.si-compare-card strong {
+  font-family: var(--si-font-display);
+  font-weight: 600;
+  font-size: 1.2rem;
+  line-height: 1.28;
+  color: var(--si-ink);
+}
+.si-compare-card p {
+  margin: 0 !important;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--si-muted);
+  text-wrap: pretty;
+}
+
+/* Ruled editorial index columns */
+.si-paths {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  border-top: 1px solid var(--si-rule-strong);
+}
+.si-path-col {
+  display: block;
+  padding: 22px 24px 8px 0;
+  text-decoration: none !important;
+  color: var(--si-ink) !important;
+}
+.si-path-col + .si-path-col {
+  padding-inline-start: 24px;
+  border-inline-start: 1px solid var(--si-rule);
+}
+.si-path-col:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+.si-path-col strong {
+  display: block;
+  font-family: var(--si-font-display);
+  font-weight: 600;
+  font-size: 1.2rem;
+  line-height: 1.28;
+  margin-bottom: 6px;
+  color: var(--si-you-ink);
+}
+.si-path-col span {
+  display: block;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--si-muted);
+  text-wrap: pretty;
+}
+
+@media (max-width: 1100px) {
+  .si-mark-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .si-mark-copy {
+    max-width: 44rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .si-steps-grid,
+  .si-paths {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .si-path-col {
+    padding-bottom: 18px;
+  }
+  .si-path-col + .si-path-col {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+    border-top: 1px solid var(--si-rule);
+    padding-top: 18px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* Overlap would shrink both captures past reading size, so they stack. */
+  .si-markup-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .si-markup-dialog {
+    width: 100%;
+    max-width: 500px;
+  }
+  .si-markup-dialog .si-fig-cap {
+    max-width: none;
+  }
+  .si-markup-note {
+    width: 100%;
+    max-width: 330px;
+    margin-top: 0;
+  }
+  .si-mark-row-board {
+    margin-top: 40px;
+    padding-top: 40px;
+  }
+  .si-wb-fig {
+    padding: 18px 12px;
+  }
+  /* The board scales with the viewport; larger labels keep it readable. */
+  .wb-txt {
+    font-size: 18px;
+  }
+  .wb-sub,
+  .wb-tag-txt {
+    font-size: 13.5px;
+  }
+  .si-compare-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+  .si-compare-card {
+    padding: 18px;
+  }
+  .si-cta-panel {
+    align-items: flex-start;
+    text-align: left;
+    margin-inline: 0;
+  }
+  .si-cta-row-center {
+    justify-content: flex-start;
+  }
+}

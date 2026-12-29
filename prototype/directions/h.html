@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feedback delivery · R3 — Proofsheet (simulation)</title>
+<style>
+:root{
+  --shell:#0c1015; --rail:#0e1218; --sheet:#121820; --raised:#18202a; --raised2:#1f2833;
+  --line:#242e39; --line2:#34414e;
+  --text:#e7eaee; --text2:#b0b9c4; --text3:#8a96a4;
+  --rev:#4fc3cf; --rev-t:rgba(79,195,207,.14);
+  --del:#ef8f8f; --del-t:rgba(239,143,143,.13);
+  --ask:#f1b54a; --ask-t:rgba(241,181,74,.12);
+  --mark:#b9a0ff; --mark-t:rgba(185,160,255,.16);
+  --host:#77adff; --host-t:rgba(119,173,255,.14);
+  --agent:#62d295; --agent-t:rgba(98,210,149,.14);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--shell);color:var(--text);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+::selection{background:rgba(185,160,255,.38);color:#fff}
+*{scrollbar-width:thin;scrollbar-color:#34414e transparent}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#2b3641;border-radius:8px;border:3px solid transparent;background-clip:padding-box}
+:focus-visible{outline:2px solid #a9c8ff;outline-offset:2px;border-radius:6px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--host);text-underline-offset:3px}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.mono{font-family:var(--mono);font-size:.92em;letter-spacing:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-rows:52px minmax(0,1fr);height:100vh}
+.top{display:flex;align-items:center;gap:14px;padding:0 14px 0 16px;border-bottom:1px solid var(--line);background:var(--rail);min-width:0}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;letter-spacing:-.01em;font-size:15px;white-space:nowrap}
+.brand svg{width:22px;height:22px}
+.crumb{display:flex;align-items:center;gap:8px;color:var(--text3);min-width:0;white-space:nowrap}
+.crumb b{color:var(--text);font-weight:560;overflow:hidden;text-overflow:ellipsis}
+.crumb .sep{color:#4a5664}
+.top .grow{flex:1}
+.presence{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--text2);white-space:nowrap}
+.pres{display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.dot.host{background:var(--host)}
+.dot.off{border:1.5px solid var(--text3)}
+.dot.on{background:var(--agent)}
+.sim{font-size:11.5px;color:var(--text3);border:1px solid var(--line2);border-radius:5px;padding:2px 7px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:32px;padding:0 12px;border-radius:7px;border:1px solid var(--line2);background:var(--raised);color:var(--text);font-size:13px;font-weight:540;white-space:nowrap;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--raised2);border-color:#43515f}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--text2)}
+.btn.ghost:hover{background:var(--raised);color:var(--text)}
+.btn.primary{background:var(--host);border-color:var(--host);color:#08111f;font-weight:640}
+.btn.primary:hover{background:#8dbbff}
+.btn.sm{height:28px;padding:0 9px;font-size:12.5px}
+.btn[aria-pressed="true"]{background:var(--mark-t);border-color:var(--mark);color:#e4dbff}
+.kbd{font:11px var(--mono);color:var(--text3);border:1px solid var(--line2);border-radius:4px;padding:0 4px;margin-left:2px}
+
+.main{display:grid;grid-template-columns:232px minmax(0,1fr) 356px;min-height:0}
+.col{min-height:0;overflow:auto}
+
+/* ---------- outline rail ---------- */
+.rail{background:var(--rail);border-right:1px solid var(--line);padding:14px 10px 24px}
+.rail h2{font-size:12px;font-weight:600;color:var(--text3);margin:6px 8px 8px;letter-spacing:.01em}
+.olist{list-style:none;margin:0 0 18px;padding:0}
+.olist a{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;color:var(--text2);text-decoration:none;font-size:13px;line-height:1.3}
+.olist a:hover{background:var(--raised);color:var(--text)}
+.olist a.cur{background:var(--raised2);color:var(--text)}
+.olist a .t{flex:1;min-width:0}
+.olist a.sub{padding-left:20px}
+.tag{display:inline-flex;align-items:center;gap:4px;font:600 11px/1 var(--sans);padding:3px 6px;border-radius:4px;white-space:nowrap}
+.tag.rev{color:var(--rev);background:var(--rev-t)}
+.tag.new{color:var(--rev);border:1px dashed rgba(79,195,207,.6)}
+.tag.ask{color:var(--ask);background:var(--ask-t)}
+.tag.muted{color:var(--text2);border:1px solid var(--line2)}
+.tag.ok{color:var(--host);background:var(--host-t)}
+.tag.done{color:var(--agent);background:var(--agent-t)}
+.tag.mark{color:var(--mark);background:var(--mark-t)}
+.filter{display:flex;align-items:center;gap:8px;margin:2px 8px 12px;font-size:12.5px;color:var(--text2);cursor:pointer}
+.filter input{accent-color:var(--rev)}
+.rail .revs{margin:0 8px;font-size:12.5px;color:var(--text2)}
+.revs li{display:grid;grid-template-columns:30px 1fr;gap:4px 8px;padding:6px 0;border-top:1px solid var(--line)}
+.revs .mono{color:var(--text)}
+.revs small{grid-column:2;color:var(--text3);font-size:12px}
+
+/* ---------- document ---------- */
+.doccol{background:var(--sheet);position:relative}
+.toolbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:8px 20px;border-bottom:1px solid var(--line);background:rgba(18,24,32,.94);backdrop-filter:blur(8px)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;padding:2px;background:var(--rail)}
+.seg button{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--text2);font-size:12.5px;font-weight:560;display:inline-flex;align-items:center;gap:6px}
+.seg button[aria-pressed="true"]{background:var(--raised2);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.seg button:hover{color:var(--text)}
+.toolbar .note{font-size:12.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#contentsBtn{display:none}
+.doc{max-width:760px;margin:0 auto;padding:26px 40px 120px 56px}
+.dochead h1{font-size:27px;line-height:1.2;letter-spacing:-.02em;margin:0 0 8px;font-weight:680}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--text3);margin-bottom:16px}
+.meta b{color:var(--text2);font-weight:560}
+.revnote{border:1px solid var(--line2);border-radius:12px;background:var(--raised);padding:14px 16px 6px;margin:0 0 26px}
+.revnote header{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2);margin-bottom:6px}
+.revnote header b{color:var(--text)}
+.revnote p{margin:0 0 10px;font-size:14.5px;line-height:1.55;color:var(--text)}
+.chg{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.chg li{border-bottom:1px solid var(--line)}
+.chg li:last-child{border-bottom:0}
+.chg a{display:grid;grid-template-columns:20px 1fr auto;gap:10px;align-items:center;padding:8px 0;text-decoration:none;color:var(--text)}
+.chg a:hover .ct{text-decoration:underline;text-underline-offset:3px}
+.chg .gl{font:700 13px var(--mono);color:var(--rev);text-align:center}
+.chg .cd{color:var(--text3);font-size:12.5px;text-align:right}
+.ct{font-size:13.5px}
+.ct small{color:var(--text3);font-size:12.5px;margin-left:6px}
+
+.doc section{scroll-margin-top:64px}
+.doc h2{font-size:20px;letter-spacing:-.01em;margin:34px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:650}
+.doc h3{font-size:15.5px;margin:24px 0 8px;display:flex;align-items:center;gap:10px;font-weight:640}
+.prose{font-size:16.5px;line-height:1.62;color:#dde2e8}
+.blk{position:relative;margin:0 0 14px;max-width:68ch}
+.blk[data-chg]::before{content:"";position:absolute;left:-26px;top:.5em;width:12px;height:12px;border-radius:3px;background:var(--rev-t);border:1px solid rgba(79,195,207,.55)}
+.blk[data-chg="new"]::before{border-style:dashed;background:transparent}
+body.marking .blk[data-target]{cursor:crosshair}
+body.marking .blk[data-target]:hover{background:var(--mark-t);box-shadow:0 0 0 6px var(--mark-t);border-radius:4px}
+.blk.flagged{background:linear-gradient(var(--mark-t),var(--mark-t)) no-repeat;background-size:100% 100%;box-shadow:0 0 0 6px var(--mark-t);border-radius:4px}
+ins.i{text-decoration:none;background:var(--rev-t);color:#d9f6f9;border-bottom:1px solid rgba(79,195,207,.7);padding:0 1px}
+del.d{text-decoration:line-through;text-decoration-color:rgba(239,143,143,.8);background:var(--del-t);color:#f4c6c6;padding:0 1px}
+body[data-view="r3"] del.d,body[data-view="r2"] ins.i{display:none}
+body[data-view="r3"] ins.i,body[data-view="r2"] del.d{background:none;border:0;color:inherit;text-decoration:none;padding:0}
+body[data-view="r2"] [data-only="r3"],body[data-view="r3"] [data-only="r2"]{display:none}
+body[data-view="r2"] .blk[data-chg]::before,body[data-view="r3"] .blk[data-chg]::before{display:none}
+.r2banner{display:none;align-items:center;gap:10px;margin:0 0 18px;padding:10px 12px;border:1px dashed var(--line2);border-radius:10px;color:var(--text2);font-size:13.5px}
+body[data-view="r2"] .r2banner{display:flex}
+.prose ul{padding-left:1.1em;margin:0}
+.prose li{margin:0 0 8px}
+.prose li b{color:var(--text)}
+.flag{position:absolute;right:-30px;top:2px;width:22px;height:22px;border-radius:11px 11px 11px 3px;background:var(--mark);color:#160c33;font:700 11.5px/22px var(--mono);text-align:center;border:0;padding:0}
+.ctxlink{display:inline-flex;align-items:center;gap:5px;font-size:13.5px;font-weight:560;color:var(--ask);text-decoration:none;border-bottom:1px solid rgba(241,181,74,.4)}
+.ctxlink:hover{border-bottom-color:var(--ask)}
+
+/* states compare */
+.cmp{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line2);border-radius:12px;overflow:hidden;margin:0 0 16px;font-size:14px;max-width:68ch}
+.cmp .h{padding:8px 12px;font-size:12px;font-weight:620;color:var(--text3);background:var(--rail);border-bottom:1px solid var(--line2);display:flex;gap:8px;align-items:center}
+.cmp .c{padding:9px 12px;border-bottom:1px solid var(--line);line-height:1.4;min-height:40px}
+.cmp .c:nth-last-child(-n+2){border-bottom:0}
+.cmp .c small{display:block;color:var(--text2);font-size:12.5px}
+.cmp .l{border-right:1px solid var(--line2)}
+.cmp .c.gone{background:var(--del-t)}
+.cmp .c.gone b{text-decoration:line-through;text-decoration-color:rgba(239,143,143,.8);color:#f4c6c6}
+.cmp .c.add{background:var(--rev-t)}
+.cmp .c.empty{color:var(--text3);font-style:italic}
+body[data-view="r3"] .cmp,body[data-view="r2"] .cmp{grid-template-columns:1fr}
+body[data-view="r3"] .cmp .l,body[data-view="r2"] .cmp .r{display:none}
+body[data-view="r3"] .cmp .c,body[data-view="r2"] .cmp .c{background:none}
+body[data-view="r2"] .cmp .c.gone b{text-decoration:none;color:inherit}
+body[data-view="r3"] .cmp .r.empty,body[data-view="r2"] .cmp .l.empty{display:none}
+.code{border:1px solid var(--line2);border-radius:12px;overflow:hidden;margin:0 0 16px;max-width:68ch;background:#0d1218}
+.code .h{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--text3)}
+.code pre{margin:0;padding:8px 0;font:12.5px/1.65 var(--mono);overflow-x:auto}
+.code .ln{display:grid;grid-template-columns:34px 18px 1fr;padding-right:14px;white-space:pre}
+.code .ln span:first-child{color:#8692a0;text-align:right;padding-right:8px}
+.code .ln.a{background:var(--rev-t)} .code .ln.a span:nth-child(2){color:var(--rev)}
+.code .ln.r{background:var(--del-t)} .code .ln.r span:nth-child(2){color:var(--del)}
+body[data-view="r3"] .code .ln.r,body[data-view="r2"] .code .ln.a{display:none}
+body[data-view="r3"] .code .ln,body[data-view="r2"] .code .ln{background:none}
+body[data-view="r3"] .code .ln span:nth-child(2),body[data-view="r2"] .code .ln span:nth-child(2){color:transparent}
+.code .k{color:#9fc3ff}.code .s{color:#e9c47c}.code .cm{color:#93a0ad}
+
+/* question block */
+.q{border:1px solid var(--line2);border-radius:14px;background:var(--raised);padding:16px 18px 16px;margin:18px 0 24px;max-width:68ch;scroll-margin-top:70px;transition:border-color .2s}
+.q.focus{border-color:#55657a}
+.q.req-open{border-color:rgba(241,181,74,.45)}
+.qh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.qid{font:700 12px var(--mono);color:var(--ask);border:1px solid rgba(241,181,74,.5);border-radius:5px;padding:2px 6px}
+.q[data-req="0"] .qid{color:var(--text2);border-color:var(--line2)}
+.qh .st{margin-left:auto}
+.q h3{font-size:17px;line-height:1.35;margin:4px 0 4px;display:block}
+.why{color:var(--text2);font-size:14px;margin:0 0 12px;line-height:1.5}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.opt{position:relative;display:block;border:1px solid var(--line2);border-radius:10px;padding:11px 12px 11px 38px;background:var(--sheet);cursor:pointer;transition:border-color .15s,background .15s}
+.opt:hover{border-color:#4b5a69}
+.opt input{position:absolute;left:12px;top:13px;width:16px;height:16px;accent-color:var(--ask);margin:0}
+.opt b{display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:620;flex-wrap:wrap}
+.opt>span{display:block;color:var(--text2);font-size:13px;line-height:1.45;margin-top:3px}
+.opt:has(input:checked){border-color:var(--ask);background:var(--ask-t)}
+.rec{font:600 11px/1 var(--sans);color:var(--text2);border:1px solid var(--line2);border-radius:4px;padding:2px 4px}
+.fld label{display:block;font-size:12.5px;color:var(--text2);margin-bottom:5px;font-weight:560}
+textarea{width:100%;min-height:62px;resize:vertical;background:var(--sheet);border:1px solid var(--line2);border-radius:9px;padding:9px 11px;font-size:14px;line-height:1.45;color:var(--text)}
+textarea::placeholder{color:#7d8996}
+textarea:focus{outline:none;border-color:#6f89a8;box-shadow:0 0 0 3px rgba(119,173,255,.18)}
+.qa{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+.qa .msg{margin-right:auto;font-size:12.5px;color:var(--text3)}
+.qa .msg.err{color:var(--del)}
+.qa .ctx{margin-right:auto}
+.st{font:600 11.5px/1 var(--sans);padding:4px 7px;border-radius:5px;white-space:nowrap}
+.st.open{color:var(--ask);background:var(--ask-t)}
+.st.optional{color:var(--text2);border:1px solid var(--line2)}
+.st.draft{color:var(--text);border:1px dashed var(--text3)}
+.st.queued{color:var(--host);background:var(--host-t)}
+.st.edited{color:#ffd28a;border:1px dashed var(--ask)}
+.st.saved{color:var(--host);border:1px dashed var(--host)}
+.st.ack{color:var(--agent);background:var(--agent-t)}
+
+/* preview */
+.pv{border:1px solid var(--line2);border-radius:14px;overflow:hidden;max-width:68ch;background:var(--rail)}
+.pvbar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line2);font-size:12.5px;color:var(--text3)}
+.pvbar b{color:var(--text2);font-weight:560}
+.pvbar .grow{flex:1}
+#preview{display:block;width:100%;height:440px;border:0;background:#f4f2ee}
+
+/* ---------- inspector ---------- */
+.insp{background:var(--rail);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.tabs{display:flex;gap:4px;padding:8px 10px 0;border-bottom:1px solid var(--line);flex:none}
+.tabs button{border:0;background:none;color:var(--text3);padding:8px 10px 10px;font-size:13px;font-weight:600;border-bottom:2px solid transparent;display:flex;gap:6px;align-items:center}
+.tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--text)}
+.tabs .cnt{font:600 11px var(--mono);color:var(--text2);background:var(--raised2);border-radius:4px;padding:1px 5px}
+#sheetClose{display:none;margin-left:auto}
+.ibody{flex:1;overflow:auto;padding:12px 12px 16px;min-height:0}
+.ihead{display:flex;align-items:center;gap:6px;margin:6px 2px 8px;font-size:12px;font-weight:620;color:var(--text3)}
+.ihead .grow{flex:1}
+.iconbtn{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid var(--line2);background:var(--raised);color:var(--text2)}
+.iconbtn:hover{color:var(--text);background:var(--raised2)}
+.dlist{list-style:none;margin:0 0 16px;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.dlist li+li{border-top:1px solid var(--line)}
+.dlist button{width:100%;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:left;border:0;background:var(--sheet);padding:9px 10px}
+.dlist button:hover{background:var(--raised)}
+.dlist .tt{font-size:13px;line-height:1.3}
+.dlist .tt small{display:block;color:var(--text3);font-size:12px;margin-top:2px}
+
+/* composer */
+.composer{border:1px solid var(--mark);border-radius:12px;background:var(--raised);padding:12px;margin:0 0 16px;box-shadow:0 10px 30px -12px rgba(0,0,0,.7)}
+.composer[hidden]{display:none}
+.tgt{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--text2);margin-bottom:8px}
+.tgt svg{color:var(--mark);margin-top:1px}
+.tgt b{color:var(--text);font-weight:600}
+.quote{font-size:13px;line-height:1.45;color:var(--text2);border:1px solid var(--line);background:var(--sheet);border-radius:8px;padding:7px 9px;margin:0 0 8px;max-height:84px;overflow:auto}
+.composer .row{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:8px}
+.composer .row .msg{margin-right:auto;font-size:12px;color:var(--text3)}
+
+/* slips (outbox items) */
+.slips{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
+.slip{border:1px solid var(--line2);border-radius:11px;background:var(--sheet);padding:10px 11px;position:relative;transition:border-color .2s,background .4s}
+.slip.flash{background:var(--host-t)}
+.slip .sh{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text3)}
+.slip .sh .reg{color:var(--text2)}
+.slip .sh .grow{flex:1}
+.slip .sv{font-size:13.5px;margin:5px 0 2px;line-height:1.4}
+.slip .sv b{font-weight:620}
+.slip .sn{font-size:13px;color:var(--text2);line-height:1.4;margin-top:3px;overflow-wrap:anywhere}
+.slip .sq{font-size:12.5px;color:var(--text3);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kind{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--text2)}
+.kind.decision svg{color:var(--ask)} .kind.note svg{color:var(--mark)} .kind.message svg{color:var(--host)}
+.slip .acts{display:flex;gap:2px}
+.slip .acts button{width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--text3);display:inline-flex;align-items:center;justify-content:center}
+.slip .acts button:hover{background:var(--raised2);color:var(--text)}
+.replaced{font-size:11.5px;color:var(--host)}
+.stamps{display:flex;gap:6px;margin-top:8px}
+.stamp{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 7px;border-radius:5px;font:600 11px/1 var(--sans);border:1px dashed #44515f;color:var(--text3);white-space:nowrap}
+.stamp.host{border:1px solid var(--host);color:var(--host);background:var(--host-t)}
+.stamp.wait{border:1px dashed var(--host);color:#a9c8ff}
+.stamp.agent{border:1px solid var(--agent);color:var(--agent);background:var(--agent-t)}
+.stamp.fresh{animation:press .5s var(--ease)}
+@keyframes press{from{transform:scale(1.25);opacity:0}to{transform:none;opacity:1}}
+.empty{font-size:13px;color:var(--text3);border:1px dashed var(--line2);border-radius:10px;padding:12px;line-height:1.5}
+.drafts{font-size:12.5px;color:var(--text2);margin:0 0 12px;display:grid;gap:6px}
+.drafts button{border:1px dashed var(--mark);background:transparent;border-radius:8px;padding:7px 9px;text-align:left;color:var(--text2);font-size:12.5px}
+.drafts button b{color:#d9ceff;font-weight:600}
+
+/* receipt (counterfoil) */
+.receipt{border:1px solid var(--line2);border-radius:12px;background:var(--sheet);margin:0 0 12px;overflow:hidden}
+.receipt .rh{padding:10px 12px 9px;border-bottom:1px dashed var(--line2);display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+.receipt .rh b{font-size:13.5px}
+.receipt .rh small{grid-column:1/-1;color:var(--text2);font-size:12.5px}
+.receipt .rh .mono{color:var(--text2)}
+.ritems{list-style:none;margin:0;padding:4px 12px}
+.ritems li{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;padding:7px 0;font-size:12.5px;border-bottom:1px solid var(--line)}
+.ritems li:last-child{border-bottom:0}
+.ritems .mono{color:var(--text3)}
+.ritems .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ritems .stamps{grid-column:2;margin-top:2px}
+.receipt .rf{padding:9px 12px 11px;border-top:1px dashed var(--line2);display:grid;gap:8px}
+.cmd{display:flex;align-items:center;gap:8px;font:12px var(--mono);color:var(--text2);background:var(--rail);border:1px solid var(--line);border-radius:7px;padding:5px 6px 5px 9px}
+.cmd code{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf .btns{display:flex;gap:6px;flex-wrap:wrap}
+
+/* send bar */
+.sendbar{flex:none;border-top:1px solid var(--line);padding:10px 12px 12px;background:var(--rail)}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--text2);margin-bottom:9px;line-height:1.4}
+.check svg{color:var(--ask);margin-top:1px}
+.check a{color:var(--ask)}
+.check.ok svg{color:var(--text3)}
+.sendrow{display:flex;gap:8px;align-items:center}
+.sendrow .where{flex:1;font-size:12px;color:var(--text3);line-height:1.35}
+#sendBtn{min-width:132px}
+
+/* activity */
+.act{list-style:none;margin:0;padding:0}
+.act li{display:grid;grid-template-columns:44px 1fr;gap:8px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:13px;line-height:1.45}
+.act time{font:11.5px var(--mono);color:var(--text3);padding-top:2px}
+.act .who{font-weight:620;margin-right:4px}
+.act .who.agent{color:var(--agent)} .act .who.you{color:var(--host)} .act .who.sys{color:var(--text3)}
+.act blockquote{margin:5px 0 0;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:var(--text2)}
+.msgbox{margin-top:12px}
+.msgbox .row{display:flex;justify-content:flex-end;margin-top:8px}
+
+.selnote{position:absolute;z-index:20;display:none}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(8px);opacity:0;background:var(--raised2);border:1px solid var(--line2);color:var(--text);padding:8px 12px;border-radius:9px;font-size:13px;transition:opacity .2s,transform .3s var(--ease);pointer-events:none;z-index:60;box-shadow:0 10px 30px -10px rgba(0,0,0,.8)}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.dock{display:none}
+.scrim{display:none}
+
+/* ---------- 980-ish: rail becomes drawer ---------- */
+@media (max-width:1180px){
+  .main{grid-template-columns:minmax(0,1fr) 336px}
+  .rail{position:fixed;left:0;top:52px;bottom:0;width:272px;z-index:40;transform:translateX(-100%);visibility:hidden;transition:transform .3s var(--ease),visibility 0s .3s}
+  .rail.open{transform:none;visibility:visible;transition:transform .3s var(--ease);box-shadow:20px 0 40px -20px rgba(0,0,0,.8)}
+  #contentsBtn{display:inline-flex}
+  .doc{padding:22px 34px 120px 46px}
+  .presence .since{display:none}
+  .crumb .proj{display:none}
+}
+@media (max-width:900px){
+  .crumb{display:none}
+}
+/* ---------- phone ---------- */
+@media (max-width:760px){
+  .app{grid-template-rows:48px minmax(0,1fr)}
+  .top{gap:8px;padding:0 8px 0 12px}
+  .brand span{display:none}
+  .presence .pres.h{display:none}
+  .sim{display:none}
+  .main{grid-template-columns:minmax(0,1fr)}
+  .rail{top:48px}
+  .toolbar{padding:7px 12px;gap:8px}
+  .toolbar .note{display:none}
+  .doc{padding:18px 18px 110px 26px}
+  .dochead h1{font-size:23px}
+  .prose{font-size:16px}
+  .blk[data-chg]::before{left:-18px;width:9px;height:9px}
+  .flag{right:-14px;top:-14px}
+  .opts{grid-template-columns:1fr}
+  .cmp{font-size:13px}
+  .cmp .c{padding:8px 9px}
+  #preview{height:520px}
+  .insp{position:fixed;left:0;right:0;bottom:0;top:12vh;z-index:45;border-left:0;border-top:1px solid var(--line2);border-radius:16px 16px 0 0;transform:translateY(105%);transition:transform .35s var(--ease);box-shadow:0 -20px 50px rgba(0,0,0,.6)}
+  .insp.open{transform:none}
+  #sheetClose{display:inline-flex}
+  .scrim{position:fixed;inset:0;z-index:39;background:rgba(4,7,10,.55)}
+  .scrim.on{display:block}
+  .dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(14,18,24,.96);border-top:1px solid var(--line2);backdrop-filter:blur(10px)}
+  .dock .btn{flex:1;height:40px}
+  .dock .btn.primary{flex:1.2}
+}
+@media (max-width:360px){
+  .seg button{padding:0 7px}
+  .seg .lbl3{display:none}
+  .doc{padding:16px 14px 110px 22px}
+  .dock{gap:6px;padding-left:8px;padding-right:8px}
+  .dock .btn{padding:0 8px;font-size:12.5px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-view="compare">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4"/><path d="M8.5 12h7M8.5 15.5h4.5"/></symbol>
+  <symbol id="i-delta" viewBox="0 0 16 16"><path d="M8 2.5l5.5 10h-11z"/></symbol>
+  <symbol id="i-q" viewBox="0 0 16 16"><path d="M8 1.8l6.2 6.2L8 14.2 1.8 8z"/><path d="M8 5.6v2.8M8 10.6v.1"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5h8l-1.8 3 1.8 3h-8"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 16 16"><path d="M2.5 3h11v7.5H7l-3 2.5v-2.5H2.5z"/></symbol>
+  <symbol id="i-mark" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/><path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 16 16"><path d="M10.5 2.8l2.7 2.7-7.5 7.5H3v-2.7z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-up" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 16 16"><path d="M2.5 8h9M8 4l4 4-4 4"/></symbol>
+  <symbol id="i-host" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="4" rx="1"/><rect x="2.5" y="9" width="11" height="4" rx="1"/><path d="M5 5h.1M5 11h.1"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 16 16"><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/><circle cx="8" cy="5.5" r="2.7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2l6.2 11H1.8z"/><path d="M8 6.5v3M8 11.6v.1"/></symbol>
+  <symbol id="i-list" viewBox="0 0 16 16"><path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.1M2.5 8h.1M2.5 12h.1"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M11 5V3.5A1 1 0 0 0 10 2.5H3.5a1 1 0 0 0-1 1V10a1 1 0 0 0 1 1H5"/></symbol>
+  <symbol id="i-frame" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 5.5h12"/></symbol>
+  <symbol id="i-back" viewBox="0 0 16 16"><path d="M6 4L2.5 7.5 6 11"/><path d="M2.5 7.5H10a3.5 3.5 0 0 1 0 7H8"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5v3h-3"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="top">
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="2.5" width="14" height="18" rx="2" fill="#18202a" stroke="#b0b9c4" stroke-width="1.4"/><path d="M7 7.5h7M7 11h7M7 14.5h4" stroke="#b0b9c4" stroke-width="1.4" stroke-linecap="round"/><rect x="13" y="13" width="8" height="8" rx="1.6" fill="#77adff"/><path d="M15.2 17.1l1.4 1.4 2.4-2.8" stroke="#08111f" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Proofsheet</span></div>
+    <nav class="crumb" aria-label="Review"><span class="proj">Proofsheet</span><span class="sep proj">/</span><b>Feedback delivery</b><span class="sep">/</span><span class="mono">R3</span></nav>
+    <div class="grow"></div>
+    <div class="presence" aria-live="polite">
+      <span class="pres h" title="Proofsheet host on this computer"><span class="dot host"></span>Host online</span>
+      <span class="pres" id="agentPres" title="Agent connection"><span class="dot off"></span><span id="agentTxt">Agent offline<span class="since"> since 14:07</span></span></span>
+    </div>
+    <button class="btn sm" id="markBtn" aria-pressed="false" title="Mark a target without activating it (M)"><svg class="i"><use href="#i-mark"/></svg>Mark</button>
+    <span class="sim" title="All data and the host are simulated in this page">Simulation</span>
+  </header>
+
+  <div class="main">
+    <!-- outline -->
+    <nav class="col rail" id="rail" aria-label="Contents">
+      <h2>Contents</h2>
+      <label class="filter"><input type="checkbox" id="chgOnly"> Changed since R2 only</label>
+      <ul class="olist" id="olist">
+        <li><a href="#s-top" data-sec="s-top"><span class="t">Overview</span></a></li>
+        <li><a href="#s-send" data-sec="s-send" data-chg><span class="t">Sending feedback</span><span class="tag rev">Δ 1</span></a></li>
+        <li><a href="#s-states" data-sec="s-states" class="sub" data-chg><span class="t">Delivery states</span><span class="tag rev">Δ 3</span></a></li>
+        <li><a href="#s-record" data-sec="s-record" class="sub" data-chg><span class="t">Receipt record</span><span class="tag rev">Δ 5</span></a></li>
+        <li><a href="#s-int" data-sec="s-int" data-chg><span class="t">Interrupted delivery</span><span class="tag new">New</span></a></li>
+        <li><a href="#q1" data-sec="q1" class="sub" data-chg><span class="t">Q1 · When sending fails</span><span class="tag ask" id="olQ1">Required</span></a></li>
+        <li><a href="#s-ack" data-sec="s-ack"><span class="t">Acknowledgement detail</span></a></li>
+        <li><a href="#q2" data-sec="q2" class="sub"><span class="t">Q2 · Acknowledge by</span><span class="tag muted" id="olQ2">Optional</span></a></li>
+        <li><a href="#s-prev" data-sec="s-prev"><span class="t">Preview: send dialog</span></a></li>
+      </ul>
+      <h2>Revisions</h2>
+      <ul class="revs" style="list-style:none;padding:0">
+        <li><span class="mono">R3</span><span>Host receipt split from agent acknowledgement</span><small>Today 14:06 · current</small></li>
+        <li><span class="mono">R2</span><span>Delivery complete at pickup</span><small>Today 13:52 · your note addressed</small></li>
+        <li><span class="mono">R1</span><span>Single send with retry</span><small>Yesterday 17:20 · accepted for planning</small></li>
+      </ul>
+    </nav>
+
+    <!-- document -->
+    <main class="col doccol" id="doccol">
+      <div class="toolbar">
+        <button class="btn sm ghost" id="contentsBtn" aria-controls="rail" aria-expanded="false"><svg class="i"><use href="#i-list"/></svg>Contents</button>
+        <div class="seg" role="group" aria-label="Revision view">
+          <button data-view-btn="r2" aria-pressed="false">R2</button>
+          <button data-view-btn="compare" aria-pressed="true"><span class="lbl3">Changes</span><span class="mono" style="font-size:11.5px;color:var(--text3)">2→3</span></button>
+          <button data-view-btn="r3" aria-pressed="false">R3</button>
+        </div>
+        <span class="note" id="viewNote">Showing what changed since R2</span>
+      </div>
+
+      <article class="doc" id="doc">
+        <section id="s-top" class="dochead">
+          <h1>Feedback delivery</h1>
+          <div class="meta"><span>Plan · <b>Revision 3</b></span><span>Updated 14:06 by agent</span><span><b>3 sections</b> changed since R2</span><span><b>1 required</b> decision</span></div>
+          <div class="r2banner"><svg class="i"><use href="#i-back"/></svg><span>Viewing R2 as published at 13:52. Answers and notes still apply to R3, and your drafts are kept.</span><button class="btn sm" data-view-btn="compare">Back to changes</button></div>
+          <div class="revnote">
+            <header><svg class="i" style="color:var(--rev)"><use href="#i-delta"/></svg><b>What changed in R3</b><span>· from the agent</span></header>
+            <p>R2 marked feedback delivered as soon as the agent picked it up. If the agent stopped before reading, nothing showed that the items were still open. R3 separates the host’s receipt from the agent’s acknowledgement and keeps a queued log on the host.</p>
+            <ul class="chg">
+              <li><a href="#p-two"><span class="gl">~</span><span class="ct">Delivery has two steps<small>Sending feedback</small></span><span class="cd">rewritten</span></a></li>
+              <li><a href="#s-states"><span class="gl">~</span><span class="ct">Delivery states<small>1 split · 1 renamed · 1 added</small></span><span class="cd">table</span></a></li>
+              <li><a href="#s-record"><span class="gl">~</span><span class="ct">Receipt record<small>status output</small></span><span class="cd">+4 −1</span></a></li>
+              <li><a href="#s-int"><span class="gl">+</span><span class="ct">Interrupted delivery<small>queued log, retries, Q1</small></span><span class="cd">new</span></a></li>
+            </ul>
+          </div>
+        </section>
+
+        <section id="s-send" class="prose">
+          <h2>Sending feedback <span class="tag rev" data-only-not="r3"><svg class="i" style="width:12px;height:12px"><use href="#i-delta"/></svg>Changed</span></h2>
+          <p class="blk" data-target="p-send1" data-label="Sending feedback ¶1">You can send part of your review at any time and keep reading. Proofsheet stores everything you send on the host, the computer the agent runs on, before it answers your browser.</p>
+          <p class="blk" id="p-two" data-chg="mod" data-target="p-two" data-label="Sending feedback ¶2"><del class="d">Delivery is complete when the agent picks up the batch. Until then the review shows “Sending”.</del> <ins class="i">Delivery has two steps. The host saves the batch and returns a receipt. The agent then acknowledges each item it has read. The review shows both steps separately, so “saved” never reads as “seen”.</ins></p>
+
+          <h3 id="s-states">Delivery states</h3>
+          <div class="cmp blk" data-chg="mod" data-target="t-states" data-label="Delivery states table" role="table" aria-label="Delivery states, R2 compared with R3">
+            <div class="h l" role="columnheader"><span class="mono">R2</span> before</div><div class="h r" role="columnheader"><span class="mono">R3</span> after</div>
+            <div class="c l" role="cell"><b>Draft</b><small>On this device</small></div><div class="c r" role="cell"><b>Draft</b><small>On this device until you send</small></div>
+            <div class="c l gone" role="cell"><b>Sending</b><small>Until the agent picks up</small></div><div class="c r add" role="cell"><b>Saved on host</b><small>Receipt with batch ID and time</small></div>
+            <div class="c l gone" role="cell"><b>Delivered</b><small>Set at pickup</small></div><div class="c r add" role="cell"><b>Acknowledged</b><small>By the agent, item by item</small></div>
+            <div class="c l empty" role="cell">No equivalent</div><div class="c r add" role="cell"><b>Addressed</b><small>Agent reply per item: applied, answered or deferred</small></div>
+          </div>
+
+          <h3 id="s-record">Receipt record</h3>
+          <div class="code blk" data-chg="mod" data-target="c-record" data-label="Receipt record">
+            <div class="h"><svg class="i"><use href="#i-frame"/></svg><span class="mono">proofsheet status --json</span></div>
+<pre><span class="ln"><span>1</span><span> </span><span>{ <span class="k">"review"</span>: <span class="s">"feedback-delivery"</span>,</span></span>
+<span class="ln r"><span>2</span><span>−</span><span>  <span class="k">"status"</span>: <span class="s">"delivered"</span>,  <span class="cm">// set at pickup</span></span></span>
+<span class="ln a"><span>2</span><span>+</span><span>  <span class="k">"batch"</span>: <span class="s">"B-0412"</span>,</span></span>
+<span class="ln a"><span>3</span><span>+</span><span>  <span class="k">"hostReceipt"</span>: { <span class="k">"savedAt"</span>: <span class="s">"14:12:08"</span> },</span></span>
+<span class="ln a"><span>4</span><span>+</span><span>  <span class="k">"items"</span>: [{ <span class="k">"id"</span>: <span class="s">"0412·1"</span>, <span class="k">"ack"</span>: null }],</span></span>
+<span class="ln a"><span>5</span><span>+</span><span>  <span class="k">"retryOf"</span>: null  <span class="cm">// same ID returns same receipt</span></span></span>
+<span class="ln"><span>6</span><span> </span><span>}</span></span></pre>
+          </div>
+        </section>
+
+        <section id="s-int" class="prose">
+          <h2>Interrupted delivery <span class="tag new" data-only="r3-or-compare">New in R3</span></h2>
+          <div data-only="r2" class="blk" style="color:var(--text3);font-size:15px">This section does not exist in R2.</div>
+          <div data-only="r3">
+          <p class="blk" data-chg="new" data-target="p-log" data-label="Interrupted delivery ¶1">The host keeps a queued log of every batch it accepts. An item leaves the log only when the agent acknowledges it, so a restart, crash or closed laptop never loses submitted work.</p>
+          <ul class="blk" data-chg="new" data-target="l-fail" data-label="Interrupted delivery · failure cases">
+            <li><b>Agent closes before pickup.</b> The batch stays in the log. The next <span class="mono">proofsheet resume</span> lists it.</li>
+            <li><b>Send response is lost.</b> The browser retries with the same batch ID. The host returns the original receipt and adds no duplicate items.</li>
+            <li><b>Agent reads, then crashes.</b> Unacknowledged items are offered again on the next poll.</li>
+            <li><b>Host can’t be reached.</b> Nothing is saved yet. What the review does next is <a class="ctxlink" href="#q1" data-goq="Q1">Q1 <svg class="i" style="width:13px;height:13px"><use href="#i-down"/></svg></a></li>
+          </ul>
+          <div class="q" id="q1" data-q="Q1" data-req="1">
+            <div class="qh"><span class="qid">Q1</span><span class="tag ask">Required</span><span class="st" data-st></span></div>
+            <h3>When sending is interrupted, what should the review do?</h3>
+            <p class="why">Applies when the host doesn’t confirm a send: the network drops, the response is lost, or the host is restarting.</p>
+            <div class="opts" role="radiogroup" aria-label="Q1 answer">
+              <label class="opt"><input type="radio" name="Q1" value="retry"><b>Save and retry <span class="rec">Recommended</span></b><span>Keep the batch on this device as Pending and retry with the same batch ID until the host confirms. No duplicates.</span></label>
+              <label class="opt"><input type="radio" name="Q1" value="wait"><b>Wait for agent</b><span>Hold the batch unsent and ask you to send again once the agent reconnects. Nothing is stored until then.</span></label>
+            </div>
+            <div class="fld"><label for="q1-note">Note for the agent (optional)</label><textarea id="q1-note" data-note="Q1" placeholder="e.g. Show the retry count next to Pending"></textarea></div>
+            <div class="qa"><a class="ctx ctxlink" href="#l-ctx" data-back="Q1"><svg class="i" style="width:13px;height:13px"><use href="#i-up"/></svg>Failure cases</a><span class="msg" data-msg></span><button class="btn sm" data-act="revert" hidden>Revert</button><button class="btn sm" data-act="remove" hidden>Remove from outbox</button><button class="btn sm primary" data-act="queue">Queue answer</button></div>
+          </div>
+          </div>
+        </section>
+
+        <section id="s-ack" class="prose">
+          <h2>Acknowledgement detail</h2>
+          <p class="blk" data-target="p-ack" data-label="Acknowledgement detail ¶1">The agent confirms what it has read. With per-item acknowledgement, the review can show exactly which notes are still open after a partial reply. Per-batch acknowledgement is simpler, but one reply can mark an unread note as seen.</p>
+          <div class="q" id="q2" data-q="Q2" data-req="0">
+            <div class="qh"><span class="qid">Q2</span><span class="tag muted">Optional</span><span class="st" data-st></span></div>
+            <h3>How should the agent acknowledge a batch?</h3>
+            <p class="why">Decides what the receipt can show after the agent returns.</p>
+            <div class="opts" role="radiogroup" aria-label="Q2 answer">
+              <label class="opt"><input type="radio" name="Q2" value="item"><b>Per item <span class="rec">Recommended</span></b><span>Each answer and note gets its own acknowledgement and reply. Open items stay visible.</span></label>
+              <label class="opt"><input type="radio" name="Q2" value="batch"><b>Per batch</b><span>One acknowledgement covers the whole batch. Simpler, but an unread item can look handled.</span></label>
+            </div>
+            <div class="fld"><label for="q2-note">Note for the agent (optional)</label><textarea id="q2-note" data-note="Q2" placeholder="Anything the agent should know"></textarea></div>
+            <div class="qa"><a class="ctx ctxlink" href="#s-ack" data-back="Q2"><svg class="i" style="width:13px;height:13px"><use href="#i-up"/></svg>Context</a><span class="msg" data-msg></span><button class="btn sm" data-act="revert" hidden>Revert</button><button class="btn sm" data-act="remove" hidden>Remove from outbox</button><button class="btn sm primary" data-act="queue">Queue answer</button></div>
+          </div>
+        </section>
+
+        <section id="s-prev" class="prose">
+          <h2>Preview: send dialog</h2>
+          <p class="blk" data-target="p-prev" data-label="Preview: send dialog ¶1">The agent’s proposed confirmation dialog, running in an isolated preview. Turn on Mark to note any part of it while the dialog is open.</p>
+          <div class="pv">
+            <div class="pvbar"><svg class="i"><use href="#i-frame"/></svg><b>send-dialog.html</b><span>· sandboxed</span><span class="grow"></span><span id="pvMode">Explore: controls work</span></div>
+            <iframe id="preview" title="Preview of the agent's send confirmation dialog" sandbox="allow-scripts"></iframe>
+          </div>
+        </section>
+      </article>
+      <button class="btn sm selnote" id="selNote"><svg class="i"><use href="#i-flag"/></svg>Note on selection</button>
+    </main>
+
+    <!-- inspector -->
+    <aside class="insp" id="insp" aria-label="Review">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-review" aria-selected="true" aria-controls="pane-review">Review <span class="cnt" id="cntOut">0</span></button>
+        <button role="tab" id="tab-activity" aria-selected="false" aria-controls="pane-activity">Activity</button>
+        <button class="iconbtn" id="sheetClose" aria-label="Close review panel"><svg class="i"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="ibody" id="pane-review" role="tabpanel" aria-labelledby="tab-review">
+        <div class="ihead"><span>Decisions</span><span class="grow"></span><button class="iconbtn" id="qPrev" aria-label="Previous question (K)"><svg class="i"><use href="#i-up"/></svg></button><button class="iconbtn" id="qNext" aria-label="Next question (J)"><svg class="i"><use href="#i-down"/></svg></button></div>
+        <ul class="dlist" id="dlist"></ul>
+
+        <section class="composer" id="composer" hidden aria-label="Note editor">
+          <div class="tgt"><svg class="i"><use href="#i-flag"/></svg><div>Note on <b id="cmpLabel"></b><div id="cmpWhere" style="color:var(--text3)"></div></div></div>
+          <div class="quote" id="cmpQuote"></div>
+          <textarea id="composerText" aria-label="Note" placeholder="What should change here?"></textarea>
+          <div class="row"><span class="msg" id="cmpMsg">Esc closes · draft kept</span><button class="btn sm" id="cmpCancel">Close</button><button class="btn sm primary" id="cmpQueue">Queue note</button></div>
+        </section>
+
+        <div class="ihead"><span>Outbox</span><span class="grow"></span><span id="outMeta" style="font-weight:500"></span></div>
+        <div class="drafts" id="drafts"></div>
+        <ul class="slips" id="outbox"></ul>
+        <div id="receipts"></div>
+      </div>
+      <div class="ibody" id="pane-activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
+        <ul class="act" id="act"></ul>
+        <div class="msgbox fld"><label for="msgText">Message to the agent</label><textarea id="msgText" placeholder="Goes in the outbox with your other items"></textarea><div class="row"><button class="btn sm" id="msgQueue">Add to outbox</button></div></div>
+      </div>
+      <div class="sendbar">
+        <div class="check" id="reqCheck"></div>
+        <div class="sendrow"><span class="where" id="whereTxt">Saved on this computer’s host. The agent picks it up when it reconnects.</span><button class="btn primary" id="sendBtn" disabled><svg class="i"><use href="#i-send"/></svg><span>Send</span></button></div>
+      </div>
+    </aside>
+  </div>
+</div>
+<div class="scrim" id="scrim"></div>
+<nav class="dock" aria-label="Review shortcuts">
+  <button class="btn" id="dockContents"><svg class="i"><use href="#i-list"/></svg>Contents</button>
+  <button class="btn" id="dockQ"><svg class="i" style="color:var(--ask)"><use href="#i-q"/></svg><span id="dockQTxt">Q1 open</span></button>
+  <button class="btn primary" id="dockReview"><span id="dockRevTxt">Review</span></button>
+</nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(()=>{
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ico=(id,st='')=>`<svg class="i" ${st?`style="${st}"`:''}><use href="#i-${id}"/></svg>`;
+const QD={
+  Q1:{title:'When sending fails',sub:'Interrupted delivery',req:true,opts:{retry:'Save and retry',wait:'Wait for agent'}},
+  Q2:{title:'Acknowledge by',sub:'Acknowledgement detail',req:false,opts:{item:'Per item',batch:'Per batch'}}
+};
+const S={view:'compare',mark:false,q:{Q1:{choice:null,note:''},Q2:{choice:null,note:''}},
+  queue:[],drafts:{},composer:null,batchNo:412,seq:0,
+  batches:[{no:411,at:'14:01:12',state:'done',retries:0,addressed:'Addressed in R3 · see “Delivery has two steps”',acks:{'N:r2':'14:05'},
+    items:[{id:'N:r2',kind:'note',reg:'0411·1',label:'R2 · Sending feedback ¶2',note:'Pickup isn’t delivery.'}]}],sent:{},clock:14*3600+10*60,agentOnline:false,act:[]};
+const t=()=>{S.clock+=7+Math.floor(Math.random()*5);const h=Math.floor(S.clock/3600),m=Math.floor(S.clock%3600/60),s=S.clock%60;return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`};
+const hm=ts=>ts.slice(0,5);
+let toastT;function toast(m){const el=$('#toast');el.textContent=m;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),2400)}
+const isPhone=()=>matchMedia('(max-width:760px)').matches;
+
+/* ---------- activity ---------- */
+S.act=[
+ {at:'13:52',who:'agent',txt:'Published R2 · Delivery complete at pickup.'},
+ {at:'14:01',who:'you',txt:'Note on R2 · Sending feedback',q:'Pickup isn’t delivery. Last week two notes vanished when the agent restarted mid-read.'},
+ {at:'14:06',who:'agent',txt:'Published R3. Split host receipt from agent acknowledgement, added the queued log and retry de-duplication. Two questions, Q1 required.'},
+ {at:'14:07',who:'sys',txt:'Agent session ended. Items you send now wait on the host.'}
+];
+function renderAct(){$('#act').innerHTML=S.act.map(a=>`<li><time>${esc(a.at)}</time><div><span class="who ${a.who}">${a.who==='agent'?'Agent':a.who==='you'?'You':'Host'}</span>${esc(a.txt)}${a.q?`<blockquote>${esc(a.q)}</blockquote>`:''}</div></li>`).join('')}
+function log(who,txt,q){S.act.push({at:hm(t()),who,txt,q});renderAct()}
+
+/* ---------- view switching ---------- */
+const viewNotes={r2:'Reading R2 · read only',compare:'Showing what changed since R2',r3:'Reading R3 as published'};
+function setView(v){S.view=v;document.body.dataset.view=v;$$('[data-view-btn]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.viewBtn===v&&b.closest('.seg')?'true':'false'));$('#viewNote').textContent=viewNotes[v];
+  // R2 hides new section body; r3/compare show
+  $$('[data-only="r3"]').forEach(e=>e.style.display=v==='r2'?'none':'');$$('[data-only="r2"]').forEach(e=>e.style.display=v==='r2'?'':'none');
+  $$('[data-only="r3-or-compare"]').forEach(e=>e.style.display=v==='r2'?'none':'');$$('[data-only-not="r3"]').forEach(e=>e.style.display=v==='compare'?'':'none');
+  renderFlags()}
+$$('[data-view-btn]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.viewBtn)));
+
+/* ---------- questions ---------- */
+function qStatus(id){const it=S.queue.find(x=>x.id===id),d=S.q[id];
+  if(it){return (it.choice===d.choice&&it.note===d.note)?'queued':'edited'}
+  if(S.sent[id]){const s=S.sent[id];const same=s.choice===d.choice&&s.note===d.note;if(same)return s.ack?'ack':'saved'}
+  if(d.choice||d.note.trim())return 'draft';return QD[id].req?'open':'optional'}
+const stLabel={open:'Needs an answer',optional:'Not answered',draft:'Draft · not queued',queued:'In outbox',edited:'Edited · not updated',saved:'Saved on host',ack:'Acknowledged'};
+function renderQ(){for(const id of ['Q1','Q2']){const box=$('#'+id.toLowerCase());if(!box)continue;const st=qStatus(id);const chip=$('[data-st]',box);chip.className='st '+st;chip.textContent=stLabel[st];
+  box.classList.toggle('req-open',QD[id].req&&!S.q[id].choice&&!S.sent[id]?.choice&&!S.queue.find(x=>x.id===id&&x.choice));
+  const qb=$('[data-act="queue"]',box),rv=$('[data-act="revert"]',box),rm=$('[data-act="remove"]',box);
+  qb.textContent=st==='edited'?'Update queued answer':st==='queued'?'Queued':(S.sent[id]&&st==='draft')?'Queue follow-up':'Queue answer';
+  qb.disabled=st==='queued'||st==='saved'||st==='ack';rv.hidden=st!=='edited';rm.hidden=!(st==='queued'||st==='edited');
+  const ol=$('#ol'+id);ol.className='tag '+({open:'ask',queued:'ok',saved:'ok',ack:'done'}[st]||'muted');ol.textContent={open:'Required',optional:'Optional',draft:'Draft',queued:'Queued',edited:'Edited',saved:'Sent',ack:'Acknowledged'}[st];}
+  renderDlist()}
+function renderDlist(){$('#dlist').innerHTML=['Q1','Q2'].map(id=>{const st=qStatus(id),d=S.q[id];const val=d.choice?QD[id].opts[d.choice]:(QD[id].req?'No answer yet':'Optional · no answer');
+  return `<li><button data-goq="${id}"><span class="qid" style="${QD[id].req?'':'color:var(--text2);border-color:var(--line2)'}">${id}</span><span class="tt">${esc(QD[id].title)}<small>${esc(val)}</small></span><span class="st ${st}">${stLabel[st]}</span></button></li>`}).join('');
+  const open=['Q1','Q2'].filter(id=>QD[id].req&&!(S.q[id].choice&&['queued','saved','ack'].includes(qStatus(id))));
+  $('#dockQTxt').textContent=open.length?`${open[0]} open`:'Decisions'}
+let curQ=0;const QS=['Q1','Q2'];
+function goQ(id,focus=true){if(S.view==='r2')setView('compare');const box=$('#'+id.toLowerCase());curQ=QS.indexOf(id);closeSheet();
+  box.scrollIntoView({behavior:'smooth',block:'start'});$$('.q').forEach(q=>q.classList.toggle('focus',q===box));
+  if(focus)setTimeout(()=>{const c=$('input:checked',box)||$('input',box);c&&c.focus({preventScroll:true})},380)}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-goq]');if(g){e.preventDefault();goQ(g.dataset.goq)}
+  const b=e.target.closest('[data-back]');if(b){e.preventDefault();const tgt=b.dataset.back==='Q1'?$('[data-target="l-fail"]'):$('[data-target="p-ack"]');tgt.scrollIntoView({behavior:'smooth',block:'center'});flash(tgt)}});
+function flash(el){el.animate([{background:'rgba(241,181,74,.22)'},{background:'transparent'}],{duration:1400,easing:'ease-out'})}
+$('#qPrev').onclick=()=>goQ(QS[(curQ+QS.length-1)%QS.length]);$('#qNext').onclick=()=>goQ(QS[(curQ+1)%QS.length]);
+
+$$('.q').forEach(box=>{const id=box.dataset.q;
+  $$('input[type=radio]',box).forEach(r=>r.addEventListener('change',()=>{S.q[id].choice=r.value;$('[data-msg]',box).textContent='';renderAll()}));
+  $('textarea',box).addEventListener('input',e=>{S.q[id].note=e.target.value;renderQ();renderOutbox();renderCheck()});
+  $('[data-act="queue"]',box).onclick=()=>queueQ(id);
+  $('[data-act="revert"]',box).onclick=()=>{const it=S.queue.find(x=>x.id===id);S.q[id]={choice:it.choice,note:it.note};syncQ(id);renderAll()};
+  $('[data-act="remove"]',box).onclick=()=>removeItem(id)});
+function syncQ(id){const box=$('#'+id.toLowerCase());$$('input[type=radio]',box).forEach(r=>r.checked=r.value===S.q[id].choice);$('textarea',box).value=S.q[id].note}
+function nextReg(){S.seq++;return `${String(S.batchNo).padStart(4,'0')}·${S.seq}`}
+function queueQ(id){const d=S.q[id],box=$('#'+id.toLowerCase()),msg=$('[data-msg]',box);
+  if(!d.choice&&!d.note.trim()){msg.textContent='Choose an answer or write a note first.';msg.className='msg err';return}
+  const ex=S.queue.find(x=>x.id===id);
+  const val=d.choice?QD[id].opts[d.choice]:'Comment only · question stays open';
+  if(ex){Object.assign(ex,{choice:d.choice,note:d.note,value:val,replaced:hm(t())});msg.className='msg';msg.textContent=`Replaced ${ex.reg} · still one entry`}
+  else{S.queue.push({id,kind:'decision',reg:nextReg(),label:`${id} · ${QD[id].title}`,choice:d.choice,note:d.note,value:val});msg.className='msg';msg.textContent='Added to outbox'}
+  renderAll();pulse(id)}
+function pulse(id){requestAnimationFrame(()=>{const el=$(`.slip[data-id="${CSS.escape(id)}"]`);if(el){el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),700)}})}
+
+/* ---------- notes / composer ---------- */
+function openComposer(key,info){S.composer=key;const dr=S.drafts[key]||(S.drafts[key]={text:'',...info});Object.assign(dr,info);
+  const ex=S.queue.find(x=>x.id==='N:'+key);if(ex&&!dr.touched)dr.text=ex.note;
+  $('#composer').hidden=false;$('#cmpLabel').textContent=dr.label;$('#cmpWhere').textContent=dr.where||'';$('#cmpQuote').textContent=dr.quote?`“${dr.quote}”`:'';$('#cmpQuote').hidden=!dr.quote;
+  $('#composerText').value=dr.text;$('#cmpQueue').textContent=ex?'Update note':'Queue note';$('#cmpMsg').textContent=ex?`Editing ${ex.reg}`:'Esc closes · draft kept';
+  showTab('review');if(isPhone())openSheet();$('#pane-review').scrollTop=0;setTimeout(()=>$('#composerText').focus({preventScroll:true}),isPhone()?360:30);renderDrafts()}
+function closeComposer(){S.composer=null;$('#composer').hidden=true;renderDrafts();renderFlags()}
+$('#composerText').addEventListener('input',e=>{const d=S.drafts[S.composer];if(d){d.text=e.target.value;d.touched=true;renderOutbox();renderCheck()}});
+$('#cmpCancel').onclick=closeComposer;
+$('#cmpQueue').onclick=()=>{const key=S.composer,d=S.drafts[key];if(!d.text.trim()){$('#cmpMsg').textContent='Write a note first.';return}
+  const id='N:'+key,ex=S.queue.find(x=>x.id===id);
+  if(ex){Object.assign(ex,{note:d.text,replaced:hm(t())});toast(`Replaced ${ex.reg} · still one entry`)}
+  else S.queue.push({id,kind:'note',reg:nextReg(),label:d.label,where:d.where,quote:d.quote,note:d.text,target:d.target,frame:d.frame});
+  delete S.drafts[key];closeComposer();renderAll();pulse(id)};
+function renderDrafts(){const ds=Object.entries(S.drafts).filter(([k,d])=>k!==S.composer&&d.text.trim()&&!S.queue.find(x=>x.id==='N:'+k));
+  $('#drafts').innerHTML=ds.map(([k,d])=>`<button data-draft="${esc(k)}">${ico('edit','color:var(--mark)')} <b>Draft not queued</b> · ${esc(d.label)}</button>`).join('')}
+$('#drafts').addEventListener('click',e=>{const b=e.target.closest('[data-draft]');if(b){const d=S.drafts[b.dataset.draft];openComposer(b.dataset.draft,{})}});
+
+/* doc targets: mark-mode click + text selection */
+const doc=$('#doc');
+doc.addEventListener('click',e=>{if(!S.mark)return;const blk=e.target.closest('[data-target]');if(!blk)return;if(e.target.closest('a,button,input,textarea,label'))return;e.preventDefault();
+  openComposer('doc:'+blk.dataset.target,{label:blk.dataset.label,where:`R3 · ${S.view==='r2'?'read in R2':'Plan'}`,quote:blk.innerText.replace(/\s+/g,' ').trim().slice(0,180),target:blk.dataset.target})});
+const selBtn=$('#selNote');let selInfo=null;
+document.addEventListener('selectionchange',()=>{const s=getSelection();if(!s.rangeCount||s.isCollapsed){selBtn.style.display='none';return}
+  const r=s.getRangeAt(0);const n=r.commonAncestorContainer.nodeType===1?r.commonAncestorContainer:r.commonAncestorContainer.parentElement;const blk=n.closest&&n.closest('#doc [data-target]');
+  const txt=s.toString().replace(/\s+/g,' ').trim();if(!blk||txt.length<3||n.closest('.q')){selBtn.style.display='none';return}
+  const rc=r.getBoundingClientRect(),col=$('#doccol'),cr=col.getBoundingClientRect();selInfo={blk,txt};
+  selBtn.style.display='inline-flex';selBtn.style.top=(rc.bottom-cr.top+col.scrollTop+8)+'px';selBtn.style.left=Math.max(8,Math.min(rc.left-cr.left,cr.width-170))+'px'});
+selBtn.addEventListener('mousedown',e=>e.preventDefault());
+selBtn.onclick=()=>{if(!selInfo)return;const {blk,txt}=selInfo;openComposer('sel:'+blk.dataset.target+':'+txt.slice(0,40),{label:`“${txt.length>38?txt.slice(0,38)+'…':txt}”`,where:`${blk.dataset.label} · selected text`,quote:txt,target:blk.dataset.target});selBtn.style.display='none';getSelection().removeAllRanges()};
+
+function renderFlags(){$$('#doc .flag').forEach(f=>f.remove());$$('#doc .flagged').forEach(f=>f.classList.remove('flagged'));
+  const notes=allNotes();notes.forEach((it,i)=>{if(it.target){const blk=$(`#doc [data-target="${it.target}"]`);if(blk&&blk.offsetParent){const f=document.createElement('button');f.className='flag';f.textContent=i+1;f.title=`Note ${i+1}: ${it.note}`;f.setAttribute('aria-label',`Open note ${i+1}`);f.onclick=ev=>{ev.stopPropagation();const k=it.id.slice(2);openComposer(k,{})};blk.appendChild(f)}}});
+  if(S.composer){const d=S.drafts[S.composer];if(d&&d.target){const b=$(`#doc [data-target="${d.target}"]`);b&&b.classList.add('flagged')}}
+  post({type:'flags',flags:notes.map((it,i)=>it.frame?{k:it.frame,n:i+1}:null).filter(Boolean),active:S.composer&&S.drafts[S.composer]?.frame||null})}
+function allNotes(){return S.queue.filter(x=>x.kind==='note')}
+
+/* ---------- outbox ---------- */
+function slipHTML(it){const k=it.kind;const kn=k==='decision'?'Decision':k==='note'?'Note':'Message';const ic=k==='decision'?'q':k==='note'?'flag':'msg';
+  return `<li class="slip" data-id="${esc(it.id)}"><div class="sh"><span class="kind ${k}">${ico(ic)}${kn}</span><span class="mono reg">${esc(it.reg)}</span><span class="grow"></span>${it.replaced?`<span class="replaced">replaced ${esc(it.replaced)}</span>`:''}
+  <span class="acts"><button data-act="edit" aria-label="Edit ${esc(it.reg)}" title="Edit">${ico('edit')}</button><button data-act="remove" aria-label="Remove ${esc(it.reg)}" title="Remove">${ico('x')}</button></span></div>
+  <div class="sv">${k==='decision'?`${esc(it.id)} · <b>${esc(it.value)}</b>`:k==='note'?`<b>${esc(it.label)}</b>`:''}</div>
+  ${k==='note'&&it.where?`<div class="sq">${esc(it.where)}</div>`:''}
+  ${it.note?`<div class="sn">${esc(it.note)}</div>`:''}
+  <div class="stamps"><span class="stamp">${ico('host','width:12px;height:12px')}Host</span><span class="stamp">${ico('agent','width:12px;height:12px')}Agent</span></div></li>`}
+function hasChanges(){
+  return S.queue.some(it=>it.kind==='decision'?qStatus(it.id)==='edited':
+   it.kind==='message'?S.editingMsg===it.id&&$('#msgText').value.trim()!==it.note:
+   it.kind==='note'&&S.drafts[it.id.slice(2)]?.touched&&S.drafts[it.id.slice(2)].text!==it.note)
+}
+function renderOutbox(){const ul=$('#outbox');const n=S.queue.length;
+  ul.innerHTML=n?S.queue.map(slipHTML).join(''):`<li class="empty">Nothing queued. Answer a decision, select text, or turn on Mark and click a passage or the preview.</li>`;
+  $('#cntOut').textContent=n;$('#outMeta').textContent=n?`${n} item${n>1?'s':''} · not sent`:'';
+  $('#sendBtn span').textContent=n?`Send ${n} item${n>1?'s':''}`:'Send';$('#sendBtn').disabled=!n||hasChanges();
+  $('#dockRevTxt').textContent=n?`Outbox · ${n}`:'Review';renderDrafts()}
+$('#outbox').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const id=b.closest('.slip').dataset.id;const it=S.queue.find(x=>x.id===id);
+  if(b.dataset.act==='remove')removeItem(id);
+  else if(it.kind==='decision')goQ(id);
+  else if(it.kind==='note')openComposer(id.slice(2),{});
+  else{showTab('activity');$('#msgText').value=it.note;$('#msgText').focus();S.editingMsg=id;$('#msgQueue').textContent='Update message'}});
+function removeItem(id){const i=S.queue.findIndex(x=>x.id===id);if(i<0)return;const [it]=S.queue.splice(i,1);
+  if(it.kind==='note'){S.drafts[id.slice(2)]={label:it.label,where:it.where,quote:it.quote,text:it.note,target:it.target,frame:it.frame}}
+  renderAll();toast(it.kind==='note'?`Removed ${it.reg} · text kept as a draft`:`Removed ${it.reg} from outbox`)}
+$('#msgText').addEventListener('input',()=>{renderOutbox();renderCheck()});
+$('#msgQueue').onclick=()=>{const v=$('#msgText').value.trim();if(!v)return;
+  if(S.editingMsg){const it=S.queue.find(x=>x.id===S.editingMsg);if(it){it.note=v;it.replaced=hm(t())}S.editingMsg=null;$('#msgQueue').textContent='Add to outbox'}
+  else S.queue.push({id:'M:'+Date.now(),kind:'message',reg:nextReg(),note:v});$('#msgText').value='';renderAll();toast('Message added to outbox');showTab('review')};
+
+/* ---------- send + receipts ---------- */
+function renderCheck(){const q1=qStatus('Q1');const answered=S.q.Q1.choice&&['queued','saved','ack'].includes(q1)||(S.sent.Q1&&S.sent.Q1.choice);
+  const c=$('#reqCheck');if(hasChanges()){
+    c.className='check';c.textContent='Update your edited item or revert it before sending.';return
+  }if(answered){c.className='check ok';c.innerHTML=`${ico('check')}<span>Required decisions answered.</span>`}
+  else{c.className='check';c.innerHTML=`${ico('warn')}<span><a href="#q1" data-goq="Q1">Q1 is required</a> and ${q1==='edited'||q1==='draft'?'has an unqueued change':'not answered'}. You can still send now; Q1 stays open.</span>`}}
+$('#sendBtn').onclick=()=>{if(!S.queue.length||hasChanges())return;document.body.inert=true;const btn=$('#sendBtn');btn.disabled=true;$('#sendBtn span').textContent='Saving on host…';
+  setTimeout(()=>{document.body.inert=false;const items=S.queue.splice(0);const at=t();const b={no:S.batchNo,items,at,acks:{},state:'saved',retries:0};S.batches.unshift(b);
+    items.forEach(it=>{if(it.kind==='decision')S.sent[it.id]={choice:it.choice,note:it.note,ack:false,batch:b.no}});
+    S.batchNo++;S.seq=0;$$('.q [data-msg]').forEach(m=>{m.textContent='';m.className='msg'});log('you',`Sent batch B-${String(b.no).padStart(4,'0')} · ${items.length} item${items.length>1?'s':''}. Saved on host ${at}, waiting for agent.`);
+    renderAll();toast(`Saved on host · B-${String(b.no).padStart(4,'0')}`);
+    requestAnimationFrame(()=>{const r=$('#receipts .receipt');r&&r.scrollIntoView({block:'nearest',behavior:'smooth'})})},520)};
+function receiptHTML(b){const id=`B-${String(b.no).padStart(4,'0')}`;const n=b.items.length,ack=Object.keys(b.acks).length;
+  const head=b.state==='saved'?`Saved on host · waiting for agent`:ack<n?`Agent is acknowledging · ${ack} of ${n}`:`Acknowledged by agent · ${n} of ${n}`;
+  return `<section class="receipt" data-batch="${b.no}" aria-label="Receipt ${id}"><div class="rh"><b>${head}</b><span class="mono">${id}</span><small>${b.addressed?esc(b.addressed)+' · ':''}Saved ${esc(b.at)} on this computer’s host${b.retries?` · ${b.retries} retr${b.retries>1?'ies':'y'} returned this receipt, no duplicates`:''}</small></div>
+  <ul class="ritems">${b.items.map(it=>{const a=b.acks[it.id];return `<li><span class="mono">${esc(it.reg)}</span><span class="lbl">${esc(it.kind==='decision'?`${it.id} · ${it.value}`:it.kind==='note'?`Note · ${it.label}`:`Message · ${it.note}`)}</span>
+   <span class="stamps"><span class="stamp host">${ico('check','width:12px;height:12px')}Host ${esc(hm(b.at))}</span>${a?`<span class="stamp agent${b.fresh===it.id?' fresh':''}">${ico('check','width:12px;height:12px')}Agent ${esc(a)}</span>`:`<span class="stamp wait">${ico('agent','width:12px;height:12px')}Agent · waiting</span>`}</span></li>`}).join('')}</ul>
+  ${b.state==='saved'?`<div class="rf"><div class="cmd"><code>proofsheet resume feedback-delivery</code><button class="iconbtn" data-copy aria-label="Copy resume command">${ico('copy')}</button></div><div class="btns"><button class="btn sm" data-retry>${ico('retry')}Simulate lost response</button><button class="btn sm" data-pickup id="pickupBtn">${ico('agent')}Simulate agent pickup</button></div></div>`:''}</section>`}
+function renderReceipts(){$('#receipts').innerHTML=S.batches.length?`<div class="ihead"><span>Sent</span></div>`+S.batches.map(receiptHTML).join(''):''}
+$('#receipts').addEventListener('click',e=>{const r=e.target.closest('.receipt');if(!r)return;const b=S.batches.find(x=>x.no==+r.dataset.batch);
+  if(e.target.closest('[data-copy]')){navigator.clipboard?.writeText('proofsheet resume feedback-delivery').then(()=>toast('Copied resume command'),()=>toast('Select the resume command to copy it'))??toast('Select the resume command to copy it')}
+  if(e.target.closest('[data-retry]')){b.retries++;log('sys',`Retry of B-${String(b.no).padStart(4,'0')} returned the original receipt. No duplicate items.`);renderReceipts();toast('Same receipt returned · no duplicates')}
+  if(e.target.closest('[data-pickup]'))pickup(b)});
+function pickup(b){if(b.state!=='saved')return;b.state='acking';S.agentOnline=true;renderPresence();log('sys',`Agent reconnected and read B-${String(b.no).padStart(4,'0')}.`);renderReceipts();
+  b.items.forEach((it,i)=>setTimeout(()=>{b.acks[it.id]=hm(t());b.fresh=it.id;if(it.kind==='decision'&&S.sent[it.id])S.sent[it.id].ack=true;
+    if(i===b.items.length-1){b.state='done';const dec=b.items.filter(x=>x.kind==='decision').map(x=>`${x.id} ${x.value}`).join(', ');
+      log('agent',`Acknowledged ${b.items.length} of ${b.items.length} items in B-${String(b.no).padStart(4,'0')}.`,`${dec?`Taking ${dec}. `:''}${b.items.some(x=>x.kind==='note')?'Notes are open until I post R4.':'I’ll post R4 with the changes.'}`)}
+    renderAll()},450+i*420))}
+function renderPresence(){const p=$('#agentPres');$('.dot',p).className='dot '+(S.agentOnline?'on':'off');$('#agentTxt').innerHTML=S.agentOnline?'Agent connected':'Agent offline<span class="since"> since 14:07</span>';
+  $('#whereTxt').textContent=S.agentOnline?'Saved on this computer’s host. The agent is connected and will acknowledge each item.':'Saved on this computer’s host. The agent picks it up when it reconnects.'}
+
+/* ---------- tabs / sheet / rail ---------- */
+function showTab(n){const r=n==='review';$('#tab-review').setAttribute('aria-selected',r);$('#tab-activity').setAttribute('aria-selected',!r);$('#pane-review').hidden=!r;$('#pane-activity').hidden=r}
+$('#tab-review').onclick=()=>showTab('review');$('#tab-activity').onclick=()=>showTab('activity');
+function openSheet(){$('#insp').classList.add('open');$('#scrim').classList.add('on')}
+function closeSheet(){$('#insp').classList.remove('open');$('#rail').classList.remove('open');$('#scrim').classList.remove('on');$('#contentsBtn').setAttribute('aria-expanded','false')}
+$('#sheetClose').onclick=closeSheet;$('#scrim').onclick=closeSheet;
+$('#dockReview').onclick=()=>{showTab('review');openSheet()};$('#dockQ').onclick=()=>{const open=QS.find(id=>QD[id].req&&qStatus(id)!=='queued')||'Q1';goQ(open)};
+const toggleRail=()=>{const o=$('#rail').classList.toggle('open');$('#scrim').classList.toggle('on',o);$('#contentsBtn').setAttribute('aria-expanded',o)};
+$('#contentsBtn').onclick=toggleRail;$('#dockContents').onclick=toggleRail;
+$('#rail').addEventListener('click',e=>{const a=e.target.closest('a[data-sec]');if(!a)return;e.preventDefault();const id=a.dataset.sec;
+  if(id==='q1'||id==='q2'){goQ(id.toUpperCase());return}if(S.view==='r2'&&id==='s-int')setView('compare');$('#'+id).scrollIntoView({behavior:'smooth',block:'start'});closeSheet()});
+$('#chgOnly').onchange=e=>$$('#olist li').forEach(li=>{li.style.display=e.target.checked&&!$('a[data-chg]',li)?'none':''});
+$('#doc').addEventListener('click',e=>{const a=e.target.closest('.chg a');if(a){e.preventDefault();const tg=$(a.getAttribute('href'));tg.scrollIntoView({behavior:'smooth',block:'center'});flash(tg)}});
+const secs=['s-top','s-send','s-states','s-record','s-int','q1','s-ack','q2','s-prev'];
+$('#doccol').addEventListener('scroll',()=>{let cur='s-top';for(const id of secs){const el=$('#'+id);if(el&&el.offsetParent&&el.getBoundingClientRect().top<140)cur=id}
+  $$('#olist a').forEach(a=>a.classList.toggle('cur',a.dataset.sec===cur));selBtn.style.display='none'},{passive:true});
+
+/* ---------- mark mode ---------- */
+function setMark(on){S.mark=on;document.body.classList.toggle('marking',on);$('#markBtn').setAttribute('aria-pressed',on);
+  $('#pvMode').textContent=on?'Mark: click any element, nothing activates':'Explore: controls work';post({type:'mark',on})}
+$('#markBtn').onclick=()=>setMark(!S.mark);
+document.addEventListener('keydown',e=>{const typing=/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)&&document.activeElement.type!=='radio';
+  if(e.key==='Escape'){if(S.composer){closeComposer();toast('Draft kept')}else closeSheet();return}
+  if(typing||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='m'||e.key==='M'){setMark(!S.mark)}else if(e.key==='j'){$('#qNext').click()}else if(e.key==='k'){$('#qPrev').click()}});
+
+/* ---------- preview frame (sandboxed, own document; its modal can't block the shell) ---------- */
+const frame=$('#preview');
+function post(m){try{frame.contentWindow&&frame.contentWindow.postMessage(m,'*')}catch(_){}}
+window.addEventListener('message',e=>{if(e.source!==frame.contentWindow)return;const d=e.data;if(!d||typeof d!=='object')return;
+  if(S.mark&&d.type==='target'&&typeof d.k==='string'&&d.k.length<100){const label=String(d.label||'element').slice(0,80);
+    openComposer('pv:'+d.k,{label,where:`Preview · send-dialog.html${d.inDialog?' · dialog open':''}`,quote:String(d.quote||'').slice(0,180),frame:d.k})}
+  if(d.type==='ready'){post({type:'mark',on:S.mark});renderFlags()}
+  if(d.type==='did'){log('sys',`Preview: ${String(d.what).slice(0,60)} (inside the preview only).`)}});
+const PV=`<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 Georgia,"Iowan Old Style",serif;background:#f4f2ee;color:#22201c;padding:18px}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border:1px solid #ddd6ca;border-radius:8px}
+.bar b{flex:1}button{font:600 13px system-ui,sans-serif;border-radius:6px;padding:8px 12px;border:1px solid #b9b0a1;background:#fff;color:#22201c;cursor:pointer}
+button.go{background:#1f4d3a;border-color:#1f4d3a;color:#fff}
+.list{margin-top:12px;background:#fff;border:1px solid #ddd6ca;border-radius:8px;padding:6px 12px;color:#57524a}
+.list p{margin:6px 0}
+dialog{border:0;border-radius:12px;padding:20px 20px 16px;width:min(420px,calc(100% - 24px));box-shadow:0 20px 60px rgba(0,0,0,.35);color:#22201c}
+dialog::backdrop{background:rgba(30,26,20,.45)}
+h2{font-size:19px;margin:0 0 8px}dialog p{margin:0 0 10px}ul{margin:0 0 12px;padding-left:18px;color:#57524a}
+.ft{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}label{display:flex;gap:8px;align-items:center;font:13px system-ui,sans-serif;color:#57524a}
+html.marking *{cursor:crosshair!important}.hov{outline:2px dashed #7b5cff!important;outline-offset:2px}
+[data-n]{position:relative;outline:2px solid #7b5cff;outline-offset:2px;border-radius:4px}
+[data-n]::after{content:attr(data-n);position:absolute;right:-10px;top:-10px;width:20px;height:20px;border-radius:10px 10px 10px 3px;background:#b9a0ff;color:#160c33;font:700 11px/20px ui-monospace,monospace;text-align:center}
+.active{outline:2px solid #7b5cff;outline-offset:3px;background:rgba(185,160,255,.18)}
+.sent{font:13px system-ui,sans-serif;color:#1f4d3a;margin-top:10px}
+</style></head><body>
+<div class="bar"><b data-k="title" data-label="Toolbar title">Feedback delivery · R3</b><span data-k="count" data-label="Queued count" style="font:13px system-ui;color:#57524a">3 queued</span><button class="go" id="open" data-k="open" data-label="Button “Send…”">Send…</button></div>
+<div class="list"><p>Q2 · Per item</p><p>Note on “Delivery states”</p><p>Note on “Interrupted delivery”</p></div>
+<div class="sent" id="sent"></div>
+<dialog id="dlg" aria-labelledby="dt">
+<h2 id="dt" data-k="dtitle" data-label="Dialog title">Send 3 items to the host?</h2>
+<p data-k="dbody" data-label="Dialog body">Your agent is offline. Proofsheet saves these items on this computer and the agent picks them up when it reconnects.</p>
+<ul data-k="dlist" data-label="Dialog item list"><li>Q2 · Per item</li><li>Note on “Delivery states”</li><li>Note on “Interrupted delivery”</li></ul>
+<p data-k="dsafe" data-label="Dialog reassurance line" style="font:13px system-ui;color:#57524a">Nothing is lost if this tab closes after you send.</p>
+<label data-k="dend" data-label="Checkbox “End the review after sending”"><input type="checkbox"> End the review after sending</label>
+<div class="ft"><button id="cancel" data-k="dcancel" data-label="Button “Cancel”">Cancel</button><button class="go" id="send" data-k="dsend" data-label="Button “Send to host”">Send to host</button></div>
+</dialog>
+<script>
+var mark=false,hov=null,P=window.parent,d=document.getElementById('dlg');
+function open(){if(!d.open)d.showModal()}
+document.getElementById('open').onclick=function(){open();P.postMessage({type:'did',what:'opened the dialog'},'*')};
+document.getElementById('cancel').onclick=function(){d.close();P.postMessage({type:'did',what:'dialog cancelled'},'*')};
+document.getElementById('send').onclick=function(){d.close();document.getElementById('sent').textContent='Sent (preview only, nothing left this frame).';P.postMessage({type:'did',what:'pressed Send to host'},'*')};
+d.addEventListener('cancel',function(e){if(mark)e.preventDefault()});
+function tgt(e){return e.target.closest?e.target.closest('[data-k]'):null}
+document.addEventListener('click',function(e){if(!mark)return;e.preventDefault();e.stopPropagation();var el=tgt(e);if(!el)return;
+ P.postMessage({type:'target',k:el.dataset.k,label:el.dataset.label,quote:(el.innerText||'').replace(/\\s+/g,' ').trim(),inDialog:!!el.closest('dialog')},'*')},true);
+document.addEventListener('mouseover',function(e){if(!mark)return;var el=tgt(e);if(hov)hov.classList.remove('hov');hov=el;if(el)el.classList.add('hov')});
+document.addEventListener('keydown',function(e){if(mark&&(e.key==='Enter'||e.key===' ')){var el=document.activeElement&&document.activeElement.closest('[data-k]');if(el){e.preventDefault();P.postMessage({type:'target',k:el.dataset.k,label:el.dataset.label,quote:(el.innerText||'').trim(),inDialog:!!el.closest('dialog')},'*')}}},true);
+window.addEventListener('message',function(e){if(e.source!==P)return;var m=e.data||{};
+ if(m.type==='mark'){mark=!!m.on;document.documentElement.classList.toggle('marking',mark);if(!mark&&hov){hov.classList.remove('hov');hov=null}}
+ if(m.type==='flags'){[].forEach.call(document.querySelectorAll('[data-n]'),function(x){x.removeAttribute('data-n')});[].forEach.call(document.querySelectorAll('.active'),function(x){x.classList.remove('active')});
+  (m.flags||[]).forEach(function(f){var el=document.querySelector('[data-k="'+String(f.k).replace(/[^a-z0-9-]/gi,'')+'"]');if(el)el.setAttribute('data-n',f.n)});
+  if(m.active){var a=document.querySelector('[data-k="'+String(m.active).replace(/[^a-z0-9-]/gi,'')+'"]');if(a)a.classList.add('active')}}});
+open();P.postMessage({type:'ready'},'*');
+<\/script></body></html>`;
+frame.srcdoc=PV;
+
+function renderAll(){renderQ();renderOutbox();renderReceipts();renderCheck();renderFlags()}
+renderAct();setView('compare');renderAll();renderPresence();
+})();
+</script>
+</body>
+</html>

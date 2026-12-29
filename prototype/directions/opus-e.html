@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proofsheet · Facing Reply</title>
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+:root{
+  color-scheme:light dark;
+  --desk:#d9dee5;--sheet:#fff;--reply:#fafbfd;--ink:#1b2231;--mut:#556073;
+  --rule:#c3cbd7;--edge:#7b879a;--claret:#871b40;--on:#fff;--ribbon:#f5dce3;
+  --pad:20px;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --ui:system-ui,-apple-system,"Segoe UI",sans-serif
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --desk:#10141b;--sheet:#1c222d;--reply:#202734;--ink:#edf0f5;--mut:#aeb8c8;
+    --rule:#414c5e;--edge:#8793a7;--claret:#f3a6bd;--on:#2a0a16;--ribbon:#4b2433
+  }
+}
+body{margin:0;background:var(--desk);color:var(--ink);font:400 18px/1.6 var(--serif)}
+h1,h2,p,ol{margin:0;padding:0}
+h1,h2{font-weight:400;text-wrap:balance}
+button{
+  min-height:44px;padding:8px 14px;border:1px solid var(--edge);border-radius:5px;
+  background:transparent;color:inherit;font:500 15px/1.3 var(--ui);cursor:pointer
+}
+button:hover:not(:disabled){border-color:var(--claret);color:var(--claret)}
+:focus-visible{outline:3px solid var(--claret);outline-offset:3px}
+.top{
+  position:sticky;top:-52px;z-index:3;display:grid;grid-template-columns:1fr auto;gap:0 12px;
+  padding:8px var(--pad);background:var(--desk);font:400 13px/22px var(--ui)
+}
+.brand{font:italic 400 20px/22px var(--serif)}
+.doc{grid-column:1/-1;grid-row:2}
+.demo,.doc{color:var(--mut)}
+.go{grid-column:1/-1;display:flex;gap:8px;margin-top:8px}
+.go button{flex:1;background:var(--sheet)}
+.work{padding:28px var(--pad) 36px;background:var(--sheet)}
+h1{font-size:clamp(34px,4.6vw,60px);line-height:1.04;letter-spacing:-.025em}
+.work>p{max-width:34em;margin-top:18px}
+.ribbon{
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+  margin:22px calc(var(--pad)*-1);padding:16px var(--pad);background:var(--ribbon)
+}
+.ribbon p{flex:1 1 240px;font-size:22px;font-style:italic;line-height:1.3}
+.ribbon button{border-color:var(--claret);color:var(--claret)}
+.ribbon #anchor{background:var(--claret);color:var(--on)}
+.editions{list-style:none;border-bottom:1px solid var(--rule)}
+.editions li{
+  display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;
+  gap:0 8px;min-height:62px;padding:8px 0;border-top:1px solid var(--rule)
+}
+.editions b{font-size:23px;font-weight:400;font-variant-numeric:lining-nums;color:var(--claret)}
+.editions span{line-height:1.3}
+.editions small{display:block;font:400 13px/1.5 var(--ui);color:var(--mut)}
+.editions iframe{grid-column:1/-1;width:100%;min-height:240px;margin-top:10px;border:1px solid var(--rule);background:#fff}
+.leaf{display:contents}
+nav{display:flex;padding:0 calc(var(--pad) - 10px);background:var(--ribbon)}
+nav button{
+  min-height:48px;padding:8px 10px;border:0;border-bottom:3px solid transparent;border-radius:0
+}
+nav button.active{border-color:var(--claret);color:var(--claret);font-weight:650}
+nav :focus-visible{outline-offset:-4px}
+#workspace{padding:26px var(--pad) 32px;background:var(--reply);scroll-margin-top:68px}
+.tag,.hint{font:400 14px/1.5 var(--ui);color:var(--mut)}
+.tag b{color:var(--claret);font-weight:650}
+h2{margin:4px 0 8px;font-size:clamp(27px,2.8vw,37px);line-height:1.14;letter-spacing:-.018em}
+.endings{margin:18px 0 22px;border-bottom:1px solid var(--rule)}
+.ending{
+  display:grid;grid-template-columns:22px 1fr;align-items:start;gap:14px;
+  padding:14px 0;border-top:1px solid var(--rule);cursor:pointer
+}
+.ending input{width:20px;height:20px;margin:8px 0 0;accent-color:var(--claret)}
+.ending b{display:block;font-size:27px;font-weight:400;line-height:1.3;letter-spacing:-.01em}
+.ending small{display:block;font:400 14px/1.5 var(--ui);color:var(--mut)}
+.ending:hover b,.ending:has(:checked) b{color:var(--claret)}
+.ending:has(:checked) b{font-style:italic}
+.field{display:block;font-size:22px;font-style:italic;line-height:1.4}
+.field small{margin-left:6px;font:400 14px var(--ui);color:var(--mut)}
+textarea{
+  display:block;width:100%;min-height:98px;margin:4px 0 16px;padding:0 4px;resize:vertical;
+  border:0;border-bottom:1px solid var(--edge);border-radius:0;color:inherit;
+  font:400 18px/32px var(--serif);background-color:transparent;background-attachment:local;
+  background-image:repeating-linear-gradient(transparent 0 31px,var(--edge) 31px 32px)
+}
+form [type=submit],#send{background:var(--claret);border-color:var(--claret);color:var(--on);font-weight:650}
+form [type=submit]:hover,#send:hover:not(:disabled){color:var(--on);text-decoration:underline;text-underline-offset:4px}
+#quote{margin:12px 0 22px;font-size:21px;font-style:italic;line-height:1.4}
+#queueList{margin-top:16px}
+#queueList:empty::before{content:"Nothing here yet";color:var(--mut);font-style:italic}
+#queueList section{padding:16px 0;border-top:1px solid var(--rule)}
+#queueList p{margin-bottom:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+#queueList button{margin:0 8px 4px 0}
+.signoff{
+  position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;
+  justify-content:space-between;gap:8px 16px;padding:10px var(--pad);
+  background:var(--reply);border-top:3px double var(--edge);font:400 15px/1.45 var(--ui)
+}
+#message{flex:1 1 100%;max-height:28dvh;overflow:auto;white-space:pre-line;overflow-wrap:anywhere}
+#send:disabled{background:transparent;border:1px dashed var(--edge);color:var(--mut);cursor:not-allowed}
+@media (min-width:760px){
+  :root{--pad:clamp(24px,4vw,56px)}
+  .top{
+    top:0;height:64px;grid-template-columns:auto 1fr auto;align-content:center;
+    gap:0 22px;padding:0 24px;line-height:18px
+  }
+  .brand{grid-row:1/3;align-self:center;font-size:25px}
+  .doc,.demo{grid-column:2}
+  .doc{grid-row:1;color:var(--ink)}
+  .demo{grid-row:2}
+  .go{grid-column:3;grid-row:1/3;margin:0}
+  .go button{flex:0 0 auto;white-space:nowrap}
+  .folio{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;
+    max-width:1320px;margin:auto;padding:0 24px
+  }
+  .work{min-height:calc(100dvh - 64px);padding-block:44px 64px;border-radius:3px 0 0 0}
+  .leaf{
+    position:sticky;top:64px;display:flex;flex-direction:column;height:calc(100dvh - 64px);
+    background:var(--reply);border-left:1px solid var(--rule);
+    box-shadow:-14px 0 22px -20px #0008
+  }
+  nav{flex:none}
+  #workspace{flex:1;min-height:0;overflow:auto}
+  .signoff{position:static;flex:none}
+}
+</style>
+</head>
+<body class="opus-e">
+<header class="top">
+  <p class="brand">Proofsheet</p>
+  <p class="demo">Demo · Agent offline</p>
+  <p class="doc">Field guide · R6 · North trail publication plan</p>
+  <div class="go">
+    <button id="jump">Q7 · <span id="state">Open</span></button>
+    <button id="tray">Queue (0)</button>
+  </div>
+</header>
+<main class="folio">
+  <article class="work">
+    <h1>Keep earlier maps available</h1>
+    <p>The north trail now crosses the river on the new bridge. Printed guides still send readers to the ferry landing.</p>
+    <div class="ribbon">
+      <p>Show the three latest editions</p>
+      <button id="anchor" aria-label="Q7, answer this question">Q7</button>
+      <button data-tab="annotate">Add note</button>
+    </div>
+    <ol class="editions">
+      <li><b>R6</b><span>New bridge<small>Current</small></span></li>
+      <li>
+        <b>R5</b><span>Ferry landing<small>Preview</small></span>
+        <button id="preview">Preview R5</button>
+        <iframe hidden sandbox="allow-scripts" title="Earlier route"></iframe>
+      </li>
+      <li><b>R4</b><span>Pine grove<small>Preview</small></span></li>
+    </ol>
+    <p>A reader holding an older guide can then match the page in hand to the route on the ground. R6 shows the new bridge. R5 shows the ferry landing and R4 shows the pine grove.</p>
+  </article>
+  <div class="leaf">
+    <nav aria-label="Your reply">
+      <button class="active" data-tab="answer">Answer</button>
+      <button data-tab="annotate">Note</button>
+      <button data-tab="queue">Outbox</button>
+    </nav>
+    <section id="workspace" aria-label="Your review">
+      <form id="answer">
+        <p class="tag"><b>Q7</b> · Required</p>
+        <h2 id="ask-title">Which revisions should readers see?</h2>
+        <p class="hint">The archive always keeps all editions.</p>
+        <div class="endings" role="radiogroup" aria-labelledby="ask-title">
+          <label class="ending">
+            <input type="radio" name="choice" value="Keep history" required>
+            <span><b>Keep history</b><small>Recommended for comparing routes</small></span>
+          </label>
+          <label class="ending">
+            <input type="radio" name="choice" value="Current only" required>
+            <span><b>Current only</b><small>Show R6 by itself</small></span>
+          </label>
+        </div>
+        <label class="field" for="note">Because <small>Optional note</small></label>
+        <textarea id="note" rows="3"></textarea>
+        <button type="submit" id="queueAnswer">Queue answer</button>
+      </form>
+      <form hidden id="annotate">
+        <h2>Add a note</h2>
+        <p id="quote">“Show the three latest editions”</p>
+        <label class="field" for="body">Your note</label>
+        <textarea id="body" rows="5" required></textarea>
+        <button type="submit">Queue note</button>
+      </form>
+      <section hidden id="queue">
+        <h2>Outbox</h2>
+        <div id="queueList"></div>
+      </section>
+    </section>
+    <footer class="signoff">
+      <div id="message" role="status"></div>
+      <span id="count">Nothing queued</span>
+      <button id="send" disabled>Send feedback</button>
+    </footer>
+  </div>
+</main>
+<script src="study.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+---
+import DefaultSearch from '@astrojs/starlight/components/Search.astro';
+---
+
+<DefaultSearch {...Astro.props} />
+
+<script is:inline>
+  (() => {
+    const syncSearchLabel = () => {
+      document.querySelectorAll('site-search button[data-open-modal]').forEach((btn) => {
+        const kbd = btn.querySelector('kbd');
+        if (kbd) {
+          kbd.setAttribute('aria-hidden', 'true');
+          const keyText = kbd.textContent ? kbd.textContent.replace(/\s+/g, ' ').trim() : '';
+          btn.setAttribute('aria-label', keyText ? `Search ${keyText}` : 'Search');
+        }
+      });
+    };
+    syncSearchLabel();
+    queueMicrotask(syncSearchLabel);
+    window.addEventListener('DOMContentLoaded', syncSearchLabel);
+  })();
+</script>

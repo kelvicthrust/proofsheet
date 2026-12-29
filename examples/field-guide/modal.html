@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field guide · Preview earlier maps</title>
+<style>
+  body { margin: 2rem auto; padding: 0 1rem; max-width: 64ch; font: 17px/1.55 system-ui }
+  button { font: inherit; margin-block: .3rem }
+  dialog, article { max-width: min(32rem, 80vw); padding: 1rem; background: white; color: black }
+  #custom:not([hidden]) { position: fixed; inset: 0; display: grid; place-items: center; z-index: 20; overflow: auto }
+  #custom, dialog::backdrop { background: #17253799 }
+  #changes { max-height: min(9rem, 25vh); overflow: auto; padding-inline: .8rem; border: 1px solid }
+</style>
+<main>
+  <p>Synthetic review · Field guide · R6</p>
+  <h1>Compare the north trail</h1>
+  <p>R6 follows the new bridge. Preview the earlier route before replacing printed maps.</p>
+  <button id="open-native">Preview R5 in native dialog</button>
+  <button id="open-custom">Preview R5 in custom overlay</button>
+  <p>Preview actions taken · <output id="count">0</output></p>
+</main>
+<dialog id="native" aria-labelledby="native-title">
+  <h2 id="native-title">R5 · Earlier route</h2>
+  <div id="changes" tabindex="0" role="region" aria-label="Route details">
+    <p>Start at the visitor centre on the west side of the river.</p>
+    <p>Follow the orange markers to the old pine grove.</p>
+    <p>Keep left at the fork near the water station.</p>
+    <p>Take the stone steps down to the bank.</p>
+    <p id="crossing">R5 crosses at the ferry landing.</p>
+  </div>
+  <button id="native-action">Mark R5 as read</button>
+  <button id="close-native">Close</button>
+</dialog>
+<div id="custom" hidden>
+  <article role="dialog" aria-labelledby="custom-title" aria-modal="true">
+    <h2 id="custom-title">R5 · Earlier route</h2>
+    <p id="summary">R5 crosses at the ferry landing.</p>
+    <button id="custom-action">Mark R5 as read</button>
+    <button id="close-custom">Close</button>
+  </article>
+</div>
+<script>
+  const byId = id => document.getElementById(id)
+  const main = document.querySelector('main')
+  byId('open-native').onclick = () => byId('native').showModal()
+  byId('close-native').onclick = () => byId('native').close()
+  byId('open-custom').onclick = () => {
+    main.inert = true
+    byId('custom').hidden = false
+    byId('custom-action').focus()
+  }
+  byId('close-custom').onclick = () => {
+    byId('custom').hidden = true
+    main.inert = false
+    byId('open-custom').focus()
+  }
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !byId('custom').hidden) byId('close-custom').click()
+  })
+  byId('native-action').onclick = byId('custom-action').onclick = () => {
+    byId('count').value = Number(byId('count').value) + 1
+  }
+</script>
+</html>

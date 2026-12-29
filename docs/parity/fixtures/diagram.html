@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field guide · Revision flow</title>
+<style>
+  body { margin: 2rem auto; padding: 0 1rem; max-width: 64ch; font: 17px/1.55 system-ui }
+  svg { width: 100% }
+  pre { white-space: pre-wrap }
+</style>
+<main>
+  <p>Synthetic review · Field guide · R6</p>
+  <h1>Where earlier maps go</h1>
+  <p>The archive holds all published maps. The reader lists the latest five if Q7 expands the limit.</p>
+  <h2>Archive and reader · SVG</h2>
+  <svg viewBox="0 0 320 70" aria-label="Archive feeds the reader list" role="img">
+    <g id="archive"><rect width="124" height="60" fill="#eee"/>
+      <text x="12" y="36" fill="black">All editions</text></g>
+    <path d="M124 30H194m-10 -8 10 8 -10 8" fill="none" stroke="currentColor" stroke-width="2"/>
+    <g id="history"><rect x="196" width="124" height="60" fill="#cff0ea"/>
+      <text x="210" y="36" fill="black">Latest five</text></g>
+  </svg>
+  <h2>Reader path · Mermaid</h2>
+  <p>The editable source below has a fixed offline preview. Update both when changing the path.</p>
+  <pre class="mermaid">flowchart TD
+    A[Choose R5] --> B[Preview R5]
+    B --> C[Return to R6]</pre>
+  <template id="preview">
+    <svg id="mermaid-reader" viewBox="0 0 260 200" role="img" aria-label="Choose R5, preview it and return to R6">
+      <path d="M130 40v40m-7 -8 7 8 7 -8M130 120v40m-7 -8 7 8 7 -8" stroke="currentColor" fill="none"/>
+      <g fill="#eee">
+        <rect x="40" width="180" height="40"/>
+        <rect x="40" y="80" width="180" height="40"/>
+        <rect x="40" y="160" width="180" height="40"/>
+      </g>
+      <g text-anchor="middle" fill="black">
+        <text x="130" y="26">Choose R5</text>
+        <text x="130" y="106">Preview R5</text>
+        <text x="130" y="186">Return to R6</text>
+      </g>
+    </svg>
+  </template>
+</main>
+<script>
+  const diagram = document.querySelector('.mermaid')
+  const source = document.createElement('pre')
+  source.textContent = diagram.textContent
+  diagram.before(source)
+  diagram.replaceChildren(document.querySelector('#preview').content.cloneNode(true))
+</script>
+</html>

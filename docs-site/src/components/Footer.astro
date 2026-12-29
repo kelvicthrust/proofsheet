@@ -1,0 +1,258 @@
+---
+import rootPkg from '../../../package.json';
+import EditLink from 'virtual:starlight/components/EditLink';
+import LastUpdated from 'virtual:starlight/components/LastUpdated';
+import Pagination from 'virtual:starlight/components/Pagination';
+
+const pkgVersion = rootPkg.version;
+
+const isSplash = Astro.locals.starlightRoute?.entry?.data?.template === 'splash';
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+
+const columns = [
+  {
+    heading: 'Start',
+    links: [
+      { label: 'Quickstart', href: `${base}guides/quickstart/` },
+      { label: "Review an agent's work", href: `${base}guides/reviewing/` },
+      { label: 'Connect your agent', href: `${base}guides/agent-integration/` },
+    ],
+  },
+  {
+    heading: 'Guides',
+    links: [
+      { label: 'Authoring packets', href: `${base}guides/authoring-packets/` },
+      { label: 'Previews and annotations', href: `${base}guides/previews-and-annotations/` },
+      { label: 'Whiteboards and diagnostics', href: `${base}guides/whiteboards-and-diagnostics/` },
+      { label: 'Remote access and security', href: `${base}guides/remote-access-and-security/` },
+      { label: 'Recovery and operations', href: `${base}guides/recovery-and-operations/` },
+    ],
+  },
+  {
+    heading: 'Reference',
+    links: [
+      { label: 'CLI', href: `${base}generated/cli-reference/` },
+      { label: 'Playbooks', href: `${base}generated/playbooks/` },
+      { label: 'HTTP API', href: `${base}generated/http-api/` },
+      { label: 'Version', href: `${base}generated/version/` },
+    ],
+  },
+];
+---
+
+{isSplash ? (
+  <footer class="ps-footer-splash">
+    <div class="ps-footer-inner">
+      <div class="ps-footer-grid">
+        <div class="ps-footer-brand">
+          <a class="ps-footer-name" href={base}>Proofsheet</a>
+          <p class="ps-footer-desc">
+            A private review page for your coding agent's work.
+          </p>
+        </div>
+
+        {columns.map((col) => (
+          <div class="ps-footer-col">
+            <h2 class="ps-footer-heading">{col.heading}</h2>
+            <ul class="ps-footer-list">
+              {col.links.map((item) => (
+                <li>
+                  <a class="ps-footer-link" href={item.href}>{item.label}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <div class="ps-footer-colophon">
+        <span>
+          Proofsheet <a class="ps-colophon-link" href={`${base}generated/version/`}>v{pkgVersion}</a> · MIT License · Runs on your own computer.
+        </span>
+        <span>
+          Built by <a class="ps-colophon-link" href="https://github.com/kelvicthrust" rel="noopener noreferrer">kelvicthrust</a> · <a class="ps-colophon-link" href="https://github.com/kelvicthrust/proofsheet" rel="noopener noreferrer">GitHub</a>
+        </span>
+      </div>
+    </div>
+  </footer>
+) : (
+  <footer class="sl-flex ps-footer-docs">
+    <div class="meta sl-flex">
+      <EditLink />
+      <LastUpdated />
+    </div>
+    <Pagination />
+    <div class="ps-footer-colophon ps-footer-colophon-docs">
+      <span>
+        Proofsheet <a class="ps-colophon-link" href={`${base}generated/version/`}>v{pkgVersion}</a> · MIT License · Runs on your own computer.
+      </span>
+      <span>
+        Built by <a class="ps-colophon-link" href="https://github.com/kelvicthrust" rel="noopener noreferrer">kelvicthrust</a> · <a class="ps-colophon-link" href="https://github.com/kelvicthrust/proofsheet" rel="noopener noreferrer">GitHub</a>
+      </span>
+    </div>
+  </footer>
+)}
+
+<style>
+  @layer starlight.core {
+    .ps-footer-docs {
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .meta {
+      gap: 0.75rem 3rem;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin-top: 3rem;
+      font-size: var(--sl-text-sm);
+      color: var(--sl-color-gray-3);
+    }
+
+    .meta > :global(p:only-child) {
+      margin-inline-start: auto;
+    }
+
+    .ps-footer-splash {
+      background: var(--si-band-alt);
+      border-top: 1px solid var(--si-rule-strong);
+      padding: 64px 0 32px;
+      color: var(--si-ink);
+      font-family: var(--si-font-body);
+    }
+
+    .ps-footer-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 36px;
+    }
+
+    .ps-footer-grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr 1.3fr 1fr;
+      gap: 40px;
+      align-items: start;
+    }
+
+    .ps-footer-name {
+      display: inline-block;
+      font-family: var(--si-font-display);
+      font-weight: 500;
+      font-size: 1.5rem;
+      line-height: 1.2;
+      letter-spacing: -0.015em;
+      color: var(--si-ink);
+      text-decoration: none;
+      margin-bottom: 10px;
+    }
+
+    .ps-footer-name:hover {
+      color: var(--si-you-ink);
+    }
+
+    .ps-footer-desc {
+      margin: 0;
+      max-width: 30ch;
+      font-size: 0.9375rem;
+      line-height: 1.55;
+      color: var(--si-muted);
+    }
+
+    .ps-footer-heading {
+      margin: 0 0 12px;
+      font-family: var(--si-font-body);
+      font-weight: 600;
+      font-size: 0.875rem;
+      line-height: 1.3;
+      color: var(--si-ink);
+    }
+
+    .ps-footer-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .ps-footer-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      font-size: 0.90625rem;
+      line-height: 1.4;
+      color: var(--si-muted);
+      text-decoration: none;
+    }
+
+    .ps-footer-link:hover {
+      color: var(--si-you-ink);
+      text-decoration: underline;
+      text-underline-offset: 0.18em;
+    }
+
+    .ps-footer-link:focus-visible,
+    .ps-footer-name:focus-visible {
+      outline: 2px solid var(--si-you-ink);
+      outline-offset: 2px;
+      border-radius: 3px;
+    }
+
+    .ps-footer-colophon {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px 24px;
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--si-rule);
+      font-size: 0.8125rem;
+      line-height: 1.5;
+      color: var(--si-muted);
+    }
+
+    .ps-footer-colophon-docs {
+      margin-top: 1.25rem;
+    }
+
+    .ps-colophon-link {
+      color: var(--si-ink);
+      text-decoration: underline;
+      text-underline-offset: 0.16em;
+    }
+
+    .ps-colophon-link:hover {
+      color: var(--si-you-ink);
+    }
+
+    .ps-colophon-link:focus-visible {
+      outline: 2px solid var(--si-you-ink);
+      outline-offset: 2px;
+      border-radius: 3px;
+    }
+
+    @media (max-width: 900px) {
+      .ps-footer-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 32px 28px;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .ps-footer-inner {
+        padding: 0 16px;
+      }
+
+      .ps-footer-link {
+        min-height: 44px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .ps-footer-grid {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+    }
+  }
+</style>

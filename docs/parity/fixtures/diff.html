@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field guide · History limit diff</title>
+<style>
+  body { margin: 2rem auto; padding: 0 1rem; max-width: 68ch; font: 17px/1.55 system-ui }
+  pre { overflow: auto; padding: 1rem; border: 1px solid }
+  del { background: #ffe3df; color: #6f2115 }
+  ins { background: #dff9eb; color: #164e32 }
+</style>
+<main>
+  <p>Synthetic review · Field guide · R6</p>
+  <h1>Extend the revision list</h1>
+  <p>Candidate change if Q7 requests five revisions. The guide already sorts published maps from newest to oldest.</p>
+  <h2>reader/history.js</h2>
+  <pre tabindex="0" aria-label="Revision limit diff"><code>@@ -1,4 +1,4 @@
+<del id="before">-const visibleLimit = 3</del>
+<ins id="after">+const visibleLimit = 5</ins>
+ export function history(revisions) {
+   return revisions.filter(map =&gt; map.published).slice(0, visibleLimit)
+ }</code></pre>
+  <h2>Expected result</h2>
+  <p>Scroll the diff horizontally on narrow screens. Check that R3 and R2 join the list and that R1 stays in the archive.</p>
+</main>
+</html>

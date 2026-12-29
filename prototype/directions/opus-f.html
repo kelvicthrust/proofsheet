@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proofsheet · Horizon</title>
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+:root{
+  color-scheme:light dark;
+  --air:#fbfcfb;--ground:#d9e9e0;--deep:#0d4937;--on:#fff;--ink:#14261f;
+  --mut:#4b6157;--edge:#6b8478;--field:#fff;--water:#c5dcea;--ferry:#a2410f;--pine:#56670f;
+  --pad:16px
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --air:#111815;--ground:#1d3029;--deep:#a4e0c5;--on:#0a271d;--ink:#eaf3ee;
+    --mut:#b0c4ba;--edge:#80998c;--field:#13211b;--water:#29475a;--ferry:#ffab7c;--pine:#c9d877
+  }
+}
+body{
+  margin:0;background:var(--air);color:var(--ink);
+  font:400 17px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif
+}
+h1,h2,p,ul,figure{margin:0;padding:0}
+button,textarea{font:inherit;color:inherit}
+button{
+  min-height:44px;padding:8px 16px;border:1.5px solid var(--deep);border-radius:22px;
+  background:transparent;color:var(--deep);font-size:15px;font-weight:600;cursor:pointer
+}
+button:hover:not(:disabled){box-shadow:inset 0 0 0 1.5px var(--deep)}
+:focus-visible{outline:3px solid var(--deep);outline-offset:3px}
+.app{display:flex;flex-direction:column;height:100dvh;min-height:600px}
+.top{
+  flex:none;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;
+  padding:8px var(--pad);font-size:13px;line-height:20px
+}
+.brand{font-size:16px;font-weight:700;color:var(--deep)}
+.doc{order:3;flex:1 0 100%;color:var(--mut)}
+.air{flex:1 1 0;min-height:110px;overflow:auto;padding:8px var(--pad) 28px}
+.air:focus-visible{outline-offset:-4px}
+.air article{max-width:1200px;margin:auto}
+h1{font-size:clamp(28px,4vw,50px);font-weight:600;line-height:1.06;letter-spacing:-.03em;text-wrap:balance}
+.copy p{max-width:58ch;margin-top:10px}
+.proposal{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.proposal p{
+  flex:1 1 220px;margin:0;font-size:19px;font-weight:600;line-height:1.35;
+  text-decoration:underline;text-decoration-color:var(--edge);
+  text-decoration-thickness:3px;text-underline-offset:5px
+}
+#anchor{background:var(--deep);color:var(--on)}
+.chart{margin-top:22px}
+.chart svg{display:block;width:100%;height:auto}
+.chart text{font-size:23px;font-weight:700}
+.chart figcaption{font-size:13px;color:var(--mut)}
+.key{list-style:none;margin:10px 0 14px}
+.key li{display:grid;grid-template-columns:30px 32px 1fr auto;align-items:center;gap:8px;padding:5px 0;font-size:16px}
+.key i{border-top:4px solid var(--deep)}
+.key .r5 i{border-top-style:dashed;border-color:var(--ferry)}
+.key .r4 i{border-top-style:dotted;border-color:var(--pine)}
+.key small{font-size:14px;color:var(--mut)}
+.chart iframe{width:100%;min-height:240px;margin-top:12px;border:1px solid var(--edge);border-radius:8px;background:#fff}
+.horizon{
+  flex:none;position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px var(--pad) 4px;background:var(--ground);border-top:3px solid var(--deep)
+}
+.grip{
+  flex:1;display:grid;place-items:center;min-width:48px;max-width:180px;height:44px;
+  border-radius:22px;color:var(--deep);cursor:ns-resize;touch-action:none
+}
+.grip:hover{background:var(--air)}
+.horizon button{padding-inline:12px;background:var(--air);white-space:nowrap}
+#workspace{
+  flex:none;height:var(--share,40dvh);overflow:auto;
+  padding:10px var(--pad) 20px;background:var(--ground)
+}
+#answer,#annotate,#queue{max-width:1200px;margin:auto}
+#answer{display:grid;gap:14px}
+.tag{font-size:14px;font-weight:600;color:var(--deep)}
+h2{font-size:clamp(22px,2.4vw,31px);font-weight:600;line-height:1.16;letter-spacing:-.022em;text-wrap:balance}
+.hint{margin-top:4px;font-size:15px;color:var(--mut)}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.way{
+  display:flex;flex-direction:column;gap:6px;padding:12px;
+  border:1.5px solid var(--edge);border-radius:10px;background:var(--field);cursor:pointer
+}
+.way:hover{border-color:var(--deep)}
+.way input{width:20px;height:20px;margin:0;accent-color:var(--deep)}
+.way b{display:block;font-size:17px;font-weight:650;line-height:1.3}
+.way small{display:block;font-size:14px;line-height:1.35;color:var(--mut)}
+.way:has(:checked){background:var(--deep);border-color:var(--deep);color:var(--on)}
+.way:has(:checked) small{color:inherit}
+.way:has(:checked) input{accent-color:var(--on)}
+.way:has(:focus-visible){outline:3px solid var(--deep);outline-offset:3px}
+.way input:focus-visible{outline:0}
+.field{display:block;margin-bottom:5px;font-size:15px;font-weight:600}
+textarea{
+  display:block;width:100%;min-height:70px;margin-bottom:10px;padding:10px 12px;resize:vertical;
+  border:1.5px solid var(--edge);border-radius:10px;background:var(--field);font-size:16px
+}
+form [type=submit],#send{background:var(--deep);color:var(--on)}
+form [type=submit]:hover,#send:hover:not(:disabled){text-decoration:underline;text-underline-offset:4px}
+#quote{margin:6px 0 12px;font-size:18px}
+#queueList{display:grid;gap:10px;margin-top:10px}
+#queueList:empty::before{content:"Nothing here yet";color:var(--mut)}
+#queueList section{padding:14px;border-radius:10px;background:var(--field)}
+#queueList p{margin-bottom:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+#queueList button{margin:0 8px 4px 0}
+.dispatch{
+  flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  gap:6px 16px;padding:8px var(--pad);background:var(--ground);
+  border-top:1px solid var(--edge);font-size:15px
+}
+#message{flex:1 1 100%;max-height:20dvh;overflow:auto;white-space:pre-line;overflow-wrap:anywhere}
+#send:disabled{background:transparent;border:1.5px dashed var(--edge);color:var(--mut);cursor:not-allowed}
+@media (min-width:760px){
+  :root{--pad:28px}
+  .top{justify-content:flex-start;align-items:baseline;padding-block:12px}
+  .brand{font-size:18px}
+  .doc{order:0;flex:1}
+  .air article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:40px}
+  .chart{margin:0}
+  #answer{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.1fr);gap:24px;align-items:start}
+  .way{padding:16px}
+  #annotate{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px}
+}
+</style>
+</head>
+<body class="opus-f">
+<div class="app">
+  <header class="top">
+    <p class="brand">Proofsheet</p>
+    <p class="doc">Field guide · R6 · North trail publication plan</p>
+    <p class="demo">Demo · Agent offline</p>
+  </header>
+  <main class="air" tabindex="0" aria-label="Work under review">
+    <article>
+      <div class="copy">
+        <h1>Keep earlier maps available</h1>
+        <div class="proposal">
+          <p>Show the three latest editions</p>
+          <button id="anchor" aria-label="Q7, answer this question">Q7</button>
+          <button data-tab="annotate">Add note</button>
+        </div>
+        <p>The north trail now crosses the river on the new bridge. Printed guides still send readers to the ferry landing.</p>
+        <p>A reader holding an older guide can then match the page in hand to the route on the ground. R6 shows the new bridge. R5 shows the ferry landing and R4 shows the pine grove.</p>
+      </div>
+      <figure class="chart">
+        <svg viewBox="0 0 480 170" role="img" aria-label="Sketch comparing the bridge, ferry and pine grove routes">
+          <path d="M0 62Q130 92 250 72T480 66V108Q360 104 250 114T0 104Z" fill="var(--water)"/>
+          <g fill="none" stroke-width="5" stroke-linecap="round">
+            <path d="M20 154Q92 140 104 86T240 18" stroke="var(--pine)" stroke-dasharray="1 10"/>
+            <path d="M20 154H330L374 62Q350 22 240 18" stroke="var(--ferry)" stroke-dasharray="11 9"/>
+            <path d="M20 154Q232 154 240 104V18" stroke="var(--deep)"/>
+          </g>
+          <path d="M229 68v52M251 68v52" stroke="var(--deep)" stroke-width="3"/>
+          <path d="M58 52l11-28 11 28zM82 42l10-26 10 26z" fill="var(--pine)"/>
+          <circle cx="20" cy="154" r="8" fill="var(--ink)"/>
+          <circle cx="240" cy="18" r="8" fill="var(--ink)"/>
+          <text x="262" y="56" fill="var(--deep)">R6</text>
+          <text x="386" y="56" fill="var(--ferry)">R5</text>
+          <text x="118" y="42" fill="var(--pine)">R4</text>
+        </svg>
+        <figcaption>Route sketch, not to scale</figcaption>
+        <ul class="key">
+          <li><i></i><b>R6</b><span>New bridge</span><small>Current</small></li>
+          <li class="r5"><i></i><b>R5</b><span>Ferry landing</span><small>Preview</small></li>
+          <li class="r4"><i></i><b>R4</b><span>Pine grove</span><small>Preview</small></li>
+        </ul>
+        <button id="preview">Preview R5</button>
+        <iframe hidden sandbox="allow-scripts" title="Earlier route"></iframe>
+      </figure>
+    </article>
+  </main>
+  <div class="horizon">
+    <button id="jump">Q7 · <span id="state">Open</span></button>
+    <div class="grip" role="separator" tabindex="0" aria-orientation="horizontal"
+      aria-label="Reply area height" aria-controls="workspace"
+      aria-valuemin="24" aria-valuemax="60" aria-valuenow="40">
+      <svg width="28" height="24" viewBox="0 0 28 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 12h22M10 6l4-4 4 4M10 18l4 4 4-4"/>
+      </svg>
+    </div>
+    <button id="tray">Queue (0)</button>
+  </div>
+  <section id="workspace" aria-label="Your review">
+    <form id="answer">
+      <div>
+        <p class="tag">Q7 · Required</p>
+        <h2 id="ask-title">Which revisions should readers see?</h2>
+        <p class="hint">The archive always keeps all editions.</p>
+      </div>
+      <div class="ways" role="radiogroup" aria-labelledby="ask-title">
+        <label class="way">
+          <input type="radio" name="choice" value="Keep history" required>
+          <span><b>Keep history</b><small>Recommended for comparing routes</small></span>
+        </label>
+        <label class="way">
+          <input type="radio" name="choice" value="Current only" required>
+          <span><b>Current only</b><small>Show R6 by itself</small></span>
+        </label>
+      </div>
+      <div>
+        <label class="field" for="note">Note, optional</label>
+        <textarea id="note" rows="2"></textarea>
+        <button type="submit" id="queueAnswer">Queue answer</button>
+      </div>
+    </form>
+    <form hidden id="annotate">
+      <div>
+        <h2>Add a note</h2>
+        <p id="quote">“Show the three latest editions”</p>
+      </div>
+      <div>
+        <label class="field" for="body">Your note</label>
+        <textarea id="body" rows="3" required></textarea>
+        <button type="submit">Queue note</button>
+      </div>
+    </form>
+    <section hidden id="queue">
+      <h2>Outbox</h2>
+      <div id="queueList"></div>
+    </section>
+  </section>
+  <footer class="dispatch">
+    <div id="message" role="status"></div>
+    <span id="count">Nothing queued</span>
+    <button id="send" disabled>Send feedback</button>
+  </footer>
+</div>
+<script>
+(() => {
+  const grip = document.querySelector('.grip');
+  const app = document.querySelector('.app');
+  const reply = document.getElementById('workspace');
+  let share = 40;
+  const set = value => {
+    share = Math.max(24, Math.min(60, Math.round(value)));
+    app.style.setProperty('--share', share + 'dvh');
+    grip.setAttribute('aria-valuenow', share);
+  };
+  grip.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    grip.focus({ preventScroll: true });
+    grip.setPointerCapture(event.pointerId);
+  });
+  grip.addEventListener('pointermove', event => {
+    if (!grip.hasPointerCapture(event.pointerId)) return;
+    const floor = reply.getBoundingClientRect().bottom;
+    set((floor - event.clientY - 26) / innerHeight * 100);
+  });
+  grip.addEventListener('keydown', event => {
+    const next = { ArrowUp: share + 4, ArrowDown: share - 4, Home: 24, End: 60 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    set(next);
+  });
+})();
+</script>
+<script src="study.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "proofsheet-docs",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.15 <27"
+  },
+  "packageManager": "pnpm@10.34.10",
+  "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "dev": "pnpm run generate && astro dev --host 127.0.0.1",
+    "test": "node --test scripts/*.test.mjs",
+    "build": "node -e \"import('node:fs').then(f=>{f.rmSync('.astro',{recursive:true,force:true});f.rmSync('node_modules/.astro',{recursive:true,force:true});})\" && pnpm run generate && NODE_ENV=production astro build && node scripts/check.mjs",
+    "preview": "astro preview --host 127.0.0.1"
+  },
+  "devDependencies": {
+    "@astrojs/starlight": "0.43.2",
+    "astro": "7.4.13",
+    "entities": "7.0.0",
+    "mdast-util-from-markdown": "2.1.0",
+    "parse5": "8.0.0",
+    "sharp": "0.35.6"
+  }
+}
