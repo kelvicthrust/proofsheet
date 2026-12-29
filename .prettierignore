@@ -1,0 +1,4 @@
+packages/contracts/src/generated/
+tests/fixtures/
+packages/shell/src/d7.css
+test-results/

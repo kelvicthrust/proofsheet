@@ -1,0 +1,275 @@
+/* ===================================================================== */
+/* Proofsheet Docs — Second Ink (Editorial Red-Pencil craft + D7 Palette) */
+/* ===================================================================== */
+
+:root,
+:root[data-theme='light'] {
+  --si-ground: #f4f6f9;
+  --si-band-alt: #eff2f6;
+  --si-band-modal: #dfe4ea;
+  --si-band-overnight: #171e3a;
+  --si-sheet: #ffffff;
+  --si-ink: #141a2b;
+  --si-muted: #4a5568;
+  --si-agent-ink: #9a3a0c;
+  --si-agent-wash: #fdeee3;
+  --si-you-ink: #2b40cf;
+  --si-you-btn-bg: #2b40cf;
+  --si-you-btn-hover: #1f2f9f;
+  --si-you-btn-text: #ffffff;
+  --si-you-wash: #e7ebfd;
+  --si-saved-ink: #1b6a45;
+  --si-saved-wash: #e6f4ec;
+  --si-mat: #e9edf2;
+  --si-rule: #dde2ea;
+  --si-rule-strong: #6e7a8c;
+  --si-code-bg: #141a2b;
+  --si-code-fg: #eef1f8;
+  --si-shadow: 0 1px 2px rgb(20 26 43 / 0.08), 0 14px 32px -12px rgb(20 26 43 / 0.24);
+
+  --si-font-display: 'Newsreader', Georgia, 'Iowan Old Style', serif;
+  --si-font-body: 'Libre Franklin', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --si-font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Map cleanly onto Starlight tokens */
+  --sl-font: var(--si-font-body);
+  --sl-font-mono: var(--si-font-mono);
+  --sl-color-bg: var(--si-sheet);
+  --sl-color-bg-nav: var(--si-ground);
+  --sl-color-bg-sidebar: var(--si-band-alt);
+  --sl-color-hairline-light: var(--si-rule);
+  --sl-color-hairline: var(--si-rule);
+  --sl-color-hairline-shade: var(--si-rule);
+  --sl-color-white: #141a2b;
+  --sl-color-gray-1: #141a2b;
+  --sl-color-gray-2: #3e475a;
+  --sl-color-gray-3: #4a5568;
+  --sl-color-gray-4: #6e7a8c;
+  --sl-color-gray-5: #dde2ea;
+  --sl-color-gray-6: #eff2f6;
+  --sl-color-gray-7: #f4f6f9;
+  --sl-color-accent-low: #e7ebfd;
+  --sl-color-accent: #2b40cf;
+  --sl-color-accent-high: #1f2f9f;
+  --sl-color-text-accent: #2b40cf;
+}
+
+:root[data-theme='dark'] {
+  --si-ground: #0d1122;
+  --si-band-alt: #151b30;
+  --si-band-modal: #1a223b;
+  --si-band-overnight: #090d1a;
+  --si-sheet: #1a2138;
+  --si-ink: #eef1f8;
+  --si-muted: #b4bdd2;
+  --si-agent-ink: #f0a47c;
+  --si-agent-wash: #3a1d12;
+  --si-you-ink: #9aa8ff;
+  --si-you-btn-bg: #4458e6;
+  --si-you-btn-hover: #5669f0;
+  --si-you-btn-text: #ffffff;
+  --si-you-wash: #1a2350;
+  --si-saved-ink: #6fcf9f;
+  --si-saved-wash: #142f26;
+  --si-mat: #1e2640;
+  --si-rule: #283049;
+  --si-rule-strong: #7a86a3;
+  --si-code-bg: #090d1a;
+  --si-code-fg: #eef1f8;
+  --si-shadow: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 36px -14px rgb(0 0 0 / 0.65);
+
+  --sl-color-bg: var(--si-ground);
+  --sl-color-bg-nav: var(--si-ground);
+  --sl-color-bg-sidebar: var(--si-band-alt);
+  --sl-color-hairline-light: var(--si-rule);
+  --sl-color-hairline: var(--si-rule);
+  --sl-color-hairline-shade: var(--si-rule);
+  --sl-color-white: #eef1f8;
+  --sl-color-gray-1: #eef1f8;
+  --sl-color-gray-2: #b4bdd2;
+  --sl-color-gray-3: #99a3bd;
+  --sl-color-gray-4: #6e7a96;
+  --sl-color-gray-5: #283049;
+  --sl-color-gray-6: #151b30;
+  --sl-color-accent-low: #1a2350;
+  --sl-color-accent: #4458e6;
+  --sl-color-accent-high: #9aa8ff;
+  --sl-color-text-accent: #9aa8ff;
+}
+
+/* Browser surfaces & focus polish */
+html {
+  scrollbar-color: var(--si-rule-strong) transparent;
+}
+::selection {
+  background: var(--si-you-wash);
+  color: var(--si-ink);
+}
+input,
+textarea {
+  caret-color: var(--si-you-ink);
+  accent-color: var(--si-you-ink);
+}
+a {
+  text-underline-offset: 0.18em;
+}
+
+/* ===================================================================== */
+/* STARLIGHT READING SHELL REFINEMENT & FLOATING CONTENTS PILL           */
+/* ===================================================================== */
+.site-title {
+  font-family: var(--si-font-display);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.sl-markdown-content h1,
+.sl-markdown-content h2,
+.sl-markdown-content h3,
+.content-panel h1 {
+  font-family: var(--si-font-display);
+  font-weight: 500;
+  letter-spacing: -0.018em;
+}
+
+/* Hide Starlight's default right rail column & use D7 floating Contents pill */
+@media (min-width: 72rem) {
+  .right-sidebar-container {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .right-sidebar {
+    position: fixed;
+    top: calc(var(--sl-nav-height, 3.5rem) + 1rem);
+    inset-inline-end: 1.25rem;
+    width: auto !important;
+    height: auto;
+    overflow: visible;
+    border: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    z-index: 18;
+  }
+  .right-sidebar-panel {
+    padding: 0 !important;
+  }
+  .right-sidebar-panel > .sl-container {
+    width: max-content;
+  }
+}
+
+.ps-floating-toc,
+.ps-toc-details {
+  position: relative;
+}
+.ps-toc-pill {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.48rem 0.85rem;
+  border-radius: 8px;
+  border: 0;
+  background: var(--si-sheet);
+  color: var(--si-ink);
+  font: 600 0.84rem/1 var(--si-font-body);
+  cursor: pointer;
+  box-shadow: var(--si-shadow);
+}
+.ps-toc-pill::-webkit-details-marker {
+  display: none;
+}
+.ps-toc-pill:focus-visible {
+  outline: 2px solid var(--si-you-ink);
+  outline-offset: 2px;
+}
+.ps-toc-icon {
+  flex-shrink: 0;
+}
+.ps-toc-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  margin-top: 0.5rem;
+  width: min(17rem, calc(100vw - 2rem));
+  max-height: 65vh;
+  overflow-y: auto;
+  padding: 0.75rem;
+  border-radius: 10px;
+  border: 0;
+  background: var(--si-sheet);
+  box-shadow: var(--si-shadow);
+}
+.ps-toc-head {
+  font: 600 0.72rem/1.2 var(--si-font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--si-muted);
+  padding: 0.25rem 0.5rem 0.5rem;
+}
+.ps-toc-list,
+.ps-toc-sub {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ps-toc-sub {
+  padding-inline-start: 0.85rem;
+}
+.ps-toc-list a {
+  display: block;
+  padding: 0.34rem 0.5rem;
+  border-radius: 6px;
+  color: var(--si-ink);
+  text-decoration: none;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.ps-toc-list a:hover {
+  background: var(--si-you-wash);
+  color: var(--si-you-ink);
+}
+
+/* Light/dark dual-theme Archify diagrams & capture frames */
+.ps-diagram-frame,
+.ps-capture-frame {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--si-rule);
+  background: var(--si-mat);
+}
+.ps-diagram-frame img,
+.ps-capture-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 5px;
+}
+.ps-diagram-dark {
+  display: none !important;
+}
+:root[data-theme='dark'] .ps-diagram-light {
+  display: none !important;
+}
+:root[data-theme='dark'] .ps-diagram-dark {
+  display: block !important;
+}
+.ps-diagram-caption {
+  margin-top: 0.65rem;
+  font-size: 0.86rem;
+  color: var(--si-muted);
+}
+.ps-two-up {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.ps-two-up figure {
+  margin: 0;
+}
+@media (max-width: 52rem) {
+  .ps-two-up {
+    grid-template-columns: 1fr;
+  }
+}

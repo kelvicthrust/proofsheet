@@ -1,0 +1,73 @@
+---
+title: Quickstart
+description: Add the /proofsheet agent skill, open your first browser review from chat, mark up a plan or modal, and resume in the same conversation.
+---
+
+Proofsheet is designed to work like any other agent skill — no repository clone, no `pnpm` setup, and no global install. Add the skill once, then use `/proofsheet` in Claude Code or `$proofsheet` in the Codex CLI or IDE extension.
+
+:::note[Pre-release]
+Public `npx skills add` and `npx -y proofsheet-cli` publishing open at the public release. If you are working from a local repository checkout before release, see [Building from Source](../building-from-source/).
+:::
+
+## 1. Install the agent skill
+
+Add the Proofsheet skill once across Claude Code, Codex, Antigravity, Cursor, OpenCode, and other compatible agents:
+
+```sh
+npx skills add kelvicthrust/proofsheet
+```
+
+You do not need to install the CLI globally. When invoked, the skill runs `npx -y proofsheet-cli` automatically and fetches live guidance (`--help`, `design`, `playbook`) directly from the CLI so installed skills never go stale.
+
+## 2. Ask for a review in chat
+
+Try this in Claude Code. In Codex, replace the first word with `$proofsheet`.
+
+```text
+/proofsheet Draft the North Ridge rollout plan with a release dialog preview
+```
+
+Your agent validates the packet (or standalone HTML file), starts the local host service on `127.0.0.1` if needed, and gives you a private single-use link with a `#grant=...` fragment.
+
+:::caution[Five-minute sign-in links, 12-hour live sessions]
+Each sign-in link (`#grant=...`) works once and expires five minutes after issuance. Opening it exchanges the grant for a **12-hour live browser session**, so you have plenty of time to read and annotate. Never log or paste the sign-in URL into shared transcripts; if you return later or switch devices, ask your agent for a fresh link (`link --review ID`). Submitted receipts and revisions stay on the host across devices, while unsent drafts stay in the browser where you wrote them.
+:::
+
+## 3. Review in your browser
+
+Open the printed URL in Chromium, Safari, or Firefox:
+
+1. **Answer questions in the right rail:** Review each question's context and rationale, select an option, add an optional note, and click **Queue answer**. Agent recommendations are never preselected.
+2. **Annotate text, images, or pop-ups:** Click **Annotate** and select any sentence, image, table cell, or HTML element — including buttons inside open native `<dialog>` modals — without triggering controls. Queue your comment.
+3. **Send from the Outbox:** Review your queued items, add an optional batch-level message, and click **Send**. The host commits the batch to local SQLite and returns a durable receipt.
+
+## 4. Resume in the same chat
+
+Reply in your agent chat right away or the next morning:
+
+```text
+I sent my Proofsheet feedback — pick it up and update the plan.
+```
+
+Your agent runs `resume --claim`, acknowledges each item, applies the authorized changes, publishes Revision 2 on the same review page, and answers each note individually.
+
+## Opening a file directly (optional)
+
+You can also open any standalone HTML file or V1 `proofsheet.json` packet directly from your terminal without installing globally:
+
+```sh
+npx -y proofsheet-cli open -- review.html
+```
+
+To stop the shared local service cleanly without deleting any stored reviews or receipts:
+
+```sh
+npx -y proofsheet-cli stop
+```
+
+## Next steps
+
+- Walk through the full reviewer experience in [Review an Agent's Work](../reviewing/).
+- Learn how to design multi-document packets in [Authoring Packets](../authoring-packets/).
+- Explore scoped hooks and Lavish coexistence in [Agent Integration](../agent-integration/).
+- Contributors and pre-release checkout users: see [Building from Source](../building-from-source/).

@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "review": "example7",
+  "epoch": 1,
+  "revision": 1,
+  "digest": "a4c2e154d8ecb87b9f765844605daf0bc7c350ee4c960808b2c298de19f8a8f4",
+  "batchId": "B7",
+  "end": false,
+  "items": [
+    {
+      "id": "A7",
+      "kind": "answer",
+      "question": "Q7",
+      "version": 0,
+      "answer": {
+        "kind": "choice",
+        "values": [
+          "keep"
+        ]
+      },
+      "note": "Show the last five revisions."
+    },
+    {
+      "id": "N7",
+      "kind": "annotation",
+      "anchor": {
+        "kind": "region",
+        "block": "demo",
+        "frame": "demo",
+        "bounds": [
+          0.2,
+          0.4,
+          0.25,
+          0.1
+        ],
+        "viewport": [
+          980,
+          780
+        ]
+      },
+      "note": "Clarify this action in the dialog."
+    },
+    {
+      "id": "M7",
+      "kind": "message",
+      "note": "Address Q7 first. Thanks!"
+    }
+  ]
+}

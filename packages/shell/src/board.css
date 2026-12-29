@@ -1,0 +1,51 @@
+/* Whiteboard frame styling using Proofsheet shell color tokens. */
+.board {
+  margin: 10px 0;
+}
+.board-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 6px;
+  font:
+    14px/1.45 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+.board-bar > span {
+  flex: 1 1 14rem;
+  color: #5a6478;
+}
+.board-canvas {
+  height: min(32rem, 70vh);
+  border: 1px solid #dde2ea;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.board-preview {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.board.full {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 10px;
+  background: #fdfdfe;
+}
+.board.full .board-canvas {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+/* The public library browser is an external site. */
+.board .library-menu-browse-button {
+  display: none;
+}

@@ -1,0 +1,322 @@
+// CLI and service tests. The host is faked; the lock, socket and files are real
+// and live under a disposable state root.
+
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, realpath, rm, stat, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { type TestContext } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { exchange, findService, stopService } from '../packages/cli/src/client.ts';
+import { locateSource, main, parseCommand, settingsFrom } from '../packages/cli/src/main.ts';
+import { encodeFrame, FrameDecoder, MAX_FRAME } from '../packages/cli/src/protocol.ts';
+import { startService, type Host, type StartHost } from '../packages/cli/src/service.ts';
+import { readManifest } from '../packages/cli/src/state.ts';
+
+const ENTRY = fileURLToPath(new URL('../packages/cli/src/index.ts', import.meta.url));
+
+type Invocation = { command: string; args: Record<string, unknown> };
+type Answer = (command: string, args: Record<string, unknown>) => unknown;
+
+/** A disposable state root. Deferred work runs newest first, before removal. */
+async function temporaryRoot(t: TestContext) {
+  const directory = await mkdtemp(join(tmpdir(), 'ps-'));
+  const cleanups: (() => unknown)[] = [];
+  t.after(async () => {
+    for (const cleanup of cleanups.reverse()) await cleanup();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const defer = (cleanup: () => unknown) => void cleanups.push(cleanup);
+  return { directory, root: join(directory, 'state'), defer };
+}
+
+/** A host that binds nothing and reports the port it was asked to use. */
+function fakeHost(answer: Answer = () => ({}), log: Invocation[] = []): StartHost {
+  return async ({ port, publicOrigin }) => ({
+    port: port || 45_678,
+    origin: publicOrigin ?? `http://127.0.0.1:${port || 45_678}`,
+    invoke: async (command, args) => {
+      log.push({ command, args });
+      return answer(command, args);
+    },
+    close: async () => {},
+    idle: async () => false,
+  });
+}
+
+async function running(t: TestContext, answer?: Answer) {
+  const { root, defer } = await temporaryRoot(t);
+  const log: Invocation[] = [];
+  const service = await startService({
+    root,
+    startHost: fakeHost(answer, log),
+    idleTimeoutMs: 60_000,
+  });
+  assert.ok(service);
+  defer(() => service.stop());
+  const cli = async (...argv: string[]) => {
+    let out = '';
+    const status = await main([...argv, ...(argv.includes('--') ? [] : ['--json'])], {
+      env: { PROOFSHEET_HOME: root },
+      cwd: root,
+      stdout: (text) => (out += text),
+      stderr: () => {},
+      stdin: async () => '',
+    });
+    return { status, out, body: JSON.parse(out) };
+  };
+  return { root, log, service, cli };
+}
+
+test('frames survive arbitrary chunking and reject oversized lengths', () => {
+  const bytes = Buffer.concat([encodeFrame({ a: 'é' }), encodeFrame([2])]);
+  const decoder = new FrameDecoder();
+  const seen = [...bytes].flatMap((byte) => decoder.push(Buffer.from([byte])));
+  assert.deepEqual(seen, [{ a: 'é' }, [2]]);
+  const header = Buffer.alloc(4);
+  header.writeUInt32BE(MAX_FRAME + 1);
+  assert.throws(() => new FrameDecoder().push(header), { status: 413 });
+});
+
+test('arguments keep spaces and treat everything after -- literally', () => {
+  assert.equal(parseCommand(['open', '--', '--json']).source, '--json');
+  assert.equal(parseCommand(['open', '--', 'a dir/my plan.html']).source, 'a dir/my plan.html');
+  assert.equal(parseCommand(['review.html']).command, 'open');
+  assert.equal(parseCommand(['--', 'status']).command, 'open');
+  assert.equal(parseCommand([]).command, 'list');
+  assert.throws(() => parseCommand(['bogus']), { status: 400 });
+  assert.throws(() => parseCommand(['ack', '--takeover']), { status: 400 });
+  assert.throws(() => parseCommand(['open', '--', 'a.html', 'b.html']), { status: 400 });
+});
+
+test('a source keeps its path inside the physical workspace', async (t) => {
+  const { directory } = await temporaryRoot(t);
+  const alias = join(directory, 'alias');
+  await symlink(directory, alias);
+  const located = await locateSource(join(alias, 'a dir/plan.html'), alias, tmpdir());
+  assert.equal(located.workspace, await realpath(directory));
+  assert.equal(located.path, join(located.workspace, 'a dir/plan.html'));
+});
+
+test('only a bare https public origin is accepted', () => {
+  const values = parseCommand(['link']).values;
+  assert.deepEqual(settingsFrom(values, { PROOFSHEET_PUBLIC_URL: 'https://mini.example.ts.net:8443/' }), {
+    publicOrigin: 'https://mini.example.ts.net:8443',
+  });
+  for (const url of ['http://host', 'https://u@host', 'https://host/path', 'nonsense']) {
+    assert.throws(() => settingsFrom(values, { PROOFSHEET_PUBLIC_URL: url }), { status: 400 });
+  }
+  assert.throws(() => settingsFrom(values, { PROOFSHEET_PORT: '70000' }), { status: 400 });
+});
+
+test('help runs from any directory without creating state', async (t) => {
+  const { root } = await temporaryRoot(t);
+  const result = spawnSync(process.execPath, ['--experimental-strip-types', ENTRY, '--help'], {
+    cwd: tmpdir(),
+    env: { ...process.env, PROOFSHEET_HOME: root },
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Usage: proofsheet/);
+  await assert.rejects(stat(root), { code: 'ENOENT' });
+});
+
+test('one private instance serves authenticated callers only', async (t) => {
+  const { root } = await running(t);
+  assert.equal(await startService({ root, startHost: fakeHost(), idleTimeoutMs: 60_000 }), undefined);
+  assert.equal((await stat(root)).mode & 0o777, 0o700);
+  assert.equal((await stat(join(root, 'service.json'))).mode & 0o777, 0o600);
+  assert.equal((await stat(join(root, 'service.sock'))).mode & 0o777, 0o600);
+  const manifest = await readManifest(root);
+  assert.ok(manifest);
+  await assert.rejects(exchange(root, { ...manifest, capability: 'wrong' }, 'list', {}), {
+    status: 403,
+  });
+  await assert.rejects(exchange(root, { ...manifest, instance: 'stale' }, 'list', {}), {
+    status: 403,
+  });
+  await assert.rejects(exchange(root, manifest, 'shell', {}), { code: 'unknown_command' });
+});
+
+test('stop releases the lock and a restart keeps the port and public origin', async (t) => {
+  const { root, defer } = await temporaryRoot(t);
+  const options = { root, idleTimeoutMs: 60_000 };
+  const first = await startService({
+    ...options,
+    startHost: fakeHost(),
+    port: 41_000,
+    publicOrigin: 'https://mini.example.ts.net',
+  });
+  assert.ok(first);
+  assert.deepEqual(await stopService(root), { stopped: true });
+  await first.closed;
+  assert.equal(await findService(root), undefined);
+  assert.equal((await readManifest(root))?.capability, undefined);
+
+  const refuse: StartHost = async () => {
+    throw Object.assign(new Error('taken'), { code: 'EADDRINUSE' });
+  };
+  await assert.rejects(startService({ ...options, startHost: refuse, port: 42_000 }));
+  assert.equal((await readManifest(root))?.port, 41_000);
+
+  const second = await startService({ ...options, startHost: fakeHost() });
+  assert.ok(second);
+  defer(() => second.stop());
+  assert.equal(second.port, 41_000);
+  assert.equal(second.origin, 'https://mini.example.ts.net');
+});
+
+test('a killed service leaves no lock and recovers its port', async (t) => {
+  const { root, defer } = await temporaryRoot(t);
+  const module = new URL('../packages/cli/src/service.ts', import.meta.url).href;
+  const script = `
+    const { startService } = await import(${JSON.stringify(module)});
+    await startService({
+      root: ${JSON.stringify(root)},
+      port: 43000,
+      idleTimeoutMs: 60000,
+      startHost: async ({ port }) => ({
+        port, origin: 'http://127.0.0.1:' + port,
+        invoke: async () => ({}), close: async () => {}, idle: async () => false,
+      }),
+    });
+    console.log('ready');
+  `;
+  const child = spawn(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', script], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  const exited = new Promise((resolve) => child.once('exit', resolve));
+  defer(async () => {
+    child.kill('SIGKILL');
+    await exited;
+  });
+  await new Promise<void>((resolve, reject) => {
+    child.stdout.once('data', () => resolve());
+    child.once('exit', (code) => reject(new Error(`child exited ${code}`)));
+  });
+  child.kill('SIGKILL');
+  await exited;
+
+  const service = await startService({ root, startHost: fakeHost(), idleTimeoutMs: 60_000 });
+  assert.ok(service);
+  defer(() => service.stop());
+  assert.equal(service.port, 43_000);
+  assert.ok(await findService(root));
+});
+
+test('an idle service stops itself', async (t) => {
+  const { root } = await temporaryRoot(t);
+  const host: Host = {
+    port: 44_000,
+    origin: 'http://127.0.0.1:44000',
+    invoke: async () => ({}),
+    close: async () => {},
+    idle: async () => true,
+  };
+  const service = await startService({ root, startHost: async () => host, idleTimeoutMs: 20 });
+  assert.ok(service);
+  // The pending promise alone does not hold the loop; the service's socket does.
+  await service.closed;
+  assert.equal((await readManifest(root))?.status, 'stopped');
+});
+
+function review(items: () => unknown[], closed: () => unknown = () => false): Answer {
+  return (command) => {
+    if (command === 'claim') return { review: 'r1', lease: 'secret-lease' };
+    if (command === 'resume') return { review: 'r1', closed: closed(), items: items() };
+    if (command === 'open') {
+      return { review: 'r1', revision: 2, url: 'http://127.0.0.1:1/r/r1#grant=abc' };
+    }
+    return { ok: true };
+  };
+}
+
+test('poll retains a handle for delivered work and never prints the lease', async (t) => {
+  const { cli, log, root } = await running(
+    t,
+    review(() => [{ id: 'i1', version: 1, status: 'received' }]),
+  );
+  const polled = await cli('poll', '--review', 'r1', '--owner', 'agent');
+  assert.equal(polled.status, 0, polled.out);
+  assert.equal(polled.body.result.status, 'items');
+  assert.ok(!polled.out.includes('secret-lease'));
+  const { handle } = polled.body.result;
+  assert.equal((await stat(join(root, 'handles', `${handle}.json`))).mode & 0o777, 0o600);
+
+  assert.equal((await cli('ack', '--item', 'i1:1')).status, 2);
+  assert.equal((await cli('ack', '--handle', handle, '--item', 'i1:1')).status, 0);
+  const ack = log.find((entry) => entry.command === 'ack');
+  assert.equal(ack?.args.lease, 'secret-lease');
+  assert.deepEqual(ack?.args.items, [{ id: 'i1', version: 1 }]);
+  assert.equal(typeof ack?.args.operationId, 'string');
+
+  assert.equal((await cli('release', '--handle', handle)).status, 0);
+  assert.equal((await cli('renew', '--handle', handle)).status, 4);
+});
+
+test('an idle poll releases its lease; parked items do not end the wait', async (t) => {
+  const { cli, log } = await running(
+    t,
+    review(() => [{ id: 'i1', version: 3, status: 'deferred' }]),
+  );
+  const polled = await cli('poll', '--review', 'r1', '--owner', 'agent', '--timeout-ms', '20');
+  assert.equal(polled.body.result.status, 'idle');
+  assert.equal(polled.body.result.handle, undefined);
+  assert.ok(log.some((entry) => entry.command === 'release'));
+  assert.equal((await cli('poll', '--review', 'r1', '--owner', 'a', '--timeout-ms', '300001')).status, 2);
+});
+
+test('a replaced listener is told so and gets no items', async (t) => {
+  const answer = review(() => [{ id: 'i1', status: 'received' }]);
+  const { cli } = await running(t, (command, args) => {
+    if (command === 'renew') throw Object.assign(new Error('fenced'), { status: 409 });
+    return answer(command, args);
+  });
+  const polled = await cli('poll', '--review', 'r1', '--owner', 'agent');
+  assert.equal(polled.body.result.status, 'replaced');
+  assert.equal(polled.body.result.items, undefined);
+});
+
+test('an uncertain reply is retried under the same operation ID', async (t) => {
+  let fail = true;
+  const answer = review(() => []);
+  const { cli, log } = await running(t, (command, args) => {
+    if (command === 'reply' && fail) {
+      fail = false;
+      throw Object.assign(new Error('lost'), { status: 503, code: 'uncertain' });
+    }
+    return answer(command, args);
+  });
+  const { handle } = (await cli('claim', '--review', 'r1', '--owner', 'agent')).body.result;
+  const reply = ['reply', '--handle', handle, '--agent-reply', 'Done'];
+  const lost = await cli(...reply);
+  assert.equal(lost.status, 5);
+  const status = await cli('resume', '--review', 'r1');
+  assert.equal(status.body.result.pendingOperations[0].operationId, lost.body.error.operationId);
+  assert.equal((await cli(...reply)).status, 0);
+  const ids = log.filter((entry) => entry.command === 'reply').map((e) => e.args.operationId);
+  assert.equal(ids.length, 2);
+  assert.equal(ids[0], ids[1]);
+});
+
+test('open returns the sign-in link and revise withholds it', async (t) => {
+  const { cli, log } = await running(
+    t,
+    review(() => []),
+  );
+  const source = 'my plan.html';
+  const opened = await cli('open', '--json', '--', source);
+  assert.match(opened.body.result.url, /#grant=abc$/);
+  assert.match(String(log[0]?.args.path), /my plan\.html$/);
+  const revised = await cli('revise', '--base', '1', '--json', '--', source);
+  assert.equal(revised.body.result.url, 'http://127.0.0.1:1/r/r1');
+});
+
+test('the service never writes its capability to command output', async (t) => {
+  const { cli, root } = await running(t, () => []);
+  const listed = await cli('list');
+  const { capability } = JSON.parse(await readFile(join(root, 'service.json'), 'utf8'));
+  assert.deepEqual(listed.body.result, []);
+  assert.ok(!listed.out.includes(capability));
+});

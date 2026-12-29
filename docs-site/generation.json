@@ -1,0 +1,30 @@
+[
+  {
+    "slug": "version",
+    "source": "package.json",
+    "format": "package-version",
+    "title": "Build & Runtime Version",
+    "provenance": "package.json runtime metadata"
+  },
+  {
+    "slug": "cli-reference",
+    "source": "packages/cli/src/main.ts",
+    "format": "cli-help",
+    "title": "CLI Reference",
+    "provenance": "packages/cli/src/main.ts HELP specification"
+  },
+  {
+    "slug": "playbooks",
+    "source": "packages/cli/src/guide.ts",
+    "format": "playbooks",
+    "title": "Playbooks & Design Guide",
+    "provenance": "packages/cli/src/guide.ts authoring registry"
+  },
+  {
+    "slug": "http-api",
+    "source": "docs/tech/http.openapi.json",
+    "format": "openapi",
+    "title": "Host HTTP API",
+    "provenance": "docs/tech/http.openapi.json OpenAPI 3.1 contract"
+  }
+]

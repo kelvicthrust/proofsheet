@@ -1,0 +1,489 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - packages/cli/src/protocol.ts
+      - docs/releases/**
+  pull_request:
+    branches: [main]
+    paths:
+      - package.json
+      - packages/cli/src/protocol.ts
+      - docs/releases/**
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.event_name == 'push' && 'main' || github.run_id }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NODE_VERSION: '26.15.x'
+  PNPM_VERSION: '10.34.10'
+
+jobs:
+  version:
+    name: Check release version
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'pull_request' ||
+      (github.repository == 'kelvicthrust/proofsheet' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publishable: ${{ steps.version.outputs.publishable }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Check release version
+        id: version
+        env:
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if jq -e '(.private == false) or (has("private") | not)' package.json >/dev/null; then
+            echo 'publishable=true' >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            version=$(node scripts/check-release-version.ts)
+          else
+            previous=$(git show "$BEFORE:package.json" | jq -er '.version')
+            previous_private=$(git show "$BEFORE:package.json" | jq -r '.private // false')
+            args=("$previous")
+            if [[ "$previous_private" == "true" ]]; then
+              args+=(--previous-private)
+            fi
+            if latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>"$RUNNER_TEMP/latest-error"); then
+              args+=(--has-published-release)
+            elif grep -q 'HTTP 404' "$RUNNER_TEMP/latest-error"; then
+              args+=(--no-published-release)
+            else
+              cat "$RUNNER_TEMP/latest-error" >&2
+              exit 1
+            fi
+            version=$(node scripts/check-release-version.ts "${args[@]}")
+            if [[ -z "$version" && "$GITHUB_EVENT_NAME" == push && "$previous_private" == true &&
+                  "${latest:-}" == "v$previous" && "$(git rev-parse --verify -q "refs/tags/v$previous^{commit}")" == "$GITHUB_SHA" ]]; then
+              version=$(node scripts/check-release-version.ts)
+            fi
+            if [[ -z "$version" ]]; then
+              echo "Package version did not advance for release."
+              exit 0
+            fi
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            tag="refs/tags/v$version"
+            if git show-ref --verify --quiet "$tag" &&
+              [[ "$(git rev-parse "$tag^{commit}")" != "$GITHUB_SHA" ]]; then
+              echo "Tag v$version already points to another commit." >&2
+              exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Check queued release labels
+        if: github.event_name == 'push' && steps.version.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/prepare-label-release.ts "$GITHUB_REPOSITORY" --check "$GITHUB_SHA" "$VERSION"
+
+  build:
+    name: Build, verify, and pack CLI release
+    needs: version
+    if: github.event_name != 'pull_request' && needs.version.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Typecheck, lint, format & build
+        run: |
+          pnpm typecheck
+          pnpm lint
+          pnpm format:check
+          pnpm build
+      - name: Run Node test suite
+        run: pnpm test
+      - name: Install Playwright browsers (Chromium & WebKit)
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Run browser test suite
+        run: pnpm test:browser
+      - name: Pack and verify CLI tarball
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          pnpm pack:cli
+          pnpm test:cli-package
+          cp "docs/releases/v$VERSION.md" "release-artifacts/v$VERSION.md"
+          cd release-artifacts
+          sha256sum "proofsheet-cli-$VERSION.tgz" "v$VERSION.md" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Upload verified release assets
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proofsheet-cli-${{ needs.version.outputs.version }}-${{ github.run_attempt }}
+          path: release-artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+  npm:
+    name: Publish and verify proofsheet-cli on npm
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 'kelvicthrust/proofsheet' &&
+      needs.version.outputs.publishable == 'true' &&
+      !github.event.repository.private
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: proofsheet-npm-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          registry-url: https://registry.npmjs.org/
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          merge-multiple: true
+          path: release-artifacts
+      - name: Verify checksums and publish via npm Trusted Publishing
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          (cd release-artifacts && sha256sum -c SHA256SUMS)
+          node scripts/publish-release-npm.ts "$VERSION" release-artifacts
+
+  github:
+    name: Publish GitHub release
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 'kelvicthrust/proofsheet' &&
+      needs.version.outputs.publishable == 'true' &&
+      !github.event.repository.private
+    needs: [version, build, npm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          merge-multiple: true
+          path: release
+      - name: Publish verified Git tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+          BUILT_COMMIT: ${{ github.sha }}
+        working-directory: release
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          tag="refs/tags/v$VERSION"
+          tag_commit=$(git ls-remote "$GITHUB_SERVER_URL/$GH_REPO.git" "$tag" "$tag^{}" | \
+            awk -v tag="$tag" '$2 == tag { tip=$1 } $2 == tag "^{}" { peeled=$1 } END { print (peeled == "" ? tip : peeled) }')
+          if [[ -z "$tag_commit" ]]; then
+            tag_commit=$(gh api --method POST "repos/$GH_REPO/git/refs" \
+              -f ref="$tag" -f sha="$BUILT_COMMIT" --jq '.object.sha')
+          fi
+          if [[ "$tag_commit" != "$BUILT_COMMIT" ]]; then
+            echo "Tag v$VERSION does not point to the built commit." >&2
+            exit 1
+          fi
+          if ! gh release view "v$VERSION" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release create "v$VERSION" --verify-tag --notes-file "v$VERSION.md" \
+              --title "Proofsheet v$VERSION" \
+              "proofsheet-cli-$VERSION.tgz" "v$VERSION.md" SHA256SUMS
+          fi
+          state=$(gh release view "v$VERSION" --repo "$GH_REPO" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')
+          if [[ "$state" != false ]]; then
+            echo "Expected a published stable GitHub release." >&2
+            exit 1
+          fi
+          published=$(mktemp -d)
+          trap 'rm -rf -- "$published"' EXIT
+          gh release download "v$VERSION" --repo "$GH_REPO" --dir "$published" \
+            --pattern SHA256SUMS --pattern "proofsheet-cli-$VERSION.tgz" --pattern "v$VERSION.md"
+          for asset in SHA256SUMS "proofsheet-cli-$VERSION.tgz" "v$VERSION.md"; do
+            cmp "$asset" "$published/$asset"
+          done
+
+  site:
+    name: Build and check the docs site
+    needs: [version, github]
+    if: >-
+      ${{ !cancelled() && !github.event.repository.private && vars.DOCS_SITE == 'true' &&
+          needs.version.result == 'success' && needs.version.outputs.version != '' &&
+          needs.version.outputs.publishable == 'true' &&
+          github.ref == 'refs/heads/main' && github.repository == 'kelvicthrust/proofsheet' &&
+          (needs.github.result == 'success' ||
+           (github.event_name == 'workflow_dispatch' && needs.github.result == 'skipped')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      built: ${{ steps.ready.outputs.go }}
+      commit: ${{ steps.ready.outputs.commit }}
+      tag: ${{ steps.switch.outputs.tag }}
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      DOCS_REPOSITORY_PRIVATE: ${{ toJSON(github.event.repository.private) }}
+    steps:
+      - name: Require DOCS_SITE to be exactly true and choose the release
+        id: switch
+        env:
+          SITE_ENABLED: ${{ vars.DOCS_SITE }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$SITE_ENABLED" != true ]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "DOCS_SITE must be exactly lowercase true, so the site is not built."
+            exit 0
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            tag="v$VERSION"
+          else
+            tag=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Unexpected release tag: $tag" >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "proceed=true" >> "$GITHUB_OUTPUT"
+      - if: ${{ steps.switch.outputs.proceed == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.switch.outputs.tag }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Confirm the released commit includes the docs site
+        id: ready
+        if: ${{ steps.switch.outputs.proceed == 'true' }}
+        env:
+          TAG: ${{ steps.switch.outputs.tag }}
+        run: |
+          set -euo pipefail
+          commit=$(git rev-parse HEAD)
+          jq -e '(.private == false) or (has("private") | not)' package.json >/dev/null
+          if [[ "$GITHUB_EVENT_NAME" == push && "$commit" != "$GITHUB_SHA" ]]; then
+            echo "Tag $TAG does not point to the released commit." >&2
+            exit 1
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          if [ -f docs-site/package.json ] && [ -f scripts/docs_impact.py ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Release $TAG predates the docs site."
+          fi
+      - if: ${{ steps.ready.outputs.go == 'true' }}
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - if: ${{ steps.ready.outputs.go == 'true' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Check docs source map
+        if: ${{ steps.ready.outputs.go == 'true' }}
+        run: python3 scripts/docs_impact.py --site docs-site --check-map
+      - name: Install, test, and build docs site
+        if: ${{ steps.ready.outputs.go == 'true' }}
+        working-directory: docs-site
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm test
+          pnpm run build
+      - name: Record checked file hashes
+        if: ${{ steps.ready.outputs.go == 'true' }}
+        working-directory: docs-site/dist
+        run: find . -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/docs-site-sha256.txt"
+      - if: ${{ steps.ready.outputs.go == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-site-sha256
+          path: ${{ runner.temp }}/docs-site-sha256.txt
+          if-no-files-found: error
+      - if: ${{ steps.ready.outputs.go == 'true' }}
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs-site/dist
+
+  deploy-site:
+    name: Publish the docs site
+    needs: [version, site]
+    if: >-
+      !cancelled() && !github.event.repository.private &&
+      needs.version.outputs.publishable == 'true' &&
+      needs.site.result == 'success' && needs.site.outputs.built == 'true' &&
+      vars.DOCS_SITE == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: proofsheet-site-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Require DOCS_SITE to be exactly true and the release to be the latest
+        id: switch
+        env:
+          SITE_ENABLED: ${{ vars.DOCS_SITE }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.site.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "$SITE_ENABLED" != true ]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "DOCS_SITE must be exactly lowercase true, so nothing is published."
+            exit 0
+          fi
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          if [ "$latest" != "$TAG" ]; then
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$TAG is no longer the latest release ($latest), so its site is not published."
+            exit 0
+          fi
+          echo "proceed=true" >> "$GITHUB_OUTPUT"
+      - if: ${{ steps.switch.outputs.proceed == 'true' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/built
+      - if: ${{ steps.switch.outputs.proceed == 'true' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-site-sha256
+          path: ${{ runner.temp }}/manifest
+      - name: Check Pages artifact against checked manifest
+        if: ${{ steps.switch.outputs.proceed == 'true' }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/site"
+          tar --no-same-owner -xf "$RUNNER_TEMP/built/artifact.tar" -C "$RUNNER_TEMP/site"
+          (cd "$RUNNER_TEMP/site" && find . -type f -print0 | sort -z | xargs -0 sha256sum) |
+            diff - "$RUNNER_TEMP/manifest/docs-site-sha256.txt"
+      - id: deploy
+        if: ${{ steps.switch.outputs.proceed == 'true' }}
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Compare live files with checked build
+        if: ${{ steps.switch.outputs.proceed == 'true' }}
+        env:
+          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+          RELEASE_COMMIT: ${{ needs.site.outputs.commit }}
+        run: |
+          set -o pipefail
+          manifest="$RUNNER_TEMP/manifest/docs-site-sha256.txt"
+          base="${PAGE_URL%/}"
+          body="$RUNNER_TEMP/live-body"
+          deadline=$((SECONDS + 300))
+          pending=()
+          has404=no
+          while IFS= read -r line; do
+            pending+=("$line")
+            case "$line" in *"  ./404.html") has404=yes ;; esac
+          done < "$manifest"
+          total=${#pending[@]}
+          check() {
+            local want="${1%% *}" path="${1#*  }" url code want_code=200
+            path="${path#./}"
+            url="$base/$path"
+            if [ "$path" = 404.html ]; then url="$base/docs-site-check-$GITHUB_RUN_ID.html"; want_code=404; fi
+            code=$(curl -sS --max-time 15 -o "$body" -w '%{http_code}' "$url" 2>/dev/null) || code=000
+            if [ "$code" != "$want_code" ]; then failures+=("\`$path\`: HTTP $code"); return 1; fi
+            if [ "$(sha256sum "$body" | cut -d ' ' -f 1)" != "$want" ]; then failures+=("\`$path\`: differs from the checked build"); return 1; fi
+          }
+          while :; do
+            remaining=()
+            failures=()
+            for entry in "${pending[@]}"; do check "$entry" || remaining+=("$entry"); done
+            pending=("${remaining[@]}")
+            [ "${#pending[@]}" = 0 ] && break
+            [ "$SECONDS" -ge "$deadline" ] && break
+            sleep 15
+          done
+          matched=$((total - ${#pending[@]}))
+          complete=yes
+          if [ "$total" = 0 ] || [ "$has404" = no ] || [ "${#pending[@]}" != 0 ]; then complete=no; fi
+          {
+            if [ "$complete" = yes ]; then echo "### Docs site published and verified"; else echo "### Docs site published, verification incomplete"; fi
+            echo "- Release commit: \`$RELEASE_COMMIT\`"
+            echo "- Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "- Deployment URL: $PAGE_URL"
+            echo "- Manifest SHA-256: \`$(sha256sum "$manifest" | cut -d ' ' -f 1)\`"
+            echo "- Live files: $matched of $total match the checked build"
+            if [ "$complete" = no ]; then
+              echo "- Not verified:"
+              [ "$has404" = yes ] || echo "  - the manifest has no 404.html"
+              [ "$total" != 0 ] || echo "  - the manifest is empty"
+              for failure in "${failures[@]}"; do echo "  - $failure"; done
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$complete" = no ]; then
+            echo "::error::Docs site verification incomplete: $matched of $total files matched."
+            exit 1
+          fi
