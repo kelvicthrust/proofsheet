@@ -324,7 +324,7 @@ export function createController(review: string, grant: string | null) {
     if (snap.pending) void attempt();
   }
 
-  async function attempt() {
+  async function attempt(fromSend = false) {
     const pending = snap.pending;
     if (!pending || !session || !snap.state || attempting.has(pending.batchId) || snap.storageError) return;
     attempting.add(pending.batchId);
@@ -402,7 +402,15 @@ export function createController(review: string, grant: string | null) {
         await loadLocal();
         channel?.postMessage('changed');
         await refresh();
-        if (pending.notifyBinding && !outcome.receipt.ended && session === current && snap.state) {
+        // Recovery can reconcile receipts, but only the original Send can initiate pickup.
+        if (
+          fromSend &&
+          applied &&
+          pending.notifyBinding &&
+          !outcome.receipt.ended &&
+          session === current &&
+          snap.state
+        ) {
           const offer = pickupOffer(snap.state);
           if (
             offer &&
@@ -689,7 +697,7 @@ export function createController(review: string, grant: string | null) {
       }
       await loadLocal();
       channel?.postMessage('changed');
-      if (ok && isPending(pending.batchId)) void attempt();
+      if (ok && isPending(pending.batchId)) void attempt(true);
       else if (!ok)
         set({
           notice:

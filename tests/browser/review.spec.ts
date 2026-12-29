@@ -699,11 +699,28 @@ if (args[0] === 'agent' && args[1] === 'show') {
     await host.invoke('release', { review, lease });
     await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
 
+    // A timer can recover a lost receipt, but must never initiate pickup.
+    await page.route(
+      '**/batches',
+      async (route) => {
+        const response = await route.fetch();
+        expect(response.status()).toBe(200);
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await page.locator('#obMsg').fill('Recover my receipt only');
+    await page.locator('#obSend').click();
+    await expect(page.locator('#outbox [data-batch]')).toHaveCount(3, { timeout: 8500 });
+    await expect(page.locator('#outbox [data-pending]')).toHaveCount(0, { timeout: 8500 });
+    await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
+    expect(requests).toBe(0);
+
     // 1. Uncheck toggle -> Send commits batch WITHOUT firing automatic pickup!
     await toggle.uncheck();
     await page.locator('#obMsg').fill('First note without auto-notify');
     await page.locator('#obSend').click();
-    await expect(page.locator('#outbox [data-batch]')).toHaveCount(3);
+    await expect(page.locator('#outbox [data-batch]')).toHaveCount(4);
     await expect(page.locator('#outbox')).toContainText(/Saved on host/i, { timeout: 6000 });
     await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
     expect(readFileSync(fakeOrca, 'utf8').length).toBeGreaterThan(0);
@@ -721,7 +738,7 @@ if (args[0] === 'agent' && args[1] === 'show') {
     await toggle.check();
     await page.locator('#obMsg').fill('Second note with auto-notify');
     await page.locator('#obSend').click();
-    await expect(page.locator('#outbox [data-batch]')).toHaveCount(4);
+    await expect(page.locator('#outbox [data-batch]')).toHaveCount(5);
     await expect(page.locator('#activityPill')).toContainText(/Pickup requested/i, { timeout: 6000 });
     const logged = readFileSync(logFile, 'utf8').trim().split('\n');
     expect(logged.length).toBe(1);
@@ -732,7 +749,7 @@ if (args[0] === 'agent' && args[1] === 'show') {
     await toggle.uncheck();
     await page.locator('#obMsg').fill('No pickup for this batch');
     await page.locator('#obSend').click();
-    await expect(page.locator('#outbox [data-batch]')).toHaveCount(5);
+    await expect(page.locator('#outbox [data-batch]')).toHaveCount(6);
     await expect(page.locator('#activityPill')).toContainText(/Sent · waiting for agent/);
     expect(requests).toBe(1);
     expect(errors).toEqual([]);
