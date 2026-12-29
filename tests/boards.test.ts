@@ -334,6 +334,24 @@ test('local libraries report skips and match every search term', (t) => {
   assert.deepEqual(catalog(join(directory, 'missing')).items, []);
 });
 
+test('fitting a labeled connector preserves its endpoints and route', () => {
+  const arrow = {
+    id: 'edge',
+    type: 'arrow',
+    x: 130,
+    y: 60,
+    width: 0,
+    height: 90,
+    points: [
+      [0, 0],
+      [0, 90],
+    ],
+  };
+  const label = { id: 'label', type: 'text', containerId: arrow.id, text: 'Approved' };
+  const original = structuredClone(arrow);
+  assert.deepEqual(fitTextBoxes([arrow, label])[0], original);
+});
+
 test('fitTextBoxes expands cramped Mermaid node boxes and subgraph titles for Excalidraw font metrics', () => {
   const fitted = fitTextBoxes([
     shape('box1', { x: 100, y: 100, width: 120, height: 40 }),

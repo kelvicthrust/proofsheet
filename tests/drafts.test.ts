@@ -161,10 +161,13 @@ test('approval distinguishes unsent decisions from informational comments', asyn
 
 test('standaloneTabDocument isolates untrusted HTML inside a script-free sandboxed iframe', () => {
   const doc = standaloneTabDocument('Demo "A" <script>', '<script>alert("x")</script><p>hi</p>');
-  assert.match(doc, /Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"/);
+  assert.match(
+    doc,
+    /Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:;[^"]*connect-src 'none'; frame-src 'self' about: data:/,
+  );
   assert.match(doc, /<iframe sandbox="allow-scripts" referrerpolicy="no-referrer"/);
   assert.ok(!doc.includes('allow-same-origin'));
-  assert.ok(!doc.includes('<script>alert('));
+  assert.ok(!doc.includes('<script'));
   assert.ok(doc.includes('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;'));
   assert.ok(doc.includes('Demo &quot;A&quot; &lt;script&gt; · Proofsheet'));
 });

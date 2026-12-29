@@ -80,7 +80,9 @@ export function fitTextBoxes(elements: readonly BoardElement[]): BoardElement[] 
 
     if (typeof el.containerId === 'string') {
       const box = byId.get(el.containerId);
-      if (box && typeof box.x === 'number' && typeof box.y === 'number' && typeof box.width === 'number') {
+      // Arrow labels also have a container. Moving its origin shifts the entire route.
+      if (!box || !['rectangle', 'ellipse', 'diamond'].includes(box.type)) continue;
+      if (typeof box.x === 'number' && typeof box.y === 'number' && typeof box.width === 'number') {
         const minW = needed.width + BOX_PAD_X;
         const minH = needed.height + BOX_PAD_Y;
         if (box.width < minW) {

@@ -76,14 +76,18 @@ export function assemble(html: string): string {
 const escAttr = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+const wrapperPolicy =
+  "default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'self' about: data:; worker-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'";
+
 /**
  * Wraps untrusted preview HTML inside a script-free host document containing a
  * full-viewport opaque sandboxed iframe (`sandbox="allow-scripts"`, no
  * `allow-same-origin`) so opening it in a new tab cannot touch Proofsheet's
- * origin, storage, or opener.
+ * origin, storage, or opener while still allowing interactive preview scripts
+ * inside the inherited-CSP `srcdoc` frame.
  */
 export function standaloneTabDocument(title: string, rawHtml: string): string {
   const safeTitle = escAttr(title || 'Preview');
   const inner = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><meta charset="utf-8">${rawHtml.replace(/^\uFEFF?\s*<!doctype[^>]*>/i, '')}`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"><title>${safeTitle} · Proofsheet</title><style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;display:block;overflow:hidden}</style></head><body><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="${safeTitle}" srcdoc="${escAttr(inner)}"></iframe></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${wrapperPolicy}"><title>${safeTitle} · Proofsheet</title><style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;display:block;overflow:hidden}</style></head><body><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="${safeTitle}" srcdoc="${escAttr(inner)}"></iframe></body></html>`;
 }

@@ -20,7 +20,7 @@ Proofsheet is engineered so a closed tab, dropped Wi-Fi connection, server resta
 | **Agent exited or absent when you submit** | The host commits the batch to SQLite immediately and displays *Saved on host · waiting for agent*, plus a copyable resume message. |
 | **Agent crashes after reading items** | `poll` and `resume` read without deleting. Unacknowledged items redeliver on the next `resume --claim`; acknowledged items stay visible until addressed via `reply`. |
 | **Competing agent or stale tab** | Leases fence write operations (`claim`, `renew`, `release`, explicit `--takeover`). Optimistic version checks reject stale edits and show conflicts explicitly. |
-| **Send & End** | Freezes the visible batch, awaits attachments, and commits final feedback and closure atomically. Reopening requires explicit `reopen` (new epoch). |
+| **Ending a review** | **End review…** closes the review epoch after confirmation without losing unsent drafts on this device (the HTTP batch API also supports atomic `end: true` closure). Reopening requires explicit `reopen` (new epoch). |
 
 ## Parked resource budget
 

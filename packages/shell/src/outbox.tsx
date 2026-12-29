@@ -387,7 +387,7 @@ export function Outbox({
     <div id="outbox" popover="auto" role="dialog" aria-label="Outbox" ref={box}>
       <div className="o-h">
         <h2>Outbox</h2>
-        {state.presence.listener !== 'absent' && (
+        {snap.online && !snap.parked && state.presence.listener !== 'absent' && (
           <span className="ob-presence" data-k={state.presence.listener}>
             <span
               className="ob-dot"

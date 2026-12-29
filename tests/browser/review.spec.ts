@@ -299,16 +299,22 @@ test('Press-Room Proof Stamp gate avoids duplicate copy and typing in Outbox mes
       operationId: 'op-ack-1',
       items: [{ id: item.id, version: item.version }],
     });
+    await host.invoke('release', { review, lease });
+    await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'waiting');
+    await expect(page.locator('#activityPill')).toContainText(/waiting for agent/i);
+    await expect(page.locator('.ob-presence')).toHaveCount(0);
+    const { lease: nextLease } = await host.invoke('claim', { review, owner: 'next-agent' });
+    await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'working');
     await host.invoke('reply', {
       review,
-      lease,
+      lease: nextLease,
       operationId: 'op-reply-1',
       input: {
         text: 'Handled your message.',
         items: [{ id: item.id, version: acked.items[0].version, outcome: 'answered' }],
       },
     });
-    await host.invoke('release', { review, lease });
+    await host.invoke('release', { review, lease: nextLease });
     await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'replied', { timeout: 5000 });
     await expect(page.locator('#activityPill')).toContainText(/Agent replied/i);
     await expect(page.locator('details[data-section="sent-history"]')).toBeVisible();
@@ -324,6 +330,14 @@ test('Press-Room Proof Stamp gate avoids duplicate copy and typing in Outbox mes
     expect(text.match(/Request a fresh sign-in link/gi)?.length ?? 0).toBe(1);
     await expect(sheet.getByRole('button', { name: 'Copy message for agent' })).toBeVisible();
     await expect(sheet.locator('.gate-cmd code')).toHaveText(`proofsheet link --review ${review}`);
+    await gatePage.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    });
+    await sheet.getByRole('button', { name: 'Copy message for agent' }).click();
+    await expect(sheet.getByRole('status')).toContainText(
+      `Issue a fresh Proofsheet sign-in link for review ${review}`,
+    );
+    await expect(sheet).not.toContainText('Copied to clipboard');
     await gatePage.close();
     expect(errors).toEqual([]);
   } finally {
@@ -353,7 +367,17 @@ test('multi-prototype tab shows count badge, dropdown selector, expanded frame, 
     );
     writeFileSync(
       join(root, 'p2.html'),
-      '<!doctype html><html><body><h1 id="h">Second Proto</h1></body></html>',
+      `<!doctype html><html><body><h1 id="h">Second Proto</h1>
+       <script>
+         const heading = document.getElementById('h');
+         heading.dataset.origin = window.origin;
+         try {
+           void parent.document;
+           heading.dataset.parent = 'accessible';
+         } catch (error) {
+           heading.dataset.parent = error.name;
+         }
+       </script></body></html>`,
     );
     const packet = JSON.parse(readFileSync('docs/tech/packet.example.json', 'utf8'));
     packet.documents[0].blocks = [
@@ -399,6 +423,10 @@ test('multi-prototype tab shows count badge, dropdown selector, expanded frame, 
     const inner = popup.locator('iframe');
     await expect(inner).toHaveAttribute('sandbox', 'allow-scripts');
     await expect(inner.contentFrame().locator('#h')).toHaveText('Second Proto');
+    await expect(inner.contentFrame().locator('#h')).toHaveAttribute('data-origin', 'null');
+    await expect(inner.contentFrame().locator('#h')).toHaveAttribute('data-parent', 'SecurityError');
+    await expect(popup.locator('script')).toHaveCount(0);
+    expect(await popup.evaluate(() => window.opener === null && document.referrer === '')).toBe(true);
     await popup.close();
     expect(errors).toEqual([]);
   } finally {
