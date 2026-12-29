@@ -4,7 +4,7 @@ import { parseStrict } from '../../contracts/src/index.ts';
 import { CliError } from './errors.ts';
 
 export const PROTOCOL = 1;
-export const VERSION = '0.1.1';
+export const VERSION = '0.1.2';
 export const MAX_FRAME = 8 * 1024 * 1024;
 
 export function encodeFrame(value: unknown): Buffer {
