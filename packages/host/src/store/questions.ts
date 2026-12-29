@@ -1,7 +1,6 @@
 import {
   canonical,
   type Answer,
-  type Block,
   type Decision,
   type Packet,
   type Question,
@@ -38,38 +37,24 @@ function requests(db: Database, review: string, revision: number) {
   );
 }
 
-function assets(block: Block): string[] {
-  switch (block.kind) {
-    case 'media':
-      return [block.asset];
-    case 'preview':
-      return [block.asset, ...block.resources];
-    case 'diagram':
-      return block.fallback ? [block.fallback] : [];
-    case 'slides':
-      return block.pages.map((p) => p.asset);
-    default:
-      return [];
-  }
-}
-
 export function publishQuestions(
   db: Database,
   review: string,
   revision: number,
   packet: Packet,
-  blobs: Record<string, string>,
+  _blobs: Record<string, string>,
 ) {
   const previous = records(db, review, revision - 1);
   const blocked = new Set(requests(db, review, revision - 1).map((r) => r.question));
-  const context = new Map<string, string>();
   const blocks = new Map(packet.documents.flatMap((d) => d.blocks).map((b) => [b.id, b]));
   for (const question of packet.questions) {
     const block = blocks.get(question.context);
     if (!block) fail(422, 'context', 'Reference an existing context block.');
-    if (!context.has(block.id))
-      context.set(block.id, hash({ block, assets: assets(block).map((id) => [id, blobs[id]]) }));
-    const semanticHash = hash({ question, context: context.get(block.id) });
+    // Hash the question definition itself (including its context block ID, prompt,
+    // options, bounds, and rationale) rather than the mutable prose/assets of the
+    // referenced block. Editing a section to apply an owner's answer keeps unchanged
+    // answered questions settled instead of resetting them to open.
+    const semanticHash = hash({ question });
     const prior = previous.get(question.id);
     const carry =
       prior &&

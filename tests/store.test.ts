@@ -165,8 +165,8 @@ test('lost final receipt survives restart, closure and a new epoch', (t) => {
   assert.deepEqual(db.submit(r, final), receipt);
 });
 
-test('invalid batch rolls back, changed context resets, identical retry ignores later head', (t) => {
-  const { store: s, review: r, batch } = fixture(t);
+test('invalid batch rolls back, context edits carry answered questions while question changes reset, identical retry ignores later head', (t) => {
+  const { store: s, review: r, batch, pair } = fixture(t);
   assert.throws(
     () =>
       s.submit(r, {
@@ -184,11 +184,37 @@ test('invalid batch rolls back, changed context resets, identical retry ignores 
   assert.deepEqual(s.submit(r, batch), receipt);
   assert.equal(s.state(r).questions[0]?.state, 'answered');
   assert.throws(() => s.submit(r, { ...batch, batchId: 'new' }), { status: 409 });
-  const changed = structuredClone(packet);
-  changed.documents[0]!.blocks = [{ kind: 'prose', id: 'ctx', markdown: 'Changed' }];
-  s.open({ ...source(changed), base: 2 });
-  assert.equal(s.state(r).questions[0]?.state, 'open');
+
+  // Applying the owner's answer by editing the referenced context block keeps unchanged
+  // answered questions settled and unblocks revision-bound approvals.
+  const applied = structuredClone(packet);
+  applied.documents[0]!.blocks = [{ kind: 'prose', id: 'ctx', markdown: 'Applied: keep five versions.' }];
+  const rev3 = s.open({ ...source(applied), base: 2 });
+  assert.equal(s.state(r).questions[0]?.state, 'answered');
   assert.equal(s.state(r, 1).questions[0]?.state, 'answered');
+  const g = pair();
+  s.decide(
+    r,
+    {
+      kind: 'accept',
+      epoch: rev3.epoch,
+      revision: rev3.revision,
+      digest: rev3.digest,
+      version: s.state(r).version,
+      scope: 'policy',
+      question: 'ok',
+      operationId: 'approve-after-context-edit',
+    },
+    g,
+  );
+
+  // Changing the question's prompt/options/context ID still invalidates semanticHash and reopens it.
+  const changedQuestion = structuredClone(applied);
+  changedQuestion.questions[0]!.prompt = 'Keep history across backups too?';
+  s.open({ ...source(changedQuestion), base: 3 });
+  assert.equal(s.state(r).questions[0]?.state, 'open');
+  assert.equal(s.state(r).approvals.length, 0);
+  assert.equal(s.state(r, 3).questions[0]?.state, 'answered');
 });
 
 test('restart, takeover, expiry and mixed stale inputs cannot consume outstanding work', (t) => {
