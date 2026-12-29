@@ -121,6 +121,12 @@ a {
   font-family: var(--si-font-display);
   font-weight: 600;
   letter-spacing: -0.015em;
+  gap: 0.42rem;
+}
+
+.site-title img {
+  height: 1.65rem;
+  width: 1.65rem;
 }
 
 .sl-markdown-content h1,

@@ -360,3 +360,122 @@ test('the service never writes its capability to command output', async (t) => {
   assert.deepEqual(listed.body.result, []);
   assert.ok(!listed.out.includes(capability));
 });
+
+test('setup pickup --detect checks live service reload status and rejects invalid flag combinations', async (t) => {
+  const { cli, root } = await running(t, () => []);
+  const { main } = await import('../packages/cli/src/main.ts');
+  const { writeFileSync } = await import('node:fs');
+  const fakeBin = join(root, 'fake-orca');
+  writeFileSync(fakeBin, '#!/bin/sh\necho "{}"\n', { mode: 0o700 });
+
+  const runCli = async (argv: string[], env: Record<string, string>) => {
+    let out = '';
+    let err = '';
+    const status = await main(argv, {
+      env: { PROOFSHEET_HOME: root, ...env },
+      cwd: root,
+      stdout: (s) => {
+        out += s;
+      },
+      stderr: (s) => {
+        err += s;
+      },
+      stdin: async () => '',
+    });
+    return { status, out, err, body: out ? JSON.parse(out) : null };
+  };
+
+  // Rejects --detect combined with mutation flags or non-pickup setup kinds.
+  assert.equal((await cli('setup', 'pickup', '--detect', '--harness', 'orca')).status, 2);
+  assert.equal((await cli('setup', 'hooks', '--detect')).status, 2);
+
+  // Unconfigured Orca session reports setup_available.
+  const first = await runCli(['setup', 'pickup', '--detect', '--json'], {
+    ORCA_AGENT_SESSION_ID: 'sess-live-1',
+    ORCA_CLI_COMMAND: fakeBin,
+  });
+  assert.equal(first.status, 0);
+  assert.equal(first.body.result.status, 'setup_available');
+  assert.equal(first.body.result.serviceRunning, true);
+  assert.equal(first.body.result.servicePickupConfigured, false);
+  assert.equal(first.out.includes('sess-live-1'), false);
+
+  // After writing pickup.json while the existing service is still running, --detect reports restart_required.
+  const preview = await runCli(['setup', 'pickup', '--harness', 'orca', '--bin', fakeBin, '--json'], {});
+  assert.equal(preview.status, 0);
+  const applied = await runCli(
+    [
+      'setup',
+      'pickup',
+      '--harness',
+      'orca',
+      '--bin',
+      fakeBin,
+      '--confirm',
+      preview.body.result.confirmation,
+      '--json',
+    ],
+    {},
+  );
+  assert.equal(applied.status, 0);
+
+  const after = await runCli(['setup', 'pickup', '--detect', '--json'], {
+    ORCA_AGENT_SESSION_ID: 'sess-live-1',
+  });
+  assert.equal(after.status, 0);
+  assert.equal(after.body.result.status, 'restart_required');
+  assert.equal(after.body.result.restartRequired, true);
+});
+
+test('pickup detection rejects empty mutation flags without creating home', async (t) => {
+  const { root, directory } = await temporaryRoot(t);
+  const detect = (kind: string, ...flags: string[]) =>
+    main(['setup', kind, '--detect', '--json', ...flags], {
+      env: { PROOFSHEET_HOME: root },
+      cwd: directory,
+      stdout: () => {},
+      stderr: () => {},
+      stdin: async () => '',
+    });
+  assert.equal(await detect('pickup'), 0);
+  for (const flag of ['harness', 'bin', 'id', 'env', 'label', 'host-id', 'confirm', 'target']) {
+    assert.equal(await detect('pickup', '--' + flag + '='), 2, flag);
+  }
+  assert.equal(await detect('pickup', '--undo'), 2);
+  for (const kind of ['plugin', 'hooks']) assert.equal(await detect(kind), 2);
+  await assert.rejects(stat(root), { code: 'ENOENT' });
+});
+
+test('detect requires restart when a running pickup host lacks the newly configured harness', async (t) => {
+  const { root, directory, defer } = await temporaryRoot(t);
+  const { writeFileSync } = await import('node:fs');
+  const { runPickupSetup } = await import('../packages/cli/src/setup.ts');
+  const { loadPickupConfig } = await import('../packages/host/src/pickup/config.ts');
+  const fakeBin = join(directory, 'fake-adapter');
+  writeFileSync(fakeBin, '#!/bin/sh\necho "{}"\n', { mode: 0o700 });
+  function enable(harness: 'orca' | 'paseo') {
+    const options = { root, env: {}, harness, bin: fakeBin };
+    runPickupSetup({ ...options, confirm: runPickupSetup(options).confirmation });
+  }
+  enable('orca');
+  const service = await startService({
+    root,
+    startHost: fakeHost(),
+    idleTimeoutMs: 60_000,
+    pickup: loadPickupConfig(root, {}),
+  });
+  assert.ok(service);
+  defer(() => service.stop());
+  enable('paseo');
+  let out = '';
+  const status = await main(['setup', 'pickup', '--detect', '--json'], {
+    env: { PROOFSHEET_HOME: root, PASEO_CONVERSATION_ID: 'paseo-private' },
+    cwd: root,
+    stdout: (text) => (out += text),
+    stderr: () => {},
+    stdin: async () => '',
+  });
+  assert.equal(status, 0);
+  assert.equal(JSON.parse(out).result.status, 'restart_required');
+  assert.doesNotMatch(out, /paseo-private/);
+});
