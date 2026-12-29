@@ -3,7 +3,14 @@
   "version": "0.1.0",
   "description": "Private, host-local browser review tool for one reviewer and local coding agents.",
   "license": "MIT",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kelvicthrust/proofsheet.git"
+  },
+  "homepage": "https://kelvicthrust.github.io/proofsheet/",
+  "bugs": {
+    "url": "https://github.com/kelvicthrust/proofsheet/issues"
+  },
   "type": "module",
   "packageManager": "pnpm@10.34.10",
   "engines": {

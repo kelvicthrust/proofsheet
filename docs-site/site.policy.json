@@ -1,12 +1,10 @@
 {
   "title": "Proofsheet",
   "base": "/proofsheet",
-  "repositoryVisibility": "private",
-  "indexing": "unlisted",
+  "repositoryVisibility": "public",
+  "indexing": "listed",
   "siteUrl": "https://kelvicthrust.github.io",
-  "privateText": [
-    "private-fixture-token"
-  ],
+  "privateText": [],
   "pages": [
     "index.html",
     "404.html",

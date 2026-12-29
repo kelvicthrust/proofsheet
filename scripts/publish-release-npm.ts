@@ -29,13 +29,22 @@ export function tarballIntegrity(bytes: Buffer): string {
   return `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
 }
 
+const SEMVER_TAG =
+  /^((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+
 export function checkLatestTag(
   name: string,
   data: RegistryMetadata | null,
   targetVersion: string,
 ): string | undefined {
   const latest = data?.['dist-tags']?.latest;
-  if (latest && compareStableVersions(latest, targetVersion) > 0) {
+  if (latest === undefined) return undefined;
+  if (typeof latest !== 'string') throw new Error('Unexpected npm latest tag version type.');
+  const match = SEMVER_TAG.exec(latest);
+  if (!match || match[2]?.split('.').some((id) => /^0\d+$/.test(id))) {
+    throw new Error(`Unexpected npm latest tag version ${latest}.`);
+  }
+  if (compareStableVersions(match[1]!, targetVersion) > 0) {
     throw new Error(`${name}@${latest} is already latest. Refusing to promote ${targetVersion}.`);
   }
   return latest;

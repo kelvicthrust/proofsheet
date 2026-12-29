@@ -5,10 +5,6 @@ description: Add the /proofsheet agent skill, open your first browser review fro
 
 Proofsheet is designed to work like any other agent skill — no repository clone, no `pnpm` setup, and no global install. Add the skill once, then use `/proofsheet` in Claude Code or `$proofsheet` in the Codex CLI or IDE extension.
 
-:::note[Pre-release]
-Public `npx skills add` and `npx -y proofsheet-cli` publishing open at the public release. If you are working from a local repository checkout before release, see [Building from Source](../building-from-source/).
-:::
-
 ## 1. Install the agent skill
 
 Add the Proofsheet skill once across Claude Code, Codex, Antigravity, Cursor, OpenCode, and other compatible agents:
@@ -70,4 +66,4 @@ npx -y proofsheet-cli stop
 - Walk through the full reviewer experience in [Review an Agent's Work](../reviewing/).
 - Learn how to design multi-document packets in [Authoring Packets](../authoring-packets/).
 - Explore scoped hooks and Lavish coexistence in [Agent Integration](../agent-integration/).
-- Contributors and pre-release checkout users: see [Building from Source](../building-from-source/).
+- Contributors working from a local checkout: see [Building from Source](../building-from-source/).

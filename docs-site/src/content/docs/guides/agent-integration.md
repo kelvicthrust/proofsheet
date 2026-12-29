@@ -13,7 +13,7 @@ Install the canonical skill (`skills/proofsheet/SKILL.md`) across Claude Code, C
 npx skills add kelvicthrust/proofsheet
 ```
 
-Once installed, type `/proofsheet` in Claude Code with or without a prompt. In the Codex CLI or IDE extension, mention `$proofsheet` or select it from `/skills`. The skill does not require a global binary — it invokes `npx -y proofsheet-cli` automatically (or `proofsheet` if already on `PATH`) and pulls live authoring guidance directly from the CLI (`--help`, `design`, `playbook <id>`). For local source checkouts before public release, see [Building from Source](../building-from-source/).
+Once installed, type `/proofsheet` in Claude Code with or without a prompt. In the Codex CLI or IDE extension, mention `$proofsheet` or select it from `/skills`. The skill does not require a global binary — it invokes `npx -y proofsheet-cli` automatically (or `proofsheet` if already on `PATH`) and pulls live authoring guidance directly from the CLI (`--help`, `design`, `playbook <id>`). Contributors working from a local checkout can see [Building from Source](../building-from-source/).
 
 ### Core agent operating rules
 
