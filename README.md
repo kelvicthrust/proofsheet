@@ -27,7 +27,7 @@ Select the agents you use during installation. In Claude Code, type `/proofsheet
 /proofsheet Draft the North Ridge rollout plan with a release dialog preview
 ```
 
-Your agent runs `npx -y proofsheet-cli` automatically, opens the review locally on `127.0.0.1`, and gives you a five-minute single-use `#grant=...` link. Mark up the page, answer blocking questions, press **Send**, and tell your agent to pick up your feedback whenever you are ready.
+Your agent runs `npx -y proofsheet-cli` automatically, opens the review locally on `127.0.0.1`, and gives you a 30-minute single-use `#grant=...` link. Mark up the page, answer blocking questions, press **Send**, and tell your agent to pick up your feedback whenever you are ready.
 
 ### Opening a file directly (optional)
 
@@ -86,7 +86,7 @@ Key agent operating rules:
 See [SECURITY.md](SECURITY.md) for the full trust model and reporting process.
 
 - **Loopback by default:** The local server binds exclusively to `127.0.0.1`. Remote access requires a separately verified private HTTPS route (such as tailnet-only Tailscale Serve) configured via `PROOFSHEET_PUBLIC_URL` and optional exact-host `PROOFSHEET_ALLOWED_HOSTS` (wildcards are rejected). Never expose the listener publicly.
-- **Single-use 5-minute sign-in links:** Every link expires after five minutes and works once; returning later uses `link --review ID` without losing drafts or receipts.
+- **Single-use 30-minute sign-in links:** Every link expires after 30 minutes and works once; returning later uses `link --review ID` without losing drafts or receipts.
 - **Owner-only state:** All local databases, blobs, sockets, and share credential handles (`PROOFSHEET_HOME/share-credentials/`) are written with `0700`/`0600` permissions (`umask 0o077`).
 - **Fail-closed optional capabilities:** Live confirmed pickup (`pickup`), external hosted sharing (`share`, requires explicit `PROOFSHEET_SHARE_API_URL`), and managed self-updates (`update`) stay disabled by default.
 
@@ -133,7 +133,7 @@ node dist/cli/src/index.js open --no-open -- examples/field-guide/proofsheet.jso
 alias proofsheet="node $PWD/dist/cli/src/index.js"
 ```
 
-Open the printed private URL in your browser within **five minutes**. The field-guide example ([examples/field-guide/proofsheet.json](examples/field-guide/proofsheet.json)) includes a blocking decision question, a comparison table, an approval scope, and an interactive native `<dialog>` prototype:
+Open the printed private URL in your browser within **30 minutes**. The field-guide example ([examples/field-guide/proofsheet.json](examples/field-guide/proofsheet.json)) includes a blocking decision question, a comparison table, an approval scope, and an interactive native `<dialog>` prototype:
 
 1. Select an answer for the decision question, add an optional note, and queue it in the Outbox.
 2. Open the confirmation dialog in the preview, click **Annotate**, and mark a button inside the open dialog without triggering it. Queue the comment.

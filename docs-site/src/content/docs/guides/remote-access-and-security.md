@@ -1,6 +1,6 @@
 ---
 title: Remote Access & Security
-description: Loopback-first defaults, private Tailscale HTTPS configuration, 5-minute single-use sign-in links, and Proofsheet's host security boundaries.
+description: Loopback-first defaults, private Tailscale HTTPS configuration, 30-minute single-use sign-in links, and Proofsheet's host security boundaries.
 ---
 
 Proofsheet is built for **one reviewer on one host** (including private remote access from a laptop or phone over your tailnet). It intentionally avoids multi-tenant accounts, public internet listeners, and cloud sync.
@@ -33,8 +33,8 @@ Important safeguards:
 
 | Mechanism | Guarantee |
 | --- | --- |
-| **Sign-in link (`#grant=...`)** | Works **once** and expires **five minutes** after issuance. Issuing a fresh link via `link --review ID` revokes unused older links for that review. |
-| **Session exchange** | `POST /v1/reviews/{review}/exchange` trades the five-minute single-use grant for a **12-hour** review-scoped bearer session and CSRF `X-Proofsheet-Request` token. After 12 hours, ask your agent for a fresh link; drafts and receipts stay intact. |
+| **Sign-in link (`#grant=...`)** | Works **once** and expires **30 minutes** after issuance. Issuing a fresh link via `link --review ID` revokes unused older links for that review. |
+| **Session exchange** | `POST /v1/reviews/{review}/exchange` trades the 30-minute single-use grant for a **12-hour** review-scoped bearer session and CSRF `X-Proofsheet-Request` token. After 12 hours, ask your agent for a fresh link; drafts and receipts stay intact. |
 | **Origin & CSRF checks** | All writes require the exact `Origin`. Exchange uses the grant alone for authentication. Subsequent writes require `Authorization` and `X-Proofsheet-Request`. |
 | **Transcript hygiene** | Sign-in fragments (`#grant=...`), bearer tokens, listener handles, and share update keys are never logged or embedded in offline exports. |
 

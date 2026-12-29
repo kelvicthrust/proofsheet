@@ -41,12 +41,12 @@ When you are ready, open the **Outbox** dock at the bottom of the right rail, ad
 
 - Durability starts at **Send**: the host commits the entire batch to local SQLite before returning a receipt.
 - If the network drops mid-send, the browser looks up the receipt using the saved `batchId`. If it needs to resend, it reuses the same ID and unchanged batch to avoid duplicate items.
-- Your coding agent does not need to stay running while you review. Once saved, the Outbox shows **Saved on host · waiting for agent**, and you can review or send from your phone over a private Tailscale Serve route.
+- Your coding agent does not need to stay running while you review. Once saved, the top bar and Outbox dock show live status (**Sent · waiting for agent** → **Agent working…** → **Agent replied**), answered batches collapse cleanly under **Previous sent**, and you can review or send from your phone over a private Tailscale Serve route.
 
 ## 4. Check revisions and grant explicit approval
 
 When your agent publishes Revision 2 (`revise --base 1`), Proofsheet replaces the current view cleanly and highlights **What changed** while keeping Revision 1 inspectable separately.
 
 :::note[Closing never approves]
-Clicking **Send & End** closes the review epoch without approving a revision. Explicit approval lives in its own revision-bound `approval` question so sign-off is always deliberate and auditable.
+Clicking **End review…** closes the review epoch without approving a revision. Explicit approval lives in its own revision-bound `approval` question so sign-off is always deliberate and auditable.
 :::

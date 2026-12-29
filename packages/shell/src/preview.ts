@@ -72,3 +72,18 @@ const policy =
 export function assemble(html: string): string {
   return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><meta charset="utf-8"><script>${bridge}</script>${html.replace(/^\uFEFF?\s*<!doctype[^>]*>/i, '')}`;
 }
+
+const escAttr = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * Wraps untrusted preview HTML inside a script-free host document containing a
+ * full-viewport opaque sandboxed iframe (`sandbox="allow-scripts"`, no
+ * `allow-same-origin`) so opening it in a new tab cannot touch Proofsheet's
+ * origin, storage, or opener.
+ */
+export function standaloneTabDocument(title: string, rawHtml: string): string {
+  const safeTitle = escAttr(title || 'Preview');
+  const inner = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><meta charset="utf-8">${rawHtml.replace(/^\uFEFF?\s*<!doctype[^>]*>/i, '')}`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"><title>${safeTitle} · Proofsheet</title><style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;display:block;overflow:hidden}</style></head><body><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="${safeTitle}" srcdoc="${escAttr(inner)}"></iframe></body></html>`;
+}

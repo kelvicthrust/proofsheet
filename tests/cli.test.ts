@@ -45,7 +45,7 @@ function fakeHost(answer: Answer = () => ({}), log: Invocation[] = []): StartHos
   });
 }
 
-async function running(t: TestContext, answer?: Answer) {
+async function running(t: TestContext, answer?: Answer, extraEnv: Record<string, string> = {}) {
   const { root, defer } = await temporaryRoot(t);
   const log: Invocation[] = [];
   const service = await startService({
@@ -58,7 +58,7 @@ async function running(t: TestContext, answer?: Answer) {
   const cli = async (...argv: string[]) => {
     let out = '';
     const status = await main([...argv, ...(argv.includes('--') ? [] : ['--json'])], {
-      env: { PROOFSHEET_HOME: root },
+      env: { PROOFSHEET_HOME: root, ...extraEnv },
       cwd: root,
       stdout: (text) => (out += text),
       stderr: () => {},
@@ -265,6 +265,46 @@ test('an idle poll releases its lease; parked items do not end the wait', async 
   assert.equal(polled.body.result.handle, undefined);
   assert.ok(log.some((entry) => entry.command === 'release'));
   assert.equal((await cli('poll', '--review', 'r1', '--owner', 'a', '--timeout-ms', '300001')).status, 2);
+});
+
+test('poll stays alive across hidden-tab browser disconnects and respects explicit disconnect grace', async (t) => {
+  let calls = 0;
+  const { cli } = await running(t, (command) => {
+    if (command === 'claim') return { lease: 'secret-lease' };
+    if (command === 'resume') {
+      calls++;
+      if (calls === 1) return { review: 'r1', closed: 'open', browsers: 1, items: [] };
+      if (calls === 2) return { review: 'r1', closed: 'open', browsers: 0, items: [] };
+      return {
+        review: 'r1',
+        closed: 'open',
+        browsers: 1,
+        items: [{ id: 'i-after-tab-switch', version: 1, status: 'received' }],
+      };
+    }
+    return { ok: true };
+  });
+  const kept = await cli('poll', '--review', 'r1', '--owner', 'agent', '--timeout-ms', '5000');
+  assert.equal(kept.status, 0, kept.out);
+  assert.equal(kept.body.result.status, 'items');
+  assert.equal(kept.body.result.items[0].id, 'i-after-tab-switch');
+
+  let discCalls = 0;
+  const { cli: cliDisc } = await running(
+    t,
+    (command) => {
+      if (command === 'claim') return { lease: 'secret-lease' };
+      if (command === 'resume') {
+        discCalls++;
+        return { review: 'r1', closed: 'open', browsers: discCalls === 1 ? 1 : 0, items: [] };
+      }
+      return { ok: true };
+    },
+    { PROOFSHEET_DISCONNECT_GRACE_MS: '0' },
+  );
+  const disc = await cliDisc('poll', '--review', 'r1', '--owner', 'agent', '--timeout-ms', '5000');
+  assert.equal(disc.status, 0, disc.out);
+  assert.equal(disc.body.result.status, 'disconnected');
 });
 
 test('a replaced listener is told so and gets no items', async (t) => {

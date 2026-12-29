@@ -598,7 +598,6 @@ export function createController(review: string, grant: string | null) {
       snap.pending ||
       snap.ending !== 'idle' ||
       snap.storageError ||
-      !snap.messageSaved ||
       snap.queueing.length
     )
       return;

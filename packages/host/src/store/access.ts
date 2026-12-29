@@ -22,6 +22,8 @@ export function revoke(db: Database, review: string, all = false) {
   );
 }
 
+export const GRANT_TTL_MS = 30 * 60_000;
+
 export function issue(db: Database, h: Head, origin: string) {
   if (!origin) fail(403, 'origin', 'A verified origin is required.');
   revoke(db, h.review);
@@ -35,7 +37,7 @@ export function issue(db: Database, h: Head, origin: string) {
     origin,
     hash(token),
     db.at,
-    db.at + 300_000,
+    db.at + GRANT_TTL_MS,
   );
   return token;
 }

@@ -5,7 +5,7 @@
 Proofsheet is designed for **one reviewer and local agent workflows on one host**:
 
 - **Loopback by default**: The local HTTP server binds to `127.0.0.1` only. Remote access requires a separately configured and verified private HTTPS route (such as tailnet-only Tailscale Serve) with explicit `PROOFSHEET_PUBLIC_URL` and optional exact-host `PROOFSHEET_ALLOWED_HOSTS` (wildcards are rejected).
-- **Single-use, short-lived sign-in links**: Every review link contains a fragment capability that works once and expires after five minutes. Exchanging a link issues a review-scoped bearer token and CSRF request token. Never log or share sign-in URLs, bearer tokens, or listener handles.
+- **Single-use, short-lived sign-in links**: Every review link contains a fragment capability that works once and expires after 30 minutes. Exchanging a link issues a review-scoped bearer token and CSRF request token. Never log or share sign-in URLs, bearer tokens, or listener handles.
 - **Sandboxed preview origin**: Imported HTML previews and prototypes render inside a sandboxed, opaque preview origin with no access to owner credentials, host state, or the parent annotation shell.
 - **Strict file boundaries**: The service serves only declared review assets, resolves paths at read time, and rejects escapes outside the declared source root.
 - **Private state on disk**: The local SQLite database, blobs, sockets, and share credential handles are created with owner-only permissions (`0700` / `0600`, `umask 0o077`).

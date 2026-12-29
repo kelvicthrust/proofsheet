@@ -65,7 +65,7 @@ meant.
 ## 3. Hand over
 
 Send the owner the link and the resume message. The link works once and expires
-five minutes after it was issued. `proofsheet link --review ID` issues another
+30 minutes after it was issued. `proofsheet link --review ID` issues another
 and revokes earlier unused ones.
 
 For a delayed review, stop here. For an interactive one, read

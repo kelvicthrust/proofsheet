@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Question, Receipt } from '../packages/contracts/src/index.ts';
 import { deliver, type Transport } from '../packages/shell/src/delivery.ts';
 import { edit, freeze, newDraft, queue, revert, settle, statusOf } from '../packages/shell/src/drafts.ts';
-import { parsePick } from '../packages/shell/src/preview.ts';
+import { parsePick, standaloneTabDocument } from '../packages/shell/src/preview.ts';
 
 const question = {
   id: 'q7',
@@ -157,4 +157,14 @@ test('approval distinguishes unsent decisions from informational comments', asyn
   ])
     assert.equal(hasDecisionEdit(edit(draft(), patch)), true);
   assert.equal(hasDecisionEdit(edit(queued('three', 'a'), { values: [] })), true);
+});
+
+test('standaloneTabDocument isolates untrusted HTML inside a script-free sandboxed iframe', () => {
+  const doc = standaloneTabDocument('Demo "A" <script>', '<script>alert("x")</script><p>hi</p>');
+  assert.match(doc, /Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"/);
+  assert.match(doc, /<iframe sandbox="allow-scripts" referrerpolicy="no-referrer"/);
+  assert.ok(!doc.includes('allow-same-origin'));
+  assert.ok(!doc.includes('<script>alert('));
+  assert.ok(doc.includes('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;'));
+  assert.ok(doc.includes('Demo &quot;A&quot; &lt;script&gt; · Proofsheet'));
 });

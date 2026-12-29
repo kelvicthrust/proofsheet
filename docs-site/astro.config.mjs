@@ -123,6 +123,10 @@ export default defineConfig({
   integrations: [
     starlight({
       title: policy.title,
+      logo: {
+        src: './src/assets/logo.svg',
+        alt: 'Proofsheet',
+      },
       description:
         'Private, host-local browser review tool for one reviewer and local coding agents.',
       favicon: '/favicon.svg',
