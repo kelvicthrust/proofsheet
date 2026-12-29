@@ -36,7 +36,7 @@ const HR_RE = /^\s{0,3}(?:-\s*){3,}$|^\s{0,3}(?:\*\s*){3,}$|^\s{0,3}(?:_\s*){3,}
 const FENCE_RE = /^(\s*)(`{3,}|~{3,})([^\n]*)$/;
 const LIST_RE = /^(\s*)(?:([-*+])|(\d{1,9})\.)\s+(.*)$/;
 const BLOCKQUOTE_RE = /^\s{0,3}>\s?(.*)$/;
-const TABLE_SEP_CELL_RE = /^:?-{3,}:?$/;
+const TABLE_SEP_CELL_RE = /^:?-+:?$/;
 
 function splitTableRow(line: string): string[] | null {
   const trimmed = line.trim();
@@ -83,13 +83,19 @@ function parseTableSeparator(line: string, expectedCols: number): TableAlign[] |
   return aligns;
 }
 
+function startsStructuralBlock(line: string): boolean {
+  return (
+    FENCE_RE.test(line) ||
+    HEADING_RE.test(line) ||
+    HR_RE.test(line) ||
+    BLOCKQUOTE_RE.test(line) ||
+    LIST_RE.test(line)
+  );
+}
+
 function isBlockStart(lines: string[], index: number): boolean {
   const line = lines[index]!;
-  if (!line.trim()) return true;
-  if (FENCE_RE.test(line) || HEADING_RE.test(line) || HR_RE.test(line) || BLOCKQUOTE_RE.test(line)) {
-    return true;
-  }
-  if (LIST_RE.test(line)) return true;
+  if (!line.trim() || startsStructuralBlock(line)) return true;
   if (index + 1 < lines.length) {
     const header = splitTableRow(line);
     if (header && parseTableSeparator(lines[index + 1]!, header.length)) return true;
@@ -111,18 +117,19 @@ function parseList(
   while (i < lines.length) {
     const line = lines[i]!;
     if (!line.trim()) {
-      // Look ahead past blank lines to see if this list continues at the same indent & kind.
+      // Let the normal indentation checks attach loose children or resume the parent.
       let look = i + 1;
       while (look < lines.length && !lines[look]!.trim()) look++;
       if (look >= lines.length) break;
       const nextMatch = LIST_RE.exec(lines[look]!);
-      if (nextMatch && nextMatch[1]!.length === baseIndent && Boolean(nextMatch[3]) === ordered) {
+      if (nextMatch && !HR_RE.test(lines[look]!)) {
         i = look;
         continue;
       }
       break;
     }
 
+    if (HR_RE.test(line)) break;
     const match = LIST_RE.exec(line);
     if (!match) break;
     const indent = match[1]!.length;
@@ -146,7 +153,7 @@ function parseList(
     // Collect nested lists or indented continuation lines for this item.
     while (i < lines.length) {
       const nextLine = lines[i]!;
-      if (!nextLine.trim()) break;
+      if (!nextLine.trim() || HR_RE.test(nextLine)) break;
       const subMatch = LIST_RE.exec(nextLine);
       if (subMatch) {
         const subIndent = subMatch[1]!.length;
@@ -158,19 +165,7 @@ function parseList(
         }
         break;
       }
-      if (
-        FENCE_RE.test(nextLine) ||
-        HEADING_RE.test(nextLine) ||
-        HR_RE.test(nextLine) ||
-        BLOCKQUOTE_RE.test(nextLine)
-      ) {
-        break;
-      }
-      // Check if a GFM table starts here.
-      if (i + 1 < lines.length) {
-        const maybeHeader = splitTableRow(nextLine);
-        if (maybeHeader && parseTableSeparator(lines[i + 1]!, maybeHeader.length)) break;
-      }
+      if (isBlockStart(lines, i)) break;
       const leadingSpaces = nextLine.match(/^(\s*)/)![1]!.length;
       if (leadingSpaces > baseIndent) {
         item.lines.push(nextLine.trim());
@@ -248,7 +243,7 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
       if (headers && align) {
         i += 2;
         const rows: string[][] = [];
-        while (i < lines.length && lines[i]!.trim()) {
+        while (i < lines.length && lines[i]!.trim() && !startsStructuralBlock(lines[i]!)) {
           const row = splitTableRow(lines[i]!);
           if (!row) break;
           // Normalize row length to match header columns.

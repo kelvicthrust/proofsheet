@@ -90,3 +90,23 @@ test('parses blockquotes, horizontal rules, and fenced code blocks', () => {
   assert.deepEqual(blocks[1], { kind: 'hr' });
   assert.deepEqual(blocks[2], { kind: 'code', language: 'ts', body: 'const x = 1;' });
 });
+
+test('compact aligned tables end before a following heading containing pipes', () => {
+  const blocks = parseMarkdown('Name | Cost\n:- | -:\nA \\| B | 10\n## Plan | Risks | Decisions');
+  assert.deepEqual(blocks, [
+    { kind: 'table', headers: ['Name', 'Cost'], align: ['left', 'right'], rows: [['A | B', '10']] },
+    { kind: 'heading', level: 2, text: 'Plan | Risks | Decisions' },
+  ]);
+});
+
+test('blank lines preserve nested lists and parent numbering', () => {
+  const blocks = parseMarkdown('1. Prepare\n\n   - First\n\n   - Second\n\n2. Deliver');
+  assert.equal(blocks.length, 1);
+  const list = blocks[0];
+  assert.ok(list?.kind === 'list' && list.ordered);
+  assert.equal(list.items.length, 2);
+  assert.deepEqual(
+    list.items[0]?.children[0]?.items.map((item) => item.lines),
+    [['First'], ['Second']],
+  );
+});

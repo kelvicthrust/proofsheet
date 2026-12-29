@@ -167,6 +167,8 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
     if (!(await q1.locator('textarea').isVisible())) await q1.locator('.q-h').click();
     await q1.locator('input[type=radio]').first().check();
     await q1.locator('[data-action=queue]').click();
+    const ap1 = page.locator('[data-question="AP1"]');
+    await expect(ap1.locator('.q-b')).toBeVisible();
     await page.locator('#outboxBtn').click();
     await page.locator('#obSend').click();
     await expect(page.locator('#outbox')).toContainText(/Saved on host/i, { timeout: 6000 });
@@ -180,7 +182,7 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
       lease,
       operationId: 'm3-reply',
       input: {
-        text: 'Applied **wide** layout with `fig.wide`.\n\n- Check [docs](https://example.com)\n- Literal <script>alert(1)</script> and [bad](javascript:alert(1))',
+        text: 'Applied **wide** layout with `fig.wide`.\n\n- Check [docs](https://example.com)\n- Literal <script>alert(1)</script> and [bad](javascript:alert(1))\n\nA | B | C | D\n--- | --- | --- | ---\n1 | 2 | 3 | 4',
         items: [{ id: ans.id, version: 2, outcome: 'answered' }],
       },
     });
@@ -196,6 +198,9 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
     await expect(replyBox.locator('script')).toHaveCount(0);
     await expect(replyBox).toContainText('<script>alert(1)</script>');
     await expect(replyBox.locator('a[href^="javascript:"]')).toHaveCount(0);
+    const table = replyBox.locator('.md-table-wrap');
+    await expect(table).toBeVisible();
+    expect(await table.evaluate((el) => el.clientWidth <= el.parentElement!.clientWidth)).toBe(true);
     await page.locator('#obClose').click();
 
     // Approve AP1 explicitly!
@@ -203,8 +208,7 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
     const laterBtn = page.locator('[data-g="later"]');
     if ((await laterBtn.isVisible()) && (await laterBtn.getAttribute('aria-expanded')) === 'false')
       await laterBtn.click();
-    const ap1 = page.locator('[data-question="AP1"]');
-    await ap1.locator('.q-h').click();
+    await expect(ap1.locator('.q-h')).toHaveAttribute('aria-expanded', 'true');
     await ap1.getByRole('button', { name: 'Approve…' }).click();
     await ap1.getByRole('button', { name: 'Confirm approval' }).click();
     await expect(ap1).toContainText('Approved for revision 1', { timeout: 5000 });

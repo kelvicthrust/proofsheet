@@ -69,6 +69,9 @@ test('one question, modal annotation, retry after lost reply, listener and revis
     await row.locator('input[type=radio]').first().check();
     await row.locator('textarea').fill('Show three');
     await row.locator('[data-action=queue]').click();
+    await expect(row.locator('.q-h')).toHaveAttribute('aria-expanded', 'false');
+    await row.locator('.q-h').click();
+    await expect(row.locator('textarea')).toHaveValue('Show three');
     await row.locator('textarea').fill('Show five');
     await expect(row.locator('[data-action=queue]')).toHaveText('Update queue');
     await row.locator('[data-action=queue]').click();
@@ -156,10 +159,21 @@ test('one question, modal annotation, retry after lost reply, listener and revis
     await expect(markRead).toBeVisible();
     const next = JSON.parse(readFileSync(file, 'utf8'));
     next.summary = 'History retained.';
+    next.documents[0].blocks[0].markdown = 'Keep five previous revisions.';
     writeFileSync(file, JSON.stringify(next));
     const revised = run('revise', '--base', '1', '--handle', work.handle, '--', file);
     expect(revised.revision).toBe(2);
     await expect(page.locator('#revision')).toBeVisible();
+    await page.locator('#obClose').click();
+    await page.locator('#revision').selectOption('2');
+    await expect(page.locator('#block-history')).toContainText('Keep five previous revisions.');
+    if (phone && (await page.locator('#sheetBar').isVisible())) await page.locator('#sheetBar').click();
+    const later = page.locator('[data-g="later"]');
+    if ((await later.getAttribute('aria-expanded')) === 'false') await later.click();
+    const approval = page.locator('[data-question="approve"]');
+    if ((await approval.locator('.q-h').getAttribute('aria-expanded')) === 'false')
+      await approval.locator('.q-h').click();
+    await expect(approval.getByRole('button', { name: 'Approve…' })).toBeEnabled();
     expect(errors).toEqual([]);
   } finally {
     await page.close();

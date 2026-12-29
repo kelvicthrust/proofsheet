@@ -278,7 +278,7 @@
   background: #fff;
   -webkit-overflow-scrolling: touch;
 }
-.md-table-wrap.wide {
+#view-document .md-table-wrap.wide {
   width: min(100cqw - 96px, 1040px);
   margin-left: 50%;
   transform: translateX(-50%);
@@ -312,7 +312,7 @@
   padding-right: 14px;
 }
 @media (max-width: 760px) {
-  .md-table-wrap.wide {
+  #view-document .md-table-wrap.wide {
     width: auto;
     margin-left: 0;
     transform: none;
