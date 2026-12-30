@@ -104,8 +104,11 @@ mark{color:inherit;border-radius:2px;padding:1px 0;-webkit-box-decoration-break:
 mark.n{background:var(--hl);cursor:pointer}
 mark.n.on{box-shadow:0 1.5px 0 var(--mark)}
 mark.cue{background:var(--ask-w);box-shadow:0 1.5px 0 var(--ask-r)}
-.annotating [data-block]:not(figure,table){cursor:crosshair;border-radius:4px;transition:background-color .12s}
-.annotating [data-block]:not(figure,table):hover,.annotating [data-block]:not(figure,table):focus-visible{background:var(--wash)}
+.annotating [data-block]{cursor:crosshair;border-radius:4px}
+.doc [data-aim],.annotating [data-block]:focus-visible{background:var(--wash)}
+.doc [data-picked]{background:var(--wash);outline:2px solid var(--mark);outline-offset:2px;border-radius:4px}
+.doc .md-table [data-picked]{outline-offset:-2px}
+::highlight(picked){background-color:#d9e0fd}
 
 .fig{margin:20px 0 24px}
 .fig.wide{width:min(100cqw - 128px,1040px);margin-left:50%;transform:translateX(-50%)}

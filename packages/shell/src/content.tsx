@@ -12,9 +12,9 @@ import {
   type MarkdownBlock,
 } from './markdown.ts';
 import { assemble, parsePick, standaloneTabDocument } from './preview.ts';
+import type { Target } from './targeting.ts';
 
 const Board = lazy(() => import('./Board.tsx'));
-export type Target = { anchor: Anchor; where: string; quote: string };
 export type Annotate = (target: Target) => void;
 
 function renderInlineNodes(nodes: InlineNode[], prefix: string): ReactNode[] {
@@ -755,52 +755,4 @@ export function BlockView({
       {body}
     </div>
   );
-}
-
-/** One-based Unicode scalar offsets within the block's rendered text, end exclusive. */
-export function rangeTarget(range: Range): Target | null {
-  const element = (node: Node) =>
-    (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>('[data-block]');
-  const block = element(range.startContainer);
-  if (!block || block !== element(range.endContainer) || !range.toString().trim()) return null;
-  const before = document.createRange();
-  before.selectNodeContents(block);
-  before.setEnd(range.startContainer, range.startOffset);
-  // Question labels and revision badges can change without changing the passage.
-  const chrome = 'button.tag, button.pin, span.new';
-  const text = (part: Range) => {
-    const fragment = part.cloneContents();
-    fragment.querySelectorAll(chrome).forEach((node) => node.remove());
-    return fragment.textContent ?? '';
-  };
-  if (
-    [range.startContainer, range.endContainer].some((node) =>
-      (node instanceof Element ? node : node.parentElement)?.closest(chrome),
-    )
-  )
-    return null;
-  const rest = document.createRange();
-  rest.selectNodeContents(block);
-  rest.setStart(range.endContainer, range.endOffset);
-  const quote = text(range);
-  if (!quote.trim()) return null;
-  const prefix = text(before);
-  const start = [...prefix].length + 1;
-  const context = {
-    before: [...prefix].slice(-60).join(''),
-    after: [...text(rest)].slice(0, 60).join(''),
-  };
-  return {
-    anchor: {
-      block: block.dataset.block!,
-      kind: 'range',
-      start,
-      end: start + [...quote].length,
-      quote,
-      ...(context.before ? { before: context.before } : {}),
-      ...(context.after ? { after: context.after } : {}),
-    } as Anchor,
-    where: 'Selected text',
-    quote,
-  };
 }
