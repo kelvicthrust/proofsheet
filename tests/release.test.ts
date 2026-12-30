@@ -20,6 +20,14 @@ import {
 } from '../scripts/prepare-label-release.ts';
 import { checkLatestTag, publishReleaseNpm, tarballIntegrity } from '../scripts/publish-release-npm.ts';
 import { verifyTarballEntries, verifyTarballText } from '../scripts/test-cli-package.ts';
+import {
+  ALLOWED_MERMAID_DIAGRAM_CHUNKS,
+  isAllowedMermaidChunk,
+  pruneMermaidBundlePlugin,
+  shouldCopyExcalidrawFont,
+  stripExcalidrawXiaolaiPlugin,
+  stripXiaolaiFontMetadata,
+} from '../scripts/bundle-plugins.mjs';
 
 function makeTempRepo(options: {
   version: string;
@@ -634,10 +642,88 @@ describe('verifyTarballEntries', () => {
       () => verifyTarballEntries([...minimalValid, 'package/docs/proofsheet-plan.html']),
       /Forbidden file/,
     );
+    for (const bloated of [
+      'package/dist/web/excalidraw/fonts/Xiaolai/Xiaolai-Regular-001.woff2',
+      'package/dist/web/assets/cytoscape.esm-1234.js',
+      'package/dist/web/assets/cose-bilkent-1234.js',
+      'package/dist/web/assets/mermaid-parser.core-1234.js',
+      'package/dist/web/assets/katex-1234.js',
+      'package/dist/web/assets/swimlanes-1234.js',
+      'package/dist/web/assets/architectureDiagram-1234.js',
+      'package/dist/web/assets/mindmap-definition-1234.js',
+      'package/dist/web/assets/wardleyDiagram-1234.js',
+    ]) {
+      assert.throws(() => verifyTarballEntries([...minimalValid, bloated]), /Forbidden file/, bloated);
+    }
     assert.throws(
       () => verifyTarballEntries([...minimalValid, 'package/notes.txt']),
       /outside package allowlist/,
     );
+  });
+});
+
+describe('bundle-plugins', () => {
+  it('excludes Excalidraw Xiaolai fonts while keeping lightweight Latin and code fonts', () => {
+    const fontsRoot = '/tmp/fonts';
+    assert.equal(shouldCopyExcalidrawFont(fontsRoot, '/tmp/fonts'), true);
+    assert.equal(shouldCopyExcalidrawFont(fontsRoot, '/tmp/fonts/Excalifont/Excalifont-Regular.woff2'), true);
+    assert.equal(shouldCopyExcalidrawFont(fontsRoot, '/tmp/fonts/Xiaolai'), false);
+    assert.equal(shouldCopyExcalidrawFont(fontsRoot, '/tmp/fonts/Xiaolai/Xiaolai-Regular-abc.woff2'), false);
+
+    const sample =
+      'return r.push(new URL(n,jn.ASSETS_FALLBACK_URL)),r;' +
+      '[Un.Xiaolai]:{metrics:{unitsPerEm:1e3,ascender:880,descender:-144,lineHeight:1.15},fallback:!0},' +
+      'var a="./fonts/Xiaolai/Xiaolai-Regular-111.woff2",b="./fonts/Excalifont/Excalifont-Regular.woff2";';
+    const stripped = stripXiaolaiFontMetadata(sample);
+    assert.equal(stripped.metadataReplaced, true);
+    assert.equal(stripped.cdnFallbackGuarded, true);
+    assert.equal(stripped.uriCount, 1);
+    assert.match(stripped.code, /return r\.length\|\|r\.push\(new URL\(n,jn\.ASSETS_FALLBACK_URL\)\),r;/);
+    assert.match(stripped.code, /local:!0,fallback:!0\}/);
+    assert.match(stripped.code, /var a="local:",b="\.\/fonts\/Excalifont\/Excalifont-Regular\.woff2";/);
+    assert.doesNotMatch(stripped.code, /fonts\/Xiaolai/);
+
+    const plugin = stripExcalidrawXiaolaiPlugin();
+    assert.throws(() => plugin.buildEnd(), /Expected to strip Excalidraw Xiaolai/);
+    const out = plugin.transform(sample, '/repo/node_modules/@excalidraw/excalidraw/dist/prod/chunk.js');
+    assert.ok(out?.code);
+    assert.doesNotThrow(() => plugin.buildEnd());
+  });
+
+  it('keeps allowlisted Mermaid diagrams, prunes unused chunks/layouts, and escapes math fallback', async () => {
+    assert.equal(isAllowedMermaidChunk('flowDiagram-HODETNUW.mjs'), true);
+    assert.equal(isAllowedMermaidChunk('stateDiagram-v2-MP3YSRHH.mjs'), true);
+    assert.equal(isAllowedMermaidChunk('mindmap-definition-YA3MSWOX.mjs'), false);
+    assert.equal(isAllowedMermaidChunk('architectureDiagram-5GKGNRK7.mjs'), false);
+
+    const plugin = pruneMermaidBundlePlugin();
+    const coreImporter = '/repo/node_modules/mermaid/dist/mermaid.core.mjs';
+    const chunkImporter = '/repo/node_modules/mermaid/dist/chunks/mermaid.core/chunk-TLUHSLCS.mjs';
+
+    for (const prefix of ALLOWED_MERMAID_DIAGRAM_CHUNKS) {
+      assert.equal(plugin.resolveId(`./chunks/mermaid.core/${prefix}ABC.mjs`, coreImporter), null);
+    }
+    const prunedId = plugin.resolveId('./chunks/mermaid.core/wardleyDiagram-VM6X3IG4.mjs', coreImporter);
+    assert.ok(prunedId);
+    const prunedSource = plugin.load(prunedId);
+    assert.ok(prunedSource);
+    assert.match(prunedSource, /not bundled in Proofsheet/);
+
+    const cytoId = plugin.resolveId('./cose-bilkent-JH36ORCC.mjs', chunkImporter);
+    const swimId = plugin.resolveId('./swimlanes-42K2YHIH.mjs', chunkImporter);
+    assert.ok(cytoId && swimId);
+    const cytoSource = plugin.load(cytoId);
+    assert.ok(cytoSource);
+    assert.match(cytoSource, /layout algorithm is not bundled/);
+
+    const mathId = plugin.resolveId('katex', chunkImporter);
+    assert.ok(mathId);
+    const mathSource = plugin.load(mathId);
+    assert.ok(mathSource);
+    const mathMod = await import(`data:text/javascript;base64,${Buffer.from(mathSource).toString('base64')}`);
+    assert.equal(mathMod.default.renderToString('x < 1 & "y"'), 'x &lt; 1 &amp; &quot;y&quot;');
+
+    assert.doesNotThrow(() => plugin.buildEnd());
   });
 });
 
