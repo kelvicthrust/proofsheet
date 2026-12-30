@@ -409,14 +409,15 @@ test('Press-Room Proof Stamp gate avoids duplicate copy and typing in Outbox mes
     await expect(page.locator('details[data-section="sent-history"]')).toBeVisible();
     await expect(page.locator('details[data-section="sent-history"]')).not.toHaveAttribute('open', '');
 
-    // 2. Open the already-spent single-use link in a fresh tab and verify the Press-Room Proof Stamp gate.
-    const gatePage = await context.newPage();
+    // 2. Open the already-spent single-use link in another browser and verify the Press-Room Proof Stamp gate.
+    const elsewhere = await context.browser()!.newContext({ viewport: page.viewportSize() });
+    const gatePage = await elsewhere.newPage();
     await gatePage.goto(url);
     const sheet = gatePage.locator('.gate-sheet');
     await expect(sheet).toBeVisible();
-    await expect(sheet.locator('.gate-stamp')).toHaveText('Link Expired');
+    await expect(sheet.locator('.gate-stamp')).toHaveText('Link Already Used');
     const text = (await sheet.textContent()) ?? '';
-    expect(text.match(/Request a fresh sign-in link/gi)?.length ?? 0).toBe(1);
+    expect(text.match(/ask your agent for a fresh link/gi)?.length ?? 0).toBe(1);
     await expect(sheet.getByRole('button', { name: 'Copy message for agent' })).toBeVisible();
     await expect(sheet.locator('.gate-cmd code')).toHaveText(`proofsheet link --review ${review}`);
     await gatePage.evaluate(() => {
@@ -427,7 +428,7 @@ test('Press-Room Proof Stamp gate avoids duplicate copy and typing in Outbox mes
       `Issue a fresh Proofsheet sign-in link for review ${review}`,
     );
     await expect(sheet).not.toContainText('Copied to clipboard');
-    await gatePage.close();
+    await elsewhere.close();
     expect(errors).toEqual([]);
   } finally {
     await page.close();

@@ -61,7 +61,22 @@ function lookup(db: Database, review: string, origin: string, type: 'pair' | 'se
   );
 }
 
+/** Only someone holding the link itself can learn that it was used. */
+function spent(db: Database, review: string, origin: string, grant: string) {
+  return (
+    typeof grant === 'string' &&
+    db.one(
+      `SELECT 1 FROM grants WHERE review=? AND origin=? AND type='pair' AND secretHash=?
+      AND consumedAt IS NOT NULL`,
+      review,
+      origin,
+      hash(grant),
+    ) !== undefined
+  );
+}
+
 export function exchange(db: Database, review: string, origin: string, grant: string): Session {
+  if (spent(db, review, origin, grant)) fail(401, 'used', 'This sign-in link was already used.');
   const { grantId, epoch } = lookup(db, review, origin, 'pair', grant);
   db.run('UPDATE grants SET consumedAt=? WHERE review=? AND grantId=?', db.at, review, grantId);
   const bearer = secret(),

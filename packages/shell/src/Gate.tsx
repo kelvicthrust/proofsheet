@@ -57,6 +57,7 @@ export function Gate({
   const isPair = phase === 'pair';
   const isError = phase === 'error';
   const notSignedIn = isPair && /not signed in/i.test(problem);
+  const used = isPair && /already used/i.test(problem);
   const stamp =
     phase === 'loading'
       ? 'Opening'
@@ -64,7 +65,9 @@ export function Gate({
         ? 'Host Offline'
         : notSignedIn
           ? 'Sign-In Needed'
-          : 'Link Expired';
+          : used
+            ? 'Link Already Used'
+            : 'Link Expired';
   const headline =
     phase === 'loading'
       ? 'Opening your review…'
@@ -72,10 +75,14 @@ export function Gate({
         ? 'Can’t reach the Proofsheet host right now.'
         : notSignedIn
           ? 'Sign in to open this review.'
-          : 'This sign-in link timed out — your sheet is still waiting.';
-  const detail = isPair
-    ? 'Sign-in links work once and expire after 30 minutes. Ask your agent for a fresh link to pick up right where you left off.'
-    : 'The local service may have stopped or your private connection paused. Retry here, or ask your agent to bring the host back up.';
+          : used
+            ? 'This link was already opened — your sheet is still waiting.'
+            : 'This sign-in link timed out — your sheet is still waiting.';
+  const detail = used
+    ? 'Links work once. If the review is still open in another browser or tab, continue there. Otherwise, ask your agent for a fresh link.'
+    : isPair
+      ? 'Sign-in links work once and expire after 30 minutes. Ask your agent for a fresh link to pick up right where you left off.'
+      : 'The local service may have stopped or your private connection paused. Retry here, or ask your agent to bring the host back up.';
   const command = isPair ? `proofsheet link --review ${review}` : `proofsheet resume --review ${review}`;
   const prompt = isPair
     ? `Issue a fresh Proofsheet sign-in link for review ${review}.`

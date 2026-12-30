@@ -124,7 +124,11 @@ test('origin, review, replacement and exact deadlines fence links and sessions',
   assert.throws(() => s.exchange(r, origin + '1', grant), { status: 401 });
   advance(1_799_999);
   const { bearer, requestToken } = s.exchange(r, origin, grant);
-  assert.throws(() => s.exchange(r, origin, grant), { status: 401 });
+  assert.throws(() => s.exchange(r, origin, grant), { status: 401, code: 'used' });
+  assert.throws(() => s.exchange(r, origin, old), { status: 401, code: 'pair' });
+  assert.throws(() => s.exchange(r, origin, 'A'.repeat(43)), { status: 401, code: 'pair' });
+  assert.throws(() => s.exchange(other, origin, grant), { status: 401, code: 'pair' });
+  assert.throws(() => s.exchange(r, origin + '1', grant), { status: 401, code: 'pair' });
   assert.throws(() => s.authorize(other, origin, bearer), { status: 401 });
   assert.throws(() => s.authorize(r, origin + '1', bearer), { status: 401 });
   assert.throws(() => s.authorize(r, origin, bearer, 'invalid'), { status: 403 });

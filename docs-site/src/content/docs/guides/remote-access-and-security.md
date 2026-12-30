@@ -34,6 +34,7 @@ Important safeguards:
 | Mechanism | Guarantee |
 | --- | --- |
 | **Sign-in link (`#grant=...`)** | Works **once** and expires **30 minutes** after issuance. Issuing a fresh link via `link --review ID` revokes unused older links for that review. |
+| **Open tabs** | A used link, or the plain review address, continues the sign-in of another open tab for the same review in the same browser. That sign-in keeps its original expiry and is never shared with sandboxed prototypes, other reviews, or other browsers. |
 | **Session exchange** | `POST /v1/reviews/{review}/exchange` trades the 30-minute single-use grant for a **12-hour** review-scoped bearer session and CSRF `X-Proofsheet-Request` token. After 12 hours, ask your agent for a fresh link; drafts and receipts stay intact. |
 | **Origin & CSRF checks** | All writes require the exact `Origin`. Exchange uses the grant alone for authentication. Subsequent writes require `Authorization` and `X-Proofsheet-Request`. |
 | **Transcript hygiene** | Sign-in fragments (`#grant=...`), bearer tokens, listener handles, and share update keys are never logged or embedded in offline exports. |
