@@ -1,6 +1,6 @@
 {
   "name": "proofsheet-cli",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Private, host-local browser review tool for one reviewer and local coding agents.",
   "license": "MIT",
   "repository": {
