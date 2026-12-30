@@ -50,12 +50,11 @@
     "proofsheet": "node packages/cli/src/index.ts"
   },
   "dependencies": {
-    "ajv": "8.20.0",
     "canonicalize": "2.1.0",
-    "parse5": "8",
+    "parse5": "8.1.1",
     "postcss": "8",
     "postcss-value-parser": "4",
-    "sharp": "0.34"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@eslint/js": "10",
@@ -65,6 +64,7 @@
     "@types/node": "26.6.12",
     "@types/react": "19.2",
     "@types/react-dom": "19.2",
+    "ajv": "8.20.0",
     "eslint": "10",
     "idb": "8.0.3",
     "mermaid": "11.17.2",

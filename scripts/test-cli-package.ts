@@ -27,7 +27,8 @@ const FORBIDDEN_PATTERNS = [
   /\.map$/i,
   /\.tgz$/i,
   /docs\/proofsheet-plan\.html$/,
-  /(?:^|\/)dist\/web\/excalidraw\/fonts\/Xiaolai(?:\/|$)/,
+  /(?:^|\/)dist\/web\/excalidraw\/fonts\/(?:Xiaolai|Assistant)(?:\/|$)/,
+  /(?:^|\/)dist\/web\/assets\/[a-z]{2,3}-[A-Z]{2,3}-[A-Za-z0-9_-]+\.js$/,
   /(?:^|\/)dist\/web\/assets\/(?:gitGraphDiagram|infoDiagram|kanban-definition|pieDiagram|requirementDiagram|swimlanesDiagram|diagram)\b/,
   /(?:^|\/)dist\/web\/assets\/(?:cytoscape|cose-bilkent|mermaid-parser|katex|swimlanes|architectureDiagram|mindmap-definition|wardleyDiagram|cynefinDiagram|ebnfDiagram|abnfDiagram|pegDiagram|railroadDiagram|ishikawaDiagram|vennDiagram)\b/,
 ];
