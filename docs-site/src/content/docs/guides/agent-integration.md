@@ -1,9 +1,9 @@
 ---
 title: Agent Integration
-description: Install the /proofsheet skill, let your agent invoke npx -y proofsheet-cli automatically, run bounded polls, configure scoped harness hooks, and coexist with Lavish.
+description: Install the /proofsheet skill, let your agent invoke the skill's pinned proofsheet-cli release, run bounded polls, configure scoped harness hooks, and coexist with Lavish.
 ---
 
-Proofsheet treats the agent skill as part of the product. Instead of ad-hoc HTML dumps and indefinite waits, agents install one skill (`skills/proofsheet/SKILL.md`), invoke `npx -y proofsheet-cli` with zero global install, and follow one deterministic five-command loop (`open` → `resume --claim` → `ack` → `revise --base N` → `reply --input`).
+Proofsheet treats the agent skill as part of the product. Instead of ad-hoc HTML dumps and indefinite waits, agents install one skill (`skills/proofsheet/SKILL.md`), invoke `proofsheet` on `PATH` or the skill's pinned `proofsheet-cli` release via `npx` with zero global install, and follow one deterministic five-command loop (`open` → `resume --claim` → `ack` → `revise --base N` → `reply --input`).
 
 ## Installing and invoking `/proofsheet`
 
@@ -13,7 +13,7 @@ Install the canonical skill (`skills/proofsheet/SKILL.md`) across Claude Code, C
 npx skills add kelvicthrust/proofsheet
 ```
 
-Once installed, type `/proofsheet` in Claude Code with or without a prompt. In the Codex CLI or IDE extension, mention `$proofsheet` or select it from `/skills`. The skill does not require a global binary — it invokes `npx -y proofsheet-cli` automatically (or `proofsheet` if already on `PATH`) and pulls live authoring guidance directly from the CLI (`--help`, `design`, `playbook <id>`). Contributors working from a local checkout can see [Building from Source](../building-from-source/).
+Once installed, type `/proofsheet` in Claude Code with or without a prompt. In the Codex CLI or IDE extension, mention `$proofsheet` or select it from `/skills`. The skill does not require a global binary — it uses `proofsheet` on `PATH` or runs its pinned `proofsheet-cli` release via `npx`, and consults `--help`, `design`, and `playbook <id>` as packet-schema and flag reference. Contributors working from a local checkout can see [Building from Source](../building-from-source/).
 
 ### Core agent operating rules
 
