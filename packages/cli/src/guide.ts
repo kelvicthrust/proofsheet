@@ -24,7 +24,7 @@ const playbooks: Record<string, string> = {
   ].join('\n'),
   diagram: [
     '# Playbook: diagram',
-    '- Use a `diagram` block with Mermaid source (`flowchart`, `sequence`, `class`, `er`, or `state` for editable shapes; others render as a drawable image fallback) and an accessible `alt` description.',
+    '- Use a `diagram` block with Mermaid source (`flowchart`, `sequence`, `class`, `er`, `state`, `gantt`, `timeline`, or `quadrant` for editable boards; `xychart`, `c4`, `block`, `journey`, and `sankey` render as SVG/image fallbacks) and an accessible `alt` description.',
     '- Declare a static `fallback` image asset for offline exports.',
     '- Optional flowchart icons use `%% lavish-icon <node-id> <library-id>/<item name>` against local `.excalidrawlib` files (inspect via `proofsheet libraries`).',
     '- Wide diagrams automatically break out past the 46rem reading measure on screens >= 1141px and stay inside the column on narrower viewports.',

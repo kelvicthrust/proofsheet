@@ -255,6 +255,77 @@ test('diagram and screenshot queue survive reload and final send', async ({ page
   }
 });
 
+test('CJK whiteboard avoids Xiaolai font requests and pruned Mermaid diagrams fail cleanly', async ({
+  page,
+}) => {
+  const root = mkdtempSync(join(tmpdir(), 'ps-b-'));
+  const { startHost } = await import('../../packages/host/src/index.ts');
+  const home = join(root, 'state');
+  const fs = await import('node:fs');
+  fs.mkdirSync(home, { mode: 0o700 });
+  const host = await startHost({ root: home, port: 0 });
+  const errors: string[] = [];
+  const badResponses: string[] = [];
+  const xiaolaiRequests: string[] = [];
+  const externalRequests: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('request', (req) => {
+    const reqUrl = req.url();
+    if (/xiaolai/i.test(reqUrl)) xiaolaiRequests.push(reqUrl);
+    if (/^https?:\/\//i.test(reqUrl) && !reqUrl.startsWith('http://127.0.0.1:'))
+      externalRequests.push(reqUrl);
+  });
+  page.on('response', (res) => {
+    const resUrl = res.url();
+    if (res.status() >= 400 && !/\/v1\/reviews\/[^/]+\/boards\//.test(resUrl)) {
+      badResponses.push(`${res.status()} ${resUrl}`);
+    }
+  });
+  try {
+    const packet = JSON.parse(readFileSync('docs/tech/packet.example.json', 'utf8'));
+    packet.documents[0].blocks = [
+      {
+        kind: 'diagram',
+        id: 'cjk-flow',
+        source: 'flowchart LR\n  A["设计 Review"] --> B["发布 Ship"]',
+        alt: 'CJK delivery flow',
+      },
+      {
+        kind: 'diagram',
+        id: 'pruned-mindmap',
+        source: 'mindmap\n  root((Excluded))',
+        alt: 'Pruned mindmap',
+      },
+    ];
+    packet.questions = [];
+    packet.assets = [];
+    const path = join(root, 'test.json');
+    writeFileSync(path, JSON.stringify(packet));
+    const { url } = await host.invoke('open', { path, workspace: root, watch: false });
+    await page.goto(url);
+
+    const boards = page.locator('.board');
+    const cjkBoard = boards.nth(0);
+    await expect(cjkBoard.locator('.board-svg')).toBeVisible({ timeout: 9000 });
+    await cjkBoard.getByText('Edit board').click();
+    await expect(cjkBoard.getByText('Done editing')).toBeVisible({ timeout: 9000 });
+    await cjkBoard.getByText('Queue feedback').click();
+    await expect(page.locator('#obCount')).toHaveText('1');
+
+    const prunedBoard = boards.nth(1);
+    await expect(prunedBoard).toContainText('not bundled in Proofsheet', { timeout: 9000 });
+
+    expect(xiaolaiRequests).toEqual([]);
+    expect(externalRequests).toEqual([]);
+    expect(badResponses).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+    await host.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('Press-Room Proof Stamp gate avoids duplicate copy and typing in Outbox message never flickers Send', async ({
   context,
 }) => {
