@@ -1,5 +1,6 @@
 // Owner HTTP API. Relative URLs only; credentials live in this tab's sessionStorage.
 import type { Blob as StagedBlob, Session } from '../../contracts/src/index.ts';
+import { borrowSession, usable } from './tab-session.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -25,14 +26,16 @@ async function failure(response: Response): Promise<ApiError> {
 
 export function loadSession(review: string): Session | null {
   try {
-    const session = JSON.parse(sessionStorage.getItem(slot(review)) ?? 'null') as Session | null;
-    if (session && session.review === review && Date.parse(session.expiresAt) > Date.now()) return session;
+    const session: unknown = JSON.parse(sessionStorage.getItem(slot(review)) ?? 'null');
+    if (usable(session, review)) return session;
   } catch {
     // An unreadable entry means pairing again.
   }
   return null;
 }
 export const dropSession = (review: string) => sessionStorage.removeItem(slot(review));
+const saveSession = (review: string, session: Session) =>
+  sessionStorage.setItem(slot(review), JSON.stringify(session));
 
 const exchanges = new Map<string, Promise<Session>>();
 /** A grant works once, so concurrent callers share one exchange. */
@@ -52,12 +55,31 @@ export function exchange(review: string, grant: string): Promise<Session> {
       if (!response.ok) throw await failure(response);
       const session = (await response.json()) as Session;
       if (session.review !== review) throw new ApiError(401, 'mismatch', 'This link is for another review.');
-      sessionStorage.setItem(slot(review), JSON.stringify(session));
+      saveSession(review, session);
       return session;
     })();
     exchanges.set(grant, pending);
   }
   return pending;
+}
+
+/** Redeems the link, or continues this tab's sign-in, or borrows one from another open tab. */
+export async function signIn(review: string, grant: string | null): Promise<Session> {
+  let refused = new ApiError(401, 'none', 'This tab is not signed in.');
+  if (grant) {
+    try {
+      return await exchange(review, grant);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) throw error;
+      refused = error;
+    }
+  }
+  const own = loadSession(review);
+  if (own) return own;
+  const borrowed = await borrowSession(review);
+  if (!borrowed) throw refused;
+  saveSession(review, borrowed);
+  return borrowed;
 }
 
 export async function call(

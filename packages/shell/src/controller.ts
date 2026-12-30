@@ -14,6 +14,7 @@ import type {
 } from '../../contracts/src/index.ts';
 import { pickupOffer, sameOffer, type Offer } from './pickup.ts';
 import * as api from './api.ts';
+import { shareSession } from './tab-session.ts';
 import { digestOf, limitProblem, MAX_FILES, prepare, uniqueFiles, type FileRef } from './attachments.ts';
 import * as db from './db.ts';
 import { keyOf, type FileBytes, type Message, type Pending, type Put, type Sent, type Stored } from './db.ts';
@@ -1092,14 +1093,14 @@ export function createController(review: string, grant: string | null) {
     document.addEventListener('visibilitychange', visibility);
     addEventListener('pagehide', park);
     if (channel) channel.onmessage = () => void loadLocal();
+    const stopSharing = shareSession(review, () => (snap.phase === 'ready' ? session : null));
     void (async () => {
       try {
-        session = grant ? await api.exchange(review, grant) : api.loadSession(review);
+        session = await api.signIn(review, grant);
       } catch (error) {
         set({ phase: 'pair', problem: error instanceof Error ? error.message : 'Sign-in failed.' });
         return;
       }
-      if (!session) return set({ phase: 'pair', problem: 'This tab is not signed in.' });
       await resume();
     })();
     return () => {
@@ -1107,6 +1108,7 @@ export function createController(review: string, grant: string | null) {
       document.removeEventListener('visibilitychange', visibility);
       removeEventListener('pagehide', park);
       if (channel) channel.onmessage = null;
+      stopSharing();
       park();
     };
   }
