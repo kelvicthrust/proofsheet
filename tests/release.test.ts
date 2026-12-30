@@ -8,6 +8,7 @@ import {
   checkReleaseVersion,
   compareStableVersions,
   readProtocolVersion,
+  readSkillCliVersion,
   selectReleaseVersion,
 } from '../scripts/check-release-version.ts';
 import {
@@ -35,11 +36,14 @@ import {
 function makeTempRepo(options: {
   version: string;
   protocolVersion?: string;
+  skillVersion?: string;
+  skillText?: string;
   isPrivate?: boolean;
   notes?: string | null;
 }) {
   const dir = mkdtempSync(join(tmpdir(), 'ps-rel-'));
   mkdirSync(join(dir, 'packages', 'cli', 'src'), { recursive: true });
+  mkdirSync(join(dir, 'skills', 'proofsheet'), { recursive: true });
   mkdirSync(join(dir, 'docs', 'releases'), { recursive: true });
   const pkg: Record<string, unknown> = {
     name: 'proofsheet-cli',
@@ -50,6 +54,10 @@ function makeTempRepo(options: {
   writeFileSync(
     join(dir, 'packages', 'cli', 'src', 'protocol.ts'),
     `export const PROTOCOL = 1;\nexport const VERSION = '${options.protocolVersion ?? options.version}';\n`,
+  );
+  writeFileSync(
+    join(dir, 'skills', 'proofsheet', 'SKILL.md'),
+    options.skillText ?? `Run \`npx -y proofsheet-cli@${options.skillVersion ?? options.version} --help\`.\n`,
   );
   if (options.notes !== null) {
     writeFileSync(
@@ -118,6 +126,35 @@ describe('check-release-version', () => {
     } finally {
       rmSync(mismatched, { recursive: true, force: true });
     }
+
+    const mismatchedSkill = makeTempRepo({ version: '0.2.0', skillVersion: '0.1.0' });
+    try {
+      assert.throws(
+        () => checkReleaseVersion({ root: mismatchedSkill, previous: '0.1.0' }),
+        /skills\/proofsheet\/SKILL\.md.*versions must match/,
+      );
+    } finally {
+      rmSync(mismatchedSkill, { recursive: true, force: true });
+    }
+
+    const unpinnedSkill = makeTempRepo({
+      version: '0.2.0',
+      skillText: 'Run `npx -y proofsheet-cli --help`.\n',
+    });
+    try {
+      assert.throws(() => checkReleaseVersion({ root: unpinnedSkill, previous: '0.1.0' }), /unpinned/);
+    } finally {
+      rmSync(unpinnedSkill, { recursive: true, force: true });
+    }
+
+    assert.equal(readSkillCliVersion('`npx -y proofsheet-cli@0.1.5 --help`'), '0.1.5');
+    assert.throws(
+      () =>
+        readSkillCliVersion('`npx -y proofsheet-cli@0.1.5 --help` and `npx -y proofsheet-cli@0.1.4 design`'),
+      /conflicting pinned/,
+    );
+    assert.throws(() => readSkillCliVersion('no cli invocation here'), /at least one pinned/);
+    assert.doesNotThrow(() => checkReleaseVersion());
 
     const missingNotes = makeTempRepo({ version: '0.2.0', notes: null });
     try {
@@ -200,7 +237,7 @@ describe('prepare-label-release', () => {
     assert.match(merged, /Add keyboard shortcut/);
   });
 
-  it('updates package.json and protocol.ts together and enforces label staleness rules', () => {
+  it('updates package.json, protocol.ts, and SKILL.md together and enforces label staleness rules', () => {
     const repo = makeTempRepo({ version: '0.1.0' });
     try {
       updateVersionFiles(repo, '0.1.0', '0.1.1');
@@ -210,8 +247,10 @@ describe('prepare-label-release', () => {
       const proto = readProtocolVersion(
         readFileSync(join(repo, 'packages', 'cli', 'src', 'protocol.ts'), 'utf8'),
       );
+      const skill = readSkillCliVersion(readFileSync(join(repo, 'skills', 'proofsheet', 'SKILL.md'), 'utf8'));
       assert.equal(pkg.version, '0.1.1');
       assert.equal(proto, '0.1.1');
+      assert.equal(skill, '0.1.1');
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }

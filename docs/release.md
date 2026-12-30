@@ -9,9 +9,10 @@ verification gates, and interrupted-release recovery procedure.
   (`https://registry.npmjs.org/`), exposing the `proofsheet` CLI binary and
   bundling the agent skill (`skills/proofsheet/SKILL.md`) and field-guide
   example (`examples/field-guide`).
-- **Authoritative version sources:** Root `package.json` (`version`) and
-  `packages/cli/src/protocol.ts` (`export const VERSION = '<X.Y.Z>';`). Both
-  must hold the exact same stable `X.Y.Z` semver value.
+- **Authoritative version sources:** Root `package.json` (`version`),
+  `packages/cli/src/protocol.ts` (`export const VERSION = '<X.Y.Z>';`), and
+  `skills/proofsheet/SKILL.md` (pinned `npx -y proofsheet-cli@<X.Y.Z>`). All
+  three must hold the exact same stable `X.Y.Z` semver value.
 - **Initial public release:** `v0.1.0`.
 - **Release branch & triggers:** `main`. Releases run only after an approved
   release PR merges to `main`.
@@ -29,8 +30,8 @@ verification gates, and interrupted-release recovery procedure.
   completed `Release` runs. It reconciles merged PRs since the latest published
   GitHub Release tag, picks the highest pending `release:*` label, and
   maintains one workflow-owned draft PR on `automation/proofsheet-release`
-  updating `package.json`, `packages/cli/src/protocol.ts`, and
-  `docs/releases/v<X.Y.Z>.md`.
+  updating `package.json`, `packages/cli/src/protocol.ts`,
+  `skills/proofsheet/SKILL.md`, and `docs/releases/v<X.Y.Z>.md`.
 - **Approvals & private-repo guard:**
   - The repository owner reviews the draft release PR (version, What's New,
     and publication targets), marks it ready, and merges it.
@@ -79,9 +80,10 @@ Outputs publish in order from the exact verified merge commit on `main`:
 Every release candidate runs on Node `26.15.x` and pnpm `10.34.10`:
 
 1. **Version & notes check:** `node scripts/check-release-version.ts` confirms
-   `package.json` and `packages/cli/src/protocol.ts` match, the bump is
-   monotonic (or an initial public release removing `"private": true` when no
-   prior GitHub Release exists), and `docs/releases/v<X.Y.Z>.md` starts with
+   `package.json`, `packages/cli/src/protocol.ts`, and
+   `skills/proofsheet/SKILL.md` match, the bump is monotonic (or an initial
+   public release removing `"private": true` when no prior GitHub Release
+   exists), and `docs/releases/v<X.Y.Z>.md` starts with
    `# What's new in v<X.Y.Z>` followed by non-empty notes.
 2. **Pending-label staleness check:**
    `node scripts/prepare-label-release.ts <repo> --check <sha> <version>`

@@ -37,16 +37,16 @@ npx -y proofsheet-cli open -- review.html
 
 ### Updating
 
-Update the installed `/proofsheet` skill, pull the latest CLI, and restart the background host so running reviews switch to the new browser shell and daemon without losing stored reviews, receipts, or unsent drafts:
+Update the installed `/proofsheet` skill — it pins the matching `proofsheet-cli` release, and the next Proofsheet command automatically restarts an idle older background host without losing stored reviews, receipts, or unsent drafts:
 
 ```sh
-# 1. Update the agent skill
 npx skills update proofsheet
+```
 
-# 2. Refresh the npx CLI cache (or upgrade a global install: npm install -g proofsheet-cli@latest)
+If you also installed `proofsheet-cli` globally, upgrade it with `npm install -g proofsheet-cli@latest` (or run `npm uninstall -g proofsheet-cli` to rely solely on the skill-pinned `npx` flow). To inspect versions or restart manually while another review has an active listener:
+
+```sh
 npx -y proofsheet-cli@latest update --check
-
-# 3. If serviceVersion lags behind cliVersion, stop the old host cleanly (the next command restarts it)
 npx -y proofsheet-cli@latest stop
 ```
 

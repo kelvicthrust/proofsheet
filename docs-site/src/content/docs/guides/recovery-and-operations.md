@@ -32,18 +32,17 @@ One shared Node + SQLite host manages all parked reviews for a state root:
 
 ## Upgrading the local host
 
-`update --check` is strictly read-only and prints both the CLI version (`cliVersion`) and the currently running daemon version (`serviceVersion`):
+When a newer `proofsheet-cli` runs a command against an older running host daemon (`cliVersion > serviceVersion`) and no review currently has an active listener, the CLI automatically stops the stale daemon and starts the updated version on the same port and saved `PROOFSHEET_PUBLIC_URL` without losing SQLite reviews, receipts, or browser IndexedDB drafts. Set `PROOFSHEET_NO_AUTO_RESTART=1` to opt out.
+
+If another conversation holds an active listener, auto-restart is skipped so that turn is not interrupted. Use read-only `update --check` to inspect `cliVersion` vs `serviceVersion`, and run `stop` when ready:
 
 ```sh
 npx skills update proofsheet
 npx -y proofsheet-cli@latest update --check
-```
-
-If you installed `proofsheet-cli` globally, upgrade it with `npm install -g proofsheet-cli@latest`. When `serviceVersion` is older than `cliVersion`, stop the resident host cleanly — your SQLite database, submitted receipts, and browser IndexedDB drafts stay intact, and the next CLI command restarts the host on the new version:
-
-```sh
 npx -y proofsheet-cli@latest stop
 ```
+
+If you installed `proofsheet-cli` globally, upgrade it with `npm install -g proofsheet-cli@latest`.
 
 ## Backup, verified restore & rollback
 

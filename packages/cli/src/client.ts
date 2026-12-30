@@ -7,7 +7,7 @@ import { extname } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { CliError, fromEnvelope, statusOf, type ErrorEnvelope } from './errors.ts';
-import { encodeFrame, FrameDecoder, PROTOCOL } from './protocol.ts';
+import { encodeFrame, FrameDecoder, PROTOCOL, VERSION } from './protocol.ts';
 import { acquireLock, checkRoot, prepareRoot, readManifest, socketPath, type Manifest } from './state.ts';
 
 /** Exit status of `server` when another instance already holds the lock. */
@@ -15,6 +15,27 @@ export const LOCK_HELD_EXIT = 75;
 
 const REQUEST_TIMEOUT_MS = 120_000;
 const LIFECYCLE_TIMEOUT_MS = 15_000;
+const STABLE_SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
+export function compareSemver(left: string, right: string): number | undefined {
+  if (!STABLE_SEMVER.test(left) || !STABLE_SEMVER.test(right)) return undefined;
+  const a = left.split('.').map(BigInt);
+  const b = right.split('.').map(BigInt);
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i]! !== b[i]!) return a[i]! < b[i]! ? -1 : 1;
+  }
+  return 0;
+}
+
+export function shouldAutoRestart(
+  serviceVersion: string,
+  cliVersion = VERSION,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const optOut = env.PROOFSHEET_NO_AUTO_RESTART?.trim().toLowerCase();
+  if (optOut === '1' || optOut === 'true') return false;
+  return compareSemver(cliVersion, serviceVersion) === 1;
+}
 
 export type Settings = { port?: number; publicOrigin?: string; allowedHosts?: string[] };
 
@@ -127,6 +148,40 @@ function checkSettings(running: Running, settings: Settings): Running {
   return running;
 }
 
+async function hasActiveListener(root: string, manifest: Manifest): Promise<boolean> {
+  try {
+    const reviews = await exchange(root, manifest, 'list', {}, 5_000);
+    if (!Array.isArray(reviews)) return true;
+    return reviews.some(
+      (entry) =>
+        typeof entry === 'object' &&
+        entry !== null &&
+        (entry as { listener?: unknown }).listener === 'present',
+    );
+  } catch (error) {
+    if (statusOf(error) === 403 || statusOf(error) === 503) return false;
+    return true;
+  }
+}
+
+async function stopStaleInstance(root: string, manifest: Manifest): Promise<boolean> {
+  try {
+    await exchange(root, manifest, 'stop', {});
+  } catch (error) {
+    if (statusOf(error) !== 403 && statusOf(error) !== 503) throw error;
+  }
+  const deadline = Date.now() + LIFECYCLE_TIMEOUT_MS;
+  while (await lockHeld(root)) {
+    const current = await findService(root);
+    if (current && current.manifest.instance !== manifest.instance) return false;
+    if (Date.now() >= deadline) {
+      throw new CliError(503, 'still_draining', 'The stale service is still draining. Nothing was killed.');
+    }
+    await delay(50);
+  }
+  return true;
+}
+
 export async function ensureService(
   root: string,
   settings: Settings,
@@ -135,7 +190,21 @@ export async function ensureService(
   await prepareRoot(root);
   socketPath(root);
   const existing = await findService(root);
-  if (existing) return checkSettings(existing, settings);
+  if (existing) {
+    checkSettings(existing, settings);
+    if (
+      shouldAutoRestart(existing.info.version, VERSION, env) &&
+      !(await hasActiveListener(root, existing.manifest))
+    ) {
+      const stopped = await stopStaleInstance(root, existing.manifest);
+      if (!stopped) {
+        const current = await findService(root);
+        if (current) return checkSettings(current, settings);
+      }
+    } else {
+      return existing;
+    }
+  }
 
   const self = fileURLToPath(import.meta.url);
   const entry = fileURLToPath(new URL(`./index${extname(self)}`, import.meta.url));

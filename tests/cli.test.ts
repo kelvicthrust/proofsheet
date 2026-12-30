@@ -540,3 +540,157 @@ test('detect requires restart when a running pickup host lacks the newly configu
   assert.equal(JSON.parse(out).result.status, 'restart_required');
   assert.doesNotMatch(out, /paseo-private/);
 });
+
+test('auto-restart upgrades an idle stale host while preserving active listeners and newer hosts', async (t) => {
+  const { createServer } = await import('node:net');
+  const { randomBytes, randomUUID } = await import('node:crypto');
+  const { chmod, rm } = await import('node:fs/promises');
+  const { compareSemver, ensureService, shouldAutoRestart, stopService } =
+    await import('../packages/cli/src/client.ts');
+  const { encodeFrame, FrameDecoder, PROTOCOL, VERSION } = await import('../packages/cli/src/protocol.ts');
+  const { acquireLock, prepareRoot, socketPath, writeManifest } =
+    await import('../packages/cli/src/state.ts');
+
+  assert.equal(compareSemver('0.1.6', '0.1.5'), 1);
+  assert.equal(compareSemver('0.1.5', '0.1.5'), 0);
+  assert.equal(compareSemver('0.1.4', '0.1.5'), -1);
+  assert.equal(compareSemver('0.1.6-rc.1', '0.1.5'), undefined);
+  assert.equal(shouldAutoRestart('0.1.0', '0.1.5', {}), true);
+  assert.equal(shouldAutoRestart('0.1.5', '0.1.5', {}), false);
+  assert.equal(shouldAutoRestart('99.0.0', '0.1.5', {}), false);
+  assert.equal(shouldAutoRestart('0.1.0', '0.1.5', { PROOFSHEET_NO_AUTO_RESTART: '1' }), false);
+
+  async function startFakeVersionHost(options: {
+    root: string;
+    version: string;
+    reviews: unknown[];
+    publicOrigin?: string;
+  }) {
+    await prepareRoot(options.root);
+    const lock = await acquireLock(options.root, 500);
+    assert.ok(lock);
+    const instance = randomUUID();
+    const capability = randomBytes(32).toString('base64url');
+    const sock = socketPath(options.root);
+    await rm(sock, { force: true });
+    let stops = 0;
+    let closed = false;
+    const server = createServer((socket) => {
+      const decoder = new FrameDecoder();
+      socket.on('data', (chunk: Buffer) => {
+        const [req] = decoder.push(chunk) as { id: string; command: string }[];
+        if (!req) return;
+        let result: unknown = {};
+        let stopping = false;
+        if (req.command === 'ping') {
+          result = {
+            protocol: PROTOCOL,
+            version: options.version,
+            instance,
+            port: 0,
+            origin: 'http://127.0.0.1:0',
+            ...(options.publicOrigin ? { publicOrigin: options.publicOrigin } : {}),
+          };
+        } else if (req.command === 'list') {
+          result = options.reviews;
+        } else if (req.command === 'stop') {
+          stops += 1;
+          stopping = true;
+          result = { stopping: true };
+        }
+        const reply = encodeFrame({ v: PROTOCOL, id: req.id, ok: true, result });
+        if (stopping) {
+          socket.end(reply, () => void close());
+        } else {
+          socket.end(reply);
+        }
+      });
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(sock, () => resolve());
+    });
+    await chmod(sock, 0o600);
+    await writeManifest(options.root, {
+      v: 1,
+      instance,
+      pid: process.pid,
+      startedAt: new Date().toISOString(),
+      status: 'running',
+      port: 0,
+      origin: 'http://127.0.0.1:0',
+      capability,
+      ...(options.publicOrigin ? { publicOrigin: options.publicOrigin } : {}),
+    });
+    async function close() {
+      if (closed) return;
+      closed = true;
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await writeManifest(options.root, {
+        v: 1,
+        instance,
+        pid: process.pid,
+        startedAt: new Date().toISOString(),
+        status: 'stopped',
+        port: 0,
+        ...(options.publicOrigin ? { publicOrigin: options.publicOrigin } : {}),
+      });
+      lock!.release();
+    }
+    return { instance, close, stops: () => stops };
+  }
+
+  // 1. Busy stale host (active listener present) is NOT interrupted.
+  {
+    const { root, defer } = await temporaryRoot(t);
+    const fake = await startFakeVersionHost({
+      root,
+      version: '0.1.0',
+      reviews: [{ review: 'r1', listener: 'present' }],
+    });
+    defer(() => fake.close());
+    const running = await ensureService(root, {}, { ...process.env });
+    assert.equal(running.info.version, '0.1.0');
+    assert.equal(fake.stops(), 0);
+  }
+
+  // 2. Newer host is NEVER downgraded.
+  {
+    const { root, defer } = await temporaryRoot(t);
+    const fake = await startFakeVersionHost({ root, version: '99.0.0', reviews: [] });
+    defer(() => fake.close());
+    const running = await ensureService(root, {}, { ...process.env });
+    assert.equal(running.info.version, '99.0.0');
+    assert.equal(fake.stops(), 0);
+  }
+
+  // 3. Opt-out env disables auto-restart.
+  {
+    const { root, defer } = await temporaryRoot(t);
+    const fake = await startFakeVersionHost({ root, version: '0.1.0', reviews: [] });
+    defer(() => fake.close());
+    const running = await ensureService(root, {}, { ...process.env, PROOFSHEET_NO_AUTO_RESTART: '1' });
+    assert.equal(running.info.version, '0.1.0');
+    assert.equal(fake.stops(), 0);
+  }
+
+  // 4. Idle stale host IS stopped and replaced by the current CLI version, preserving publicOrigin.
+  {
+    const { root, defer } = await temporaryRoot(t);
+    const fake = await startFakeVersionHost({
+      root,
+      version: '0.1.0',
+      reviews: [{ review: 'r1', listener: 'absent' }],
+      publicOrigin: 'https://review.example.test:4488',
+    });
+    defer(async () => {
+      await stopService(root).catch(() => {});
+      await fake.close();
+    });
+    const running = await ensureService(root, {}, { ...process.env });
+    assert.equal(fake.stops(), 1);
+    assert.equal(running.info.version, VERSION);
+    assert.equal(running.info.publicOrigin, 'https://review.example.test:4488');
+    await stopService(root);
+  }
+});

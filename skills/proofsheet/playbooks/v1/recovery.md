@@ -1,4 +1,4 @@
-# Recovery (playbooks v1, CLI 0.1.0)
+# Recovery (playbooks v1)
 
 ## New turn or new thread
 

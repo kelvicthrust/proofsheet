@@ -4,9 +4,12 @@ import { pathToFileURL } from 'node:url';
 
 export const PROTOCOL_PATH = 'packages/cli/src/protocol.ts';
 export const PACKAGE_PATH = 'package.json';
+export const SKILL_PATH = 'skills/proofsheet/SKILL.md';
 export const INITIAL_VERSION = '0.1.0';
 const STABLE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const PROTOCOL_VERSION_RE = /^export const VERSION = '([^']+)';$/m;
+const UNPINNED_SKILL_CLI_RE = /\bnpx\s+-y\s+proofsheet-cli(?![@\w-])/;
+const PINNED_SKILL_CLI_RE = /\bnpx\s+-y\s+proofsheet-cli@([^\s`'"]+)/g;
 
 export function selectReleaseVersion(value: unknown): string {
   if (typeof value !== 'string' || !STABLE.test(value)) {
@@ -32,9 +35,27 @@ export function readProtocolVersion(source: string): string {
   return selectReleaseVersion(match[1]);
 }
 
+export function readSkillCliVersion(source: string): string {
+  if (UNPINNED_SKILL_CLI_RE.test(source)) {
+    throw new Error(`Found unpinned "npx -y proofsheet-cli" in ${SKILL_PATH}; pin to "@<X.Y.Z>".`);
+  }
+  const versions = [...source.matchAll(PINNED_SKILL_CLI_RE)].map((match) => selectReleaseVersion(match[1]));
+  if (versions.length === 0) {
+    throw new Error(`Expected at least one pinned "npx -y proofsheet-cli@<X.Y.Z>" in ${SKILL_PATH}.`);
+  }
+  const unique = new Set(versions);
+  if (unique.size > 1) {
+    throw new Error(
+      `Found conflicting pinned proofsheet-cli versions in ${SKILL_PATH}: ${[...unique].join(', ')}.`,
+    );
+  }
+  return versions[0]!;
+}
+
 export function readRepoVersions(root: string): {
   version: string;
   protocolVersion: string;
+  skillVersion: string;
   isPrivate: boolean;
 } {
   const pkg = JSON.parse(readFileSync(resolve(root, PACKAGE_PATH), 'utf8')) as {
@@ -43,7 +64,8 @@ export function readRepoVersions(root: string): {
   };
   const version = selectReleaseVersion(pkg.version);
   const protocolVersion = readProtocolVersion(readFileSync(resolve(root, PROTOCOL_PATH), 'utf8'));
-  return { version, protocolVersion, isPrivate: pkg.private === true };
+  const skillVersion = readSkillCliVersion(readFileSync(resolve(root, SKILL_PATH), 'utf8'));
+  return { version, protocolVersion, skillVersion, isPrivate: pkg.private === true };
 }
 
 export function validateReleaseNotes(root: string, version: string): string {
@@ -69,11 +91,14 @@ export type CheckReleaseOptions = {
 
 export function checkReleaseVersion(options: CheckReleaseOptions = {}): string {
   const root = options.root ?? resolve(new URL('..', import.meta.url).pathname);
-  const { version, protocolVersion, isPrivate } = readRepoVersions(root);
+  const { version, protocolVersion, skillVersion, isPrivate } = readRepoVersions(root);
   if (protocolVersion !== version) {
     throw new Error(
       `${PACKAGE_PATH} (${version}) and ${PROTOCOL_PATH} (${protocolVersion}) versions must match.`,
     );
+  }
+  if (skillVersion !== version) {
+    throw new Error(`${PACKAGE_PATH} (${version}) and ${SKILL_PATH} (${skillVersion}) versions must match.`);
   }
 
   if (options.previous === undefined) {

@@ -67,21 +67,21 @@ npx -y proofsheet-cli stop
 
 ## Updating Proofsheet
 
-Proofsheet never self-updates or phones home in the background. When a new release is out, update the skill, refresh the CLI, and restart the local host if its running `serviceVersion` lags behind `cliVersion`:
+Proofsheet never self-updates or phones home in the background. Because the `/proofsheet` skill pins its matching `proofsheet-cli` version and a newer CLI automatically restarts an idle older host daemon cleanly, one command keeps everything up to date:
 
 ```sh
-# 1. Update the installed /proofsheet agent skill
 npx skills update proofsheet
+```
 
-# 2. Refresh the npx CLI cache and compare cliVersion vs serviceVersion
-#    (If you installed globally, run: npm install -g proofsheet-cli@latest)
+- **If you installed `proofsheet-cli` globally:** upgrade with `npm install -g proofsheet-cli@latest` (or remove the global copy with `npm uninstall -g proofsheet-cli` to use the skill-pinned `npx` flow).
+- **Checking versions or restarting manually:** if another review holds an active listener when you upgrade, Proofsheet skips auto-restart so it never interrupts that turn. Check `cliVersion` vs `serviceVersion` and restart manually once idle:
+
+```sh
 npx -y proofsheet-cli@latest update --check
-
-# 3. Restart the background host cleanly without losing reviews, receipts, or unsent drafts
 npx -y proofsheet-cli@latest stop
 ```
 
-The next `open`, `status`, or `resume` automatically starts the host on the updated version with all existing SQLite reviews intact.
+All existing SQLite reviews, submitted receipts, and browser drafts stay intact across host restarts.
 
 ## Next steps
 
