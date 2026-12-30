@@ -31,7 +31,16 @@ for (const name of [
   ajv.addSchema({ $defs: defs, $ref: '#/$defs/' + name }, id);
   validators[name] = id;
 }
-writeFileSync(dir + 'validate.cjs', standalone(ajv, validators));
+const UCS2_LENGTH_HELPER =
+  'function __ucs2length(str){const len=str.length;let length=0,pos=0,value;while(pos<len){length++;value=str.charCodeAt(pos++);if(value>=0xd800&&value<=0xdbff&&pos<len){value=str.charCodeAt(pos);if((value&0xfc00)===0xdc00)pos++;}}return length;}\n';
+const standaloneCode = standalone(ajv, validators);
+const selfContained = standaloneCode
+  .replace('"use strict";', '"use strict";\n' + UCS2_LENGTH_HELPER)
+  .replaceAll('require("ajv/dist/runtime/ucs2length").default', '__ucs2length');
+if (/\brequire\s*\(/.test(selfContained)) {
+  throw new Error('Generated validate.cjs still contains runtime require() calls');
+}
+writeFileSync(dir + 'validate.cjs', selfContained);
 writeFileSync(
   dir + 'validate.d.cts',
   "import type {ValidateFunction} from 'ajv'; declare const v:Record<string,ValidateFunction>; export = v;\n",

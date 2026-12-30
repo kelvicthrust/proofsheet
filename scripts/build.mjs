@@ -2,6 +2,7 @@ import { build } from 'vite';
 import { resolve } from 'node:path';
 import { cpSync, chmodSync } from 'node:fs';
 import {
+  pruneExcalidrawLocalesPlugin,
   pruneMermaidBundlePlugin,
   shouldCopyExcalidrawFont,
   stripExcalidrawXiaolaiPlugin,
@@ -13,7 +14,7 @@ process.env.NODE_ENV = 'production';
 await build({
   mode: 'production',
   root: resolve('packages/shell'),
-  plugins: [stripExcalidrawXiaolaiPlugin(), pruneMermaidBundlePlugin()],
+  plugins: [stripExcalidrawXiaolaiPlugin(), pruneExcalidrawLocalesPlugin(), pruneMermaidBundlePlugin()],
   build: { outDir: resolve('dist/web'), emptyOutDir: true, assetsInlineLimit: 0 },
 });
 

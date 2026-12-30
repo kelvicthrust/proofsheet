@@ -23,8 +23,10 @@ export const PRUNED_MERMAID_LAYOUT_CHUNKS = ['cose-bilkent-', 'swimlanes-'];
 export const SUPPORTED_MERMAID_DIAGRAMS_LABEL =
   'flowchart, sequence, class, er, state, gantt, timeline, quadrant, xychart, c4, block, journey, and sankey';
 
+export const ALLOWED_EXCALIDRAW_LOCALE_CHUNKS = ['en-', 'percentages-'];
+
 const SORTED_ALLOWED_PREFIXES = [...ALLOWED_MERMAID_DIAGRAM_CHUNKS].sort((a, b) => b.length - a.length);
-const EXCLUDED_EXCALIDRAW_FONT_DIRS = new Set(['Xiaolai']);
+const EXCLUDED_EXCALIDRAW_FONT_DIRS = new Set(['Xiaolai', 'Assistant']);
 
 const XIAOLAI_META_RE =
   /(\[[A-Za-z0-9_$]+(?:\.Xiaolai|\["Xiaolai"\])\]:\{metrics:\{[^}]+\},)(fallback:!0\})/g;
@@ -35,6 +37,7 @@ const CDN_FALLBACK_RE =
 const VIRTUAL_PRUNED_MERMAID = '\0proofsheet:pruned-mermaid';
 const VIRTUAL_PRUNED_LAYOUT = '\0proofsheet:pruned-mermaid-layout';
 const VIRTUAL_KATEX_STUB = '\0proofsheet:math-fallback';
+const VIRTUAL_LOCALE_STUB = '\0proofsheet:excalidraw-locale-fallback';
 
 export function shouldCopyExcalidrawFont(fontsRoot, sourcePath) {
   const rel = relative(fontsRoot, sourcePath);
@@ -89,6 +92,58 @@ export function stripExcalidrawXiaolaiPlugin() {
       if (!sawMetadata || !sawCdnFallback || totalUrisReplaced === 0) {
         throw new Error(
           `Expected to strip Excalidraw Xiaolai font registration and CDN fallback during build (metadata=${sawMetadata}, cdnFallback=${sawCdnFallback}, uris=${totalUrisReplaced}).`,
+        );
+      }
+    },
+  };
+}
+
+export function isAllowedExcalidrawLocaleChunk(fileName) {
+  return ALLOWED_EXCALIDRAW_LOCALE_CHUNKS.some((prefix) => fileName.startsWith(prefix));
+}
+
+export function pruneExcalidrawLocalesPlugin() {
+  const matchedAllowed = new Set();
+  const prunedLocales = new Set();
+
+  return {
+    name: 'proofsheet-prune-excalidraw-locales',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      const normalizedImporter = importer?.replaceAll('\\', '/') ?? '';
+      if (
+        normalizedImporter.includes('/@excalidraw/excalidraw/') &&
+        source.startsWith('./locales/') &&
+        source.endsWith('.js')
+      ) {
+        const fileName = source.slice('./locales/'.length);
+        const matched = ALLOWED_EXCALIDRAW_LOCALE_CHUNKS.find((prefix) => fileName.startsWith(prefix));
+        if (matched) {
+          matchedAllowed.add(matched);
+          return null;
+        }
+        prunedLocales.add(fileName);
+        return VIRTUAL_LOCALE_STUB;
+      }
+      return null;
+    },
+    load(id) {
+      if (id === VIRTUAL_LOCALE_STUB) {
+        return 'export default {};';
+      }
+      return null;
+    },
+    buildEnd(error) {
+      if (error) return;
+      const missing = ALLOWED_EXCALIDRAW_LOCALE_CHUNKS.filter((prefix) => !matchedAllowed.has(prefix));
+      if (missing.length > 0) {
+        throw new Error(
+          `Expected Excalidraw locale chunks were not resolved during build: ${missing.join(', ')}`,
+        );
+      }
+      if (prunedLocales.size === 0) {
+        throw new Error(
+          'Expected non-English Excalidraw locale chunks to be pruned during build, but none matched.',
         );
       }
     },

@@ -21,8 +21,11 @@ import {
 import { checkLatestTag, publishReleaseNpm, tarballIntegrity } from '../scripts/publish-release-npm.ts';
 import { verifyTarballEntries, verifyTarballText } from '../scripts/test-cli-package.ts';
 import {
+  ALLOWED_EXCALIDRAW_LOCALE_CHUNKS,
   ALLOWED_MERMAID_DIAGRAM_CHUNKS,
+  isAllowedExcalidrawLocaleChunk,
   isAllowedMermaidChunk,
+  pruneExcalidrawLocalesPlugin,
   pruneMermaidBundlePlugin,
   shouldCopyExcalidrawFont,
   stripExcalidrawXiaolaiPlugin,
@@ -644,6 +647,10 @@ describe('verifyTarballEntries', () => {
     );
     for (const bloated of [
       'package/dist/web/excalidraw/fonts/Xiaolai/Xiaolai-Regular-001.woff2',
+      'package/dist/web/excalidraw/fonts/Assistant/Assistant-Regular.woff2',
+      'package/dist/web/assets/kaa-6HZHGXH3-1234.js',
+      'package/dist/web/assets/mr-IN-CRQNXWMA-1234.js',
+      'package/dist/web/assets/zh-CN-LNUGB5OW-1234.js',
       'package/dist/web/assets/cytoscape.esm-1234.js',
       'package/dist/web/assets/cose-bilkent-1234.js',
       'package/dist/web/assets/mermaid-parser.core-1234.js',
@@ -676,6 +683,8 @@ describe('bundle-plugins', () => {
     assert.equal(shouldCopyExcalidrawFont(fontsRoot, '/tmp/fonts/Excalifont/Excalifont-Regular.woff2'), true);
     assert.equal(shouldCopyExcalidrawFont(fontsRoot, '/tmp/fonts/Xiaolai'), false);
     assert.equal(shouldCopyExcalidrawFont(fontsRoot, '/tmp/fonts/Xiaolai/Xiaolai-Regular-abc.woff2'), false);
+    assert.equal(shouldCopyExcalidrawFont(fontsRoot, '/tmp/fonts/Assistant'), false);
+    assert.equal(shouldCopyExcalidrawFont(fontsRoot, '/tmp/fonts/Assistant/Assistant-Regular.woff2'), false);
 
     const sample =
       'return r.push(new URL(n,jn.ASSETS_FALLBACK_URL)),r;' +
@@ -734,6 +743,35 @@ describe('bundle-plugins', () => {
     assert.equal(mathMod.default.renderToString('x < 1 & "y"'), 'x &lt; 1 &amp; &quot;y&quot;');
 
     assert.doesNotThrow(() => plugin.buildEnd());
+  });
+
+  it('keeps English Excalidraw locales and stubs non-English locale chunks', async () => {
+    assert.equal(isAllowedExcalidrawLocaleChunk('en-B4ZKOASM.js'), true);
+    assert.equal(isAllowedExcalidrawLocaleChunk('percentages-BXMCSKIN.js'), true);
+    assert.equal(isAllowedExcalidrawLocaleChunk('mr-IN-CRQNXWMA.js'), false);
+
+    const plugin = pruneExcalidrawLocalesPlugin();
+    const importer = '/repo/node_modules/@excalidraw/excalidraw/dist/prod/index.js';
+    assert.throws(() => plugin.buildEnd(), /Expected Excalidraw locale chunks/);
+    for (const prefix of ALLOWED_EXCALIDRAW_LOCALE_CHUNKS) {
+      assert.equal(plugin.resolveId(`./locales/${prefix}ABC.js`, importer), null);
+    }
+    assert.throws(() => plugin.buildEnd(), /non-English Excalidraw locale chunks/);
+    const stubId = plugin.resolveId('./locales/mr-IN-CRQNXWMA.js', importer);
+    assert.ok(stubId);
+    assert.equal(plugin.resolveId('./locales/kaa-6HZHGXH3.js', importer), stubId);
+    const stubCode = plugin.load(stubId);
+    assert.equal(stubCode, 'export default {};');
+    assert.doesNotThrow(() => plugin.buildEnd());
+  });
+
+  it('generates self-contained validate.cjs without runtime ajv require() calls', () => {
+    const generated = readFileSync(
+      new URL('../packages/contracts/src/generated/validate.cjs', import.meta.url),
+      'utf8',
+    );
+    assert.doesNotMatch(generated, /\brequire\s*\(/);
+    assert.match(generated, /function __ucs2length\(/);
   });
 });
 
