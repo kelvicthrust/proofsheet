@@ -27,7 +27,7 @@ Select the agents you use during installation. In Claude Code, type `/proofsheet
 /proofsheet Draft the North Ridge rollout plan with a release dialog preview
 ```
 
-Your agent runs `npx -y proofsheet-cli` automatically, opens the review locally on `127.0.0.1`, and gives you a 30-minute single-use `#grant=...` link. Mark up the page, answer blocking questions, press **Send**, and tell your agent to pick up your feedback whenever you are ready.
+Your agent uses the installed `proofsheet` command or the skill’s pinned CLI release via `npx`, opens the review locally on `127.0.0.1`, and gives you a 30-minute single-use `#grant=...` link. Mark up the page, answer blocking questions, press **Send**, and tell your agent to pick up your feedback whenever you are ready.
 
 ### Opening a file directly (optional)
 
@@ -37,13 +37,13 @@ npx -y proofsheet-cli open -- review.html
 
 ### Updating
 
-Update the installed `/proofsheet` skill — it pins the matching `proofsheet-cli` release, and the next Proofsheet command automatically restarts an idle older background host without losing stored reviews, receipts, or unsent drafts:
+Update the installed `/proofsheet` skill — it pins the matching `proofsheet-cli` release, and the next `open` or `resume` with a newer CLI automatically restarts an idle older background host without losing stored reviews, receipts, or unsent drafts:
 
 ```sh
 npx skills update proofsheet
 ```
 
-If you also installed `proofsheet-cli` globally, upgrade it with `npm install -g proofsheet-cli@latest` (or run `npm uninstall -g proofsheet-cli` to rely solely on the skill-pinned `npx` flow). To inspect versions or restart manually while another review has an active listener:
+If you also installed `proofsheet-cli` globally, upgrade it with `npm install -g proofsheet-cli@latest` (or run `npm uninstall -g proofsheet-cli` to rely solely on the skill-pinned `npx` flow). Automatic restart skips hosts with active listeners. Use `update --check` to inspect versions. Wait until all listeners are idle before running `stop` for a manual restart.
 
 ```sh
 npx -y proofsheet-cli@latest update --check

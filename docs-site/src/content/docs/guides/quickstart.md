@@ -13,7 +13,7 @@ Add the Proofsheet skill once across Claude Code, Codex, Antigravity, Cursor, Op
 npx skills add kelvicthrust/proofsheet
 ```
 
-You do not need to install the CLI globally. When invoked, the skill runs `npx -y proofsheet-cli` automatically and fetches live guidance (`--help`, `design`, `playbook`) directly from the CLI so installed skills never go stale.
+You do not need to install the CLI globally. The skill uses `proofsheet` on `PATH` or runs its pinned CLI release via `npx`. It consults `--help`, `design`, and `playbook` for flags and packet formats.
 
 ## 2. Ask for a review in chat
 
@@ -67,7 +67,7 @@ npx -y proofsheet-cli stop
 
 ## Updating Proofsheet
 
-Proofsheet never self-updates or phones home in the background. Because the `/proofsheet` skill pins its matching `proofsheet-cli` version and a newer CLI automatically restarts an idle older host daemon cleanly, one command keeps everything up to date:
+Proofsheet never self-updates or phones home in the background. Because the `/proofsheet` skill pins its matching `proofsheet-cli` version and commands such as `open` and `resume` automatically restart an idle older host, one command keeps everything up to date:
 
 ```sh
 npx skills update proofsheet

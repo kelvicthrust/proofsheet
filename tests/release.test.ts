@@ -80,6 +80,12 @@ describe('check-release-version', () => {
     assert.equal(compareStableVersions('0.1.0', '0.1.1'), -1);
   });
 
+  it('rejects an unpinned invocation even alongside a valid pin', () => {
+    for (const command of ['npx proofsheet-cli', 'npx --yes proofsheet-cli', 'npx -y proofsheet-cli@']) {
+      assert.throws(() => readSkillCliVersion('npx -y proofsheet-cli@0.1.5 design\n' + command + ' open'));
+    }
+  });
+
   it('accepts valid bumps and initial public transition, and rejects mismatches or missing notes', () => {
     const repo = makeTempRepo({ version: '0.2.0' });
     try {
@@ -238,7 +244,10 @@ describe('prepare-label-release', () => {
   });
 
   it('updates package.json, protocol.ts, and SKILL.md together and enforces label staleness rules', () => {
-    const repo = makeTempRepo({ version: '0.1.0' });
+    const repo = makeTempRepo({
+      version: '0.1.0',
+      skillText: 'npx -y proofsheet-cli@0.1.0 design\nnpx  -y proofsheet-cli@0.1.0 open',
+    });
     try {
       updateVersionFiles(repo, '0.1.0', '0.1.1');
       const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')) as {

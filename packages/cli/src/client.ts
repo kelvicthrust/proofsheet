@@ -148,38 +148,41 @@ function checkSettings(running: Running, settings: Settings): Running {
   return running;
 }
 
-async function hasActiveListener(root: string, manifest: Manifest): Promise<boolean> {
+async function upgradeIdleInstance(root: string, existing: Running): Promise<Running | undefined> {
+  const { manifest } = existing;
+  let reviews: unknown;
   try {
-    const reviews = await exchange(root, manifest, 'list', {}, 5_000);
-    if (!Array.isArray(reviews)) return true;
-    return reviews.some(
-      (entry) =>
-        typeof entry === 'object' &&
-        entry !== null &&
-        (entry as { listener?: unknown }).listener === 'present',
-    );
+    reviews = await exchange(root, manifest, 'list', {}, 5_000);
   } catch (error) {
-    if (statusOf(error) === 403 || statusOf(error) === 503) return false;
-    return true;
+    if (statusOf(error) !== 403 && statusOf(error) !== 503) return existing;
+    // A lost reply can also mean another client already stopped this instance.
+    const current = await findService(root);
+    if (current) return current;
+    return waitForReplacement(root, manifest);
   }
-}
-
-async function stopStaleInstance(root: string, manifest: Manifest): Promise<boolean> {
+  // The host uses waiting and busy for live leases. Only explicit absence is safe.
+  if (!Array.isArray(reviews) || !reviews.every((entry) => entry?.listener === 'absent')) {
+    return existing;
+  }
   try {
-    await exchange(root, manifest, 'stop', {});
+    await exchange(root, manifest, 'stop', {}, LIFECYCLE_TIMEOUT_MS);
   } catch (error) {
     if (statusOf(error) !== 403 && statusOf(error) !== 503) throw error;
   }
+  return waitForReplacement(root, manifest);
+}
+
+async function waitForReplacement(root: string, manifest: Manifest): Promise<Running | undefined> {
   const deadline = Date.now() + LIFECYCLE_TIMEOUT_MS;
   while (await lockHeld(root)) {
     const current = await findService(root);
-    if (current && current.manifest.instance !== manifest.instance) return false;
+    if (current && current.manifest.instance !== manifest.instance) return current;
     if (Date.now() >= deadline) {
       throw new CliError(503, 'still_draining', 'The stale service is still draining. Nothing was killed.');
     }
     await delay(50);
   }
-  return true;
+  return undefined;
 }
 
 export async function ensureService(
@@ -192,18 +195,9 @@ export async function ensureService(
   const existing = await findService(root);
   if (existing) {
     checkSettings(existing, settings);
-    if (
-      shouldAutoRestart(existing.info.version, VERSION, env) &&
-      !(await hasActiveListener(root, existing.manifest))
-    ) {
-      const stopped = await stopStaleInstance(root, existing.manifest);
-      if (!stopped) {
-        const current = await findService(root);
-        if (current) return checkSettings(current, settings);
-      }
-    } else {
-      return existing;
-    }
+    if (!shouldAutoRestart(existing.info.version, VERSION, env)) return existing;
+    const current = await upgradeIdleInstance(root, existing);
+    if (current) return checkSettings(current, settings);
   }
 
   const self = fileURLToPath(import.meta.url);

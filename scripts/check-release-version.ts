@@ -8,8 +8,7 @@ export const SKILL_PATH = 'skills/proofsheet/SKILL.md';
 export const INITIAL_VERSION = '0.1.0';
 const STABLE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const PROTOCOL_VERSION_RE = /^export const VERSION = '([^']+)';$/m;
-const UNPINNED_SKILL_CLI_RE = /\bnpx\s+-y\s+proofsheet-cli(?![@\w-])/;
-const PINNED_SKILL_CLI_RE = /\bnpx\s+-y\s+proofsheet-cli@([^\s`'"]+)/g;
+export const PINNED_SKILL_CLI_RE = /\bnpx\s+-y\s+proofsheet-cli@([^\s`'"]+)/g;
 
 export function selectReleaseVersion(value: unknown): string {
   if (typeof value !== 'string' || !STABLE.test(value)) {
@@ -36,10 +35,11 @@ export function readProtocolVersion(source: string): string {
 }
 
 export function readSkillCliVersion(source: string): string {
-  if (UNPINNED_SKILL_CLI_RE.test(source)) {
+  const pins = [...source.matchAll(PINNED_SKILL_CLI_RE)];
+  if (pins.length !== [...source.matchAll(/\bnpx\s+/g)].length) {
     throw new Error(`Found unpinned "npx -y proofsheet-cli" in ${SKILL_PATH}; pin to "@<X.Y.Z>".`);
   }
-  const versions = [...source.matchAll(PINNED_SKILL_CLI_RE)].map((match) => selectReleaseVersion(match[1]));
+  const versions = pins.map((match) => selectReleaseVersion(match[1]));
   if (versions.length === 0) {
     throw new Error(`Expected at least one pinned "npx -y proofsheet-cli@<X.Y.Z>" in ${SKILL_PATH}.`);
   }

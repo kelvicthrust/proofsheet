@@ -32,7 +32,7 @@ One shared Node + SQLite host manages all parked reviews for a state root:
 
 ## Upgrading the local host
 
-When a newer `proofsheet-cli` runs a command against an older running host daemon (`cliVersion > serviceVersion`) and no review currently has an active listener, the CLI automatically stops the stale daemon and starts the updated version on the same port and saved `PROOFSHEET_PUBLIC_URL` without losing SQLite reviews, receipts, or browser IndexedDB drafts. Set `PROOFSHEET_NO_AUTO_RESTART=1` to opt out.
+When a newer `proofsheet-cli` runs a command that can start the service, such as `open` or `resume`, against an older running host daemon (`cliVersion > serviceVersion`) and no review currently has an active listener, the CLI automatically stops the stale daemon and starts the updated version on the same port and saved `PROOFSHEET_PUBLIC_URL` without losing SQLite reviews, receipts, or browser IndexedDB drafts. Set `PROOFSHEET_NO_AUTO_RESTART=1` to opt out.
 
 If another conversation holds an active listener, auto-restart is skipped so that turn is not interrupted. Use read-only `update --check` to inspect `cliVersion` vs `serviceVersion`, and run `stop` when ready:
 

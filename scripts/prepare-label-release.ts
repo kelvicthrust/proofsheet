@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   PACKAGE_PATH,
+  PINNED_SKILL_CLI_RE,
   INITIAL_VERSION,
   PROTOCOL_PATH,
   SKILL_PATH,
@@ -115,10 +116,7 @@ export function updateVersionFiles(root: string, previous: string, version: stri
     throw new Error(`Failed to update VERSION in ${PROTOCOL_PATH}.`);
   }
   writeFileSync(protocolPath, nextProtocol);
-  const nextSkill = skillText.replaceAll(
-    `npx -y proofsheet-cli@${previous}`,
-    `npx -y proofsheet-cli@${version}`,
-  );
+  const nextSkill = skillText.replace(PINNED_SKILL_CLI_RE, (pin) => pin.slice(0, -previous.length) + version);
   if (readSkillCliVersion(nextSkill) !== version) {
     throw new Error(`Failed to update pinned CLI version in ${SKILL_PATH}.`);
   }

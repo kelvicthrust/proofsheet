@@ -560,10 +560,14 @@ test('auto-restart upgrades an idle stale host while preserving active listeners
   assert.equal(shouldAutoRestart('99.0.0', '0.1.5', {}), false);
   assert.equal(shouldAutoRestart('0.1.0', '0.1.5', { PROOFSHEET_NO_AUTO_RESTART: '1' }), false);
 
+  assert.equal(shouldAutoRestart('0.1.0', '0.1.5', { PROOFSHEET_NO_AUTO_RESTART: 'true' }), false);
+  assert.equal(compareSemver('0.10.0', '0.9.9'), 1);
+  assert.equal(compareSemver('0.1.5', '0.01.0'), undefined);
+
   async function startFakeVersionHost(options: {
     root: string;
     version: string;
-    reviews: unknown[];
+    reviews: unknown[] | 'disconnect' | 'concurrent-stop';
     publicOrigin?: string;
   }) {
     await prepareRoot(options.root);
@@ -592,6 +596,15 @@ test('auto-restart upgrades an idle stale host while preserving active listeners
             ...(options.publicOrigin ? { publicOrigin: options.publicOrigin } : {}),
           };
         } else if (req.command === 'list') {
+          if (options.reviews === 'concurrent-stop') {
+            void close();
+            socket.destroy();
+            return;
+          }
+          if (options.reviews === 'disconnect') {
+            socket.destroy();
+            return;
+          }
           result = options.reviews;
         } else if (req.command === 'stop') {
           stops += 1;
@@ -640,16 +653,20 @@ test('auto-restart upgrades an idle stale host while preserving active listeners
     return { instance, close, stops: () => stops };
   }
 
-  // 1. Busy stale host (active listener present) is NOT interrupted.
-  {
+  // Real host states, legacy presence, incomplete data and lost replies all prevent a stop.
+  for (const listener of ['present', 'waiting', 'busy', undefined, 'disconnect']) {
     const { root, defer } = await temporaryRoot(t);
     const fake = await startFakeVersionHost({
       root,
       version: '0.1.0',
-      reviews: [{ review: 'r1', listener: 'present' }],
+      reviews:
+        listener === 'disconnect' ? 'disconnect' : [{ listener: 'absent' }, { review: 'r1', listener }],
     });
-    defer(() => fake.close());
-    const running = await ensureService(root, {}, { ...process.env });
+    defer(async () => {
+      await stopService(root);
+      await fake.close();
+    });
+    const running = await ensureService(root, {}, { ...process.env, PROOFSHEET_NO_AUTO_RESTART: '0' });
     assert.equal(running.info.version, '0.1.0');
     assert.equal(fake.stops(), 0);
   }
@@ -659,7 +676,7 @@ test('auto-restart upgrades an idle stale host while preserving active listeners
     const { root, defer } = await temporaryRoot(t);
     const fake = await startFakeVersionHost({ root, version: '99.0.0', reviews: [] });
     defer(() => fake.close());
-    const running = await ensureService(root, {}, { ...process.env });
+    const running = await ensureService(root, {}, { ...process.env, PROOFSHEET_NO_AUTO_RESTART: '0' });
     assert.equal(running.info.version, '99.0.0');
     assert.equal(fake.stops(), 0);
   }
@@ -674,21 +691,23 @@ test('auto-restart upgrades an idle stale host while preserving active listeners
     assert.equal(fake.stops(), 0);
   }
 
-  // 4. Idle stale host IS stopped and replaced by the current CLI version, preserving publicOrigin.
-  {
+  // A concurrent stop during list must also converge on the upgraded host.
+  for (const concurrentStop of [false, true]) {
     const { root, defer } = await temporaryRoot(t);
     const fake = await startFakeVersionHost({
       root,
       version: '0.1.0',
-      reviews: [{ review: 'r1', listener: 'absent' }],
+      reviews: concurrentStop ? 'concurrent-stop' : [{ review: 'r1', listener: 'absent' }],
       publicOrigin: 'https://review.example.test:4488',
     });
     defer(async () => {
       await stopService(root).catch(() => {});
       await fake.close();
     });
-    const running = await ensureService(root, {}, { ...process.env });
-    assert.equal(fake.stops(), 1);
+    await assert.rejects(ensureService(root, { port: 4001 }, {}), { code: 'service_settings_differ' });
+    assert.equal(fake.stops(), 0);
+    const running = await ensureService(root, {}, { ...process.env, PROOFSHEET_NO_AUTO_RESTART: '0' });
+    assert.equal(fake.stops(), concurrentStop ? 0 : 1);
     assert.equal(running.info.version, VERSION);
     assert.equal(running.info.publicOrigin, 'https://review.example.test:4488');
     await stopService(root);
