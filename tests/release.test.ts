@@ -652,6 +652,13 @@ describe('verifyTarballEntries', () => {
       'package/dist/web/assets/architectureDiagram-1234.js',
       'package/dist/web/assets/mindmap-definition-1234.js',
       'package/dist/web/assets/wardleyDiagram-1234.js',
+      'package/dist/web/assets/gitGraphDiagram-WWUBYQGX-1234.js',
+      'package/dist/web/assets/infoDiagram-1234.js',
+      'package/dist/web/assets/kanban-definition-1234.js',
+      'package/dist/web/assets/pieDiagram-1234.js',
+      'package/dist/web/assets/requirementDiagram-1234.js',
+      'package/dist/web/assets/swimlanesDiagram-1234.js',
+      'package/dist/web/assets/diagram-Z3DM3KII-1234.js',
     ]) {
       assert.throws(() => verifyTarballEntries([...minimalValid, bloated]), /Forbidden file/, bloated);
     }
@@ -700,9 +707,11 @@ describe('bundle-plugins', () => {
     const coreImporter = '/repo/node_modules/mermaid/dist/mermaid.core.mjs';
     const chunkImporter = '/repo/node_modules/mermaid/dist/chunks/mermaid.core/chunk-TLUHSLCS.mjs';
 
+    assert.throws(() => plugin.buildEnd(), /Expected Mermaid diagram chunks/);
     for (const prefix of ALLOWED_MERMAID_DIAGRAM_CHUNKS) {
       assert.equal(plugin.resolveId(`./chunks/mermaid.core/${prefix}ABC.mjs`, coreImporter), null);
     }
+    assert.throws(() => plugin.buildEnd(), /layout chunks/);
     const prunedId = plugin.resolveId('./chunks/mermaid.core/wardleyDiagram-VM6X3IG4.mjs', coreImporter);
     assert.ok(prunedId);
     const prunedSource = plugin.load(prunedId);
@@ -715,6 +724,7 @@ describe('bundle-plugins', () => {
     const cytoSource = plugin.load(cytoId);
     assert.ok(cytoSource);
     assert.match(cytoSource, /layout algorithm is not bundled/);
+    assert.throws(() => plugin.buildEnd(), /KaTeX/);
 
     const mathId = plugin.resolveId('katex', chunkImporter);
     assert.ok(mathId);
