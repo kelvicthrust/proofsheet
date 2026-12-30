@@ -43,9 +43,8 @@ export function aim(target: Element, blocks: Block[]): HTMLElement | null {
   if (!unit || !block.contains(unit)) return block;
   const text = rangeText(contents(unit));
   if (!text.trim() || text.length > MAX_QUOTE) return block;
-  if (unit.matches('td[data-row]')) return unit;
   // A block that is one paragraph keeps the simpler whole-block anchor.
-  return text === rangeText(contents(block)) ? block : unit;
+  return unit.matches('p') && text === rangeText(contents(block)) ? block : unit;
 }
 
 /** The anchor for an element returned by aim. */

@@ -49,6 +49,7 @@ test('Annotate lights up, marks and anchors exactly the element under the pointe
             ].join('\n'),
           },
           { id: 'single', kind: 'prose', markdown: 'Only one paragraph here.' },
+          { id: 'steps', kind: 'steps', items: ['Verify the receipt.'] },
         ],
       },
     ];
@@ -101,6 +102,7 @@ test('Annotate lights up, marks and anchors exactly the element under the pointe
     await note(prose.locator('li').nth(1), 'List item');
     await note(prose.locator('td').nth(3), 'Table cell');
     await note(page.locator('#block-single'), 'Passage');
+    await note(page.locator('#block-steps li'), 'List item');
 
     // Selecting part of a paragraph marks only those words.
     await prose
@@ -129,6 +131,7 @@ test('Annotate lights up, marks and anchors exactly the element under the pointe
       ['prose', 'range', 'Beta item'],
       ['prose', 'range', 'v2'],
       ['single', 'block', undefined],
+      ['steps', 'range', 'Verify the receipt.'],
     ]);
     expect(anchors[0]).toMatchObject({ row: 'two', column: 2 });
     // Offsets count Unicode scalars, so the emoji is one.
