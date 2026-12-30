@@ -10,9 +10,10 @@ import {
 } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import type { Block } from '../../contracts/src/index.ts';
-import { BlockView, Preview, rangeTarget, type Target } from './content.tsx';
+import { BlockView, Preview } from './content.tsx';
+import { aim, elementTarget, locate, markPicked, rangeTarget, type Target } from './targeting.ts';
 import { createController, type Controller, type Snapshot } from './controller.ts';
-import { newDraft, type Anchor, type Draft } from './drafts.ts';
+import { newDraft, type Draft } from './drafts.ts';
 import { Gate, ProofsheetMark } from './Gate.tsx';
 import { PrototypeMenu } from './PrototypeMenu.tsx';
 import { clipScalar, domOutline, normalizeTitle } from './outline.ts';
@@ -149,7 +150,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     const stage = document.getElementById('stage')!.getBoundingClientRect();
     const target =
       surface === 'document' && composing.anchor
-        ? document.getElementById(`block-${composing.anchor.block}`)?.getBoundingClientRect()
+        ? locate(composing.anchor)?.getBoundingClientRect()
         : undefined;
     const width = element.offsetWidth;
     const height = element.offsetHeight;
@@ -159,6 +160,22 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     element.style.left = `${Math.max(stage.left + 10, Math.min(left, stage.right - width - 10))}px`;
     element.style.top = `${Math.max(stage.top + 8, Math.min(top, stage.bottom - height - 8))}px`;
   }, [composing?.key]);
+  // Keep the exact target marked while its note is open.
+  useEffect(() => {
+    const target = surface === 'document' && composing?.anchor && locate(composing.anchor);
+    return target ? markPicked(target) : undefined;
+  }, [composing?.key, surface]);
+
+  const aimed = useRef<HTMLElement | null>(null);
+  const aimAt = (element: HTMLElement | null) => {
+    if (aimed.current === element) return;
+    delete aimed.current?.dataset.aim;
+    aimed.current = element;
+    if (element) element.dataset.aim = '';
+  };
+  useEffect(() => {
+    if (!annot) aimAt(null);
+  }, [annot]);
 
   const reveal = (block: string) => {
     setUp(false);
@@ -291,27 +308,12 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   }, [previews.length, state.head]);
 
   const pickBlock = (e: MouseEvent | KeyboardEvent) => {
-    const target = e.target as HTMLElement;
-    if (!annot || target.closest('button,a,input,summary,.shot') || !getSelection()?.isCollapsed) return;
-    const block = target.closest<HTMLElement>('[data-block]');
-    if (!block) return;
+    if (!annot || !getSelection()?.isCollapsed) return;
+    const element = aim(e.target as Element, blocks);
+    const target = element && elementTarget(element);
+    if (!target) return;
     e.preventDefault();
-    const id = block.dataset.block!;
-    const cell = target.closest<HTMLElement>('td[data-row]');
-    const anchor = cell
-      ? {
-          block: id,
-          kind: 'cell',
-          row: cell.dataset.row!,
-          column: Number(cell.dataset.column),
-          quote: cell.textContent!,
-        }
-      : { block: id, kind: 'block' };
-    annotate({
-      anchor: anchor as Anchor,
-      where: cell ? 'Table cell' : 'Passage',
-      quote: (cell ?? block).textContent ?? '',
-    });
+    annotate(target);
   };
 
   const open = state.packet.questions.filter(
@@ -628,6 +630,10 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
             className={`doc${annot ? ' annotating' : ''}`}
             id="doc"
             onClick={pickBlock}
+            onPointerOver={(e) => {
+              if (annot) aimAt(aim(e.target as Element, blocks));
+            }}
+            onPointerLeave={() => aimAt(null)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') pickBlock(e);
             }}
