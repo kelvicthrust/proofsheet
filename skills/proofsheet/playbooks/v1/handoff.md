@@ -1,4 +1,4 @@
-# Handoff (playbooks v1, CLI 0.1.0)
+# Handoff (playbooks v1)
 
 ## 1. Write the source
 
@@ -97,10 +97,3 @@ proofsheet revise --base 1 -- "plans/history policy.json"
 `status` and reconcile, do not just raise the number. `revise` prints the stable
 address without a sign-in secret; add `--link` when the owner needs one. Add
 `--handle H` while you hold the review's lease.
-
-## Private remote access
-
-Set `PROOFSHEET_PUBLIC_URL=https://host:port` only for a route already verified
-as private. It is saved with the service and applies when the service starts. To
-change it or `--port`, run `proofsheet stop` first. An empty value clears the
-saved URL. A changed origin cannot see drafts saved under the old one.

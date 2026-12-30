@@ -30,6 +30,20 @@ One shared Node + SQLite host manages all parked reviews for a state root:
 - **No parked model requests or polling loops.**
 - Set `PROOFSHEET_IDLE_TIMEOUT_MS=0` (or `off`) when keeping the host resident for long-lived tailnet access.
 
+## Upgrading the local host
+
+When a newer `proofsheet-cli` runs a command that can start the service, such as `open` or `resume`, against an older running host daemon (`cliVersion > serviceVersion`) and no review currently has an active listener, the CLI automatically stops the stale daemon and starts the updated version on the same port and saved `PROOFSHEET_PUBLIC_URL` without losing SQLite reviews, receipts, or browser IndexedDB drafts. Set `PROOFSHEET_NO_AUTO_RESTART=1` to opt out.
+
+If another conversation holds an active listener, auto-restart is skipped so that turn is not interrupted. Use read-only `update --check` to inspect `cliVersion` vs `serviceVersion`, and run `stop` when ready:
+
+```sh
+npx skills update proofsheet
+npx -y proofsheet-cli@latest update --check
+npx -y proofsheet-cli@latest stop
+```
+
+If you installed `proofsheet-cli` globally, upgrade it with `npm install -g proofsheet-cli@latest`.
+
 ## Backup, verified restore & rollback
 
 Create a consistent point-in-time snapshot (SQLite `VACUUM INTO`, verified blobs, and SHA-256 `manifest.json`) outside the active state root:

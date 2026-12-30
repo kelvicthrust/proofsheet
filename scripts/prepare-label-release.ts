@@ -4,10 +4,13 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   PACKAGE_PATH,
+  PINNED_SKILL_CLI_RE,
   INITIAL_VERSION,
   PROTOCOL_PATH,
+  SKILL_PATH,
   compareStableVersions,
   readProtocolVersion,
+  readSkillCliVersion,
   selectReleaseVersion,
 } from './check-release-version.ts';
 
@@ -93,12 +96,15 @@ export function formatNotes(
 export function updateVersionFiles(root: string, previous: string, version: string): void {
   const pkgPath = resolve(root, PACKAGE_PATH);
   const protocolPath = resolve(root, PROTOCOL_PATH);
+  const skillPath = resolve(root, SKILL_PATH);
   const pkgText = readFileSync(pkgPath, 'utf8');
   const pkg = JSON.parse(pkgText) as { version?: unknown };
   const protocolText = readFileSync(protocolPath, 'utf8');
   const currentProtocol = readProtocolVersion(protocolText);
-  if (pkg.version !== previous || currentProtocol !== previous) {
-    throw new Error(`Expected package and protocol versions to be ${previous} before updating.`);
+  const skillText = readFileSync(skillPath, 'utf8');
+  const currentSkill = readSkillCliVersion(skillText);
+  if (pkg.version !== previous || currentProtocol !== previous || currentSkill !== previous) {
+    throw new Error(`Expected package, protocol, and skill versions to be ${previous} before updating.`);
   }
   pkg.version = version;
   writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
@@ -110,6 +116,11 @@ export function updateVersionFiles(root: string, previous: string, version: stri
     throw new Error(`Failed to update VERSION in ${PROTOCOL_PATH}.`);
   }
   writeFileSync(protocolPath, nextProtocol);
+  const nextSkill = skillText.replace(PINNED_SKILL_CLI_RE, (pin) => pin.slice(0, -previous.length) + version);
+  if (readSkillCliVersion(nextSkill) !== version) {
+    throw new Error(`Failed to update pinned CLI version in ${SKILL_PATH}.`);
+  }
+  writeFileSync(skillPath, nextSkill);
 }
 
 function commitsAfter(base: string, tip: string): string[] {
@@ -265,7 +276,7 @@ function updateRelease(
   updateVersionFiles(process.cwd(), previous, version);
   const notes = notePath(version);
   writeFileSync(notes, notesBody);
-  git('add', '--', PACKAGE_PATH, PROTOCOL_PATH, notes);
+  git('add', '--', PACKAGE_PATH, PROTOCOL_PATH, SKILL_PATH, notes);
 
   if (!branchExists || differsFrom(REMOTE_BRANCH)) {
     if (pull && !pull.draft) {

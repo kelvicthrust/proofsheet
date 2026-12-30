@@ -13,7 +13,7 @@ Add the Proofsheet skill once across Claude Code, Codex, Antigravity, Cursor, Op
 npx skills add kelvicthrust/proofsheet
 ```
 
-You do not need to install the CLI globally. When invoked, the skill runs `npx -y proofsheet-cli` automatically and fetches live guidance (`--help`, `design`, `playbook`) directly from the CLI so installed skills never go stale.
+You do not need to install the CLI globally. The skill uses `proofsheet` on `PATH` or runs its pinned CLI release via `npx`. It consults `--help`, `design`, and `playbook` for flags and packet formats.
 
 ## 2. Ask for a review in chat
 
@@ -64,6 +64,24 @@ To stop the shared local service cleanly without deleting any stored reviews or 
 ```sh
 npx -y proofsheet-cli stop
 ```
+
+## Updating Proofsheet
+
+Proofsheet never self-updates or phones home in the background. Because the `/proofsheet` skill pins its matching `proofsheet-cli` version and commands such as `open` and `resume` automatically restart an idle older host, one command keeps everything up to date:
+
+```sh
+npx skills update proofsheet
+```
+
+- **If you installed `proofsheet-cli` globally:** upgrade with `npm install -g proofsheet-cli@latest` (or remove the global copy with `npm uninstall -g proofsheet-cli` to use the skill-pinned `npx` flow).
+- **Checking versions or restarting manually:** if another review holds an active listener when you upgrade, Proofsheet skips auto-restart so it never interrupts that turn. Check `cliVersion` vs `serviceVersion` and restart manually once idle:
+
+```sh
+npx -y proofsheet-cli@latest update --check
+npx -y proofsheet-cli@latest stop
+```
+
+All existing SQLite reviews, submitted receipts, and browser drafts stay intact across host restarts.
 
 ## Next steps
 
