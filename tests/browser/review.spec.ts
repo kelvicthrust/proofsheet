@@ -794,16 +794,9 @@ if (args[0] === 'agent' && args[1] === 'show') {
 
     // A new binding issued during Send needs fresh confirmation even for the same label.
     let requests = 0;
-    let inFlightState = 0;
     page.on('request', (request) => {
       if (request.url().endsWith('/reconnect')) requests++;
-      if (request.url().includes('/state')) inFlightState++;
     });
-    const finishState = (request: { url(): string }) => {
-      if (request.url().includes('/state')) inFlightState = Math.max(0, inFlightState - 1);
-    };
-    page.on('requestfinished', finishState);
-    page.on('requestfailed', finishState);
     await page.route(
       '**/batches',
       async (route) => {
@@ -832,10 +825,15 @@ if (args[0] === 'agent' && args[1] === 'show') {
     await page.locator('#obSend').click();
     await expect(page.locator('#outbox [data-batch]')).toHaveCount(2);
     await expect(page.locator('#outbox [data-batch]').first()).toContainText('Waiting for the agent');
-    await expect.poll(() => inFlightState).toBe(0);
     await expect(page.locator('#obMsg')).toHaveValue('');
-    await expect(page.locator('#activityPill')).toContainText(/Agent working/i);
     expect(requests).toBe(0);
+    // Send decides on pickup after a final refresh the page does not show. Were the listener released
+    // first, that Send would rightly notify the chat. Reloading ends it, so only the button remains.
+    await page.reload();
+    await page.locator('#outboxBtn').click();
+    await expect(toggle).toBeChecked();
+    await expect(page.locator('#outbox [data-batch]')).toHaveCount(2);
+    await expect(page.locator('#activityPill')).toContainText(/Agent working/i);
     await host.invoke('release', { review, lease });
     await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
     expect(requests).toBe(0);
