@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { blockers, isWaiting, waitingText, type View } from '../packages/shell/src/approvals.ts';
+import { edit, newDraft, queue } from '../packages/shell/src/drafts.ts';
+
+const approval = {
+  id: 'AP',
+  kind: 'approval',
+  scope: 's',
+  covers: ['doc'],
+  requires: ['Q1'],
+  required: true,
+};
+const base = (patch: object = {}): View =>
+  ({
+    state: {
+      revision: 2,
+      head: 2,
+      closed: 'open',
+      approvals: [],
+      openItems: [],
+      packet: {
+        documents: [{ id: 'doc', blocks: [{ id: 'b' }] }],
+        questions: [
+          { id: 'Q1', kind: 'text', context: 'elsewhere' },
+          { id: 'Q2', kind: 'text', context: 'b', required: true },
+          { id: 'Q3', kind: 'text', context: 'b', required: false },
+          approval,
+        ],
+      },
+      questions: [
+        { id: 'Q1', state: 'answered', answer: { status: 'received' } },
+        { id: 'Q2', state: 'answered', answer: { status: 'acknowledged' } },
+        { id: 'Q3', state: 'open' },
+      ],
+      ...patch,
+    },
+    drafts: {},
+    conflicts: {},
+  }) as unknown as View;
+const q = approval as never;
+const draft = (id: string, patch: object) => ({
+  [`q:${id}`]: { data: edit(newDraft(`q:${id}`, 2, { questionId: id, where: id }), patch) },
+});
+
+test('an approval appears as soon as its answers are stored, before the agent acts', () => {
+  assert.equal(isWaiting(q, base()), false);
+  assert.equal(waitingText(base()), '');
+  assert.equal(isWaiting({ id: 'Q3', kind: 'text' } as never, base()), false);
+});
+
+test('missing, unsent and held prerequisites keep an approval out of the list', () => {
+  const open = base({ questions: [{ id: 'Q1', state: 'open' }] });
+  assert.equal(isWaiting(q, open), true);
+  assert.equal(waitingText(open), 'Approval opens after you answer and send Q1 and Q2.');
+  const edited = { ...base(), drafts: draft('Q1', { text: 'changed' }) } as View;
+  assert.equal(isWaiting(q, edited), true);
+  assert.equal(waitingText(edited), 'Approval opens after you answer and send Q1.');
+  // A note is a comment, and an optional question is not a prerequisite.
+  assert.equal(isWaiting(q, { ...base(), drafts: draft('Q1', { note: 'FYI' }) } as View), false);
+  assert.equal(isWaiting(q, { ...base(), drafts: draft('Q3', { text: 'x' }) } as View), false);
+  for (const kind of ['clarify', 'defer']) {
+    const held = base({ openItems: [{ question: 'Q2', kind, revision: 2, status: 'received' }] });
+    assert.equal(isWaiting(q, held), true);
+    assert.equal(waitingText(held), 'Approval opens once your request on Q2 is resolved.');
+    assert.equal(isWaiting(q, base({ openItems: [{ question: 'Q2', kind, revision: 1 }] })), false);
+  }
+  assert.equal(
+    isWaiting(
+      q,
+      base({
+        questions: ['Q1', 'Q2'].map((id) => ({ id, state: 'answered', answer: { status: 'deferred' } })),
+      }),
+    ),
+    true,
+  );
+});
+
+test('optional covered decisions block confirmation without hiding the approval', () => {
+  const view = base();
+  assert.equal(blockers(q, view).scopeDirty, false);
+  view.drafts = draft('Q3', { text: 'pending' });
+  assert.equal(blockers(q, view).scopeDirty, true);
+  assert.equal(isWaiting(q, view), false);
+  view.drafts = {};
+  view.conflicts['q:Q3'] = {};
+  assert.equal(blockers(q, view).scopeDirty, true);
+  assert.equal(isWaiting(q, view), false);
+  view.conflicts['q:Q2'] = {};
+  assert.equal(isWaiting(q, view), true);
+  view.conflicts['q:AP'] = {};
+  assert.equal(isWaiting(q, view), false);
+});
+
+test('a queued approval comment remains accessible for Revert after clearing the editor', () => {
+  const view = base({ questions: [] });
+  const comment = draft('AP', { note: 'Check the caption' })['q:AP']!.data;
+  const queued = queue(comment, q, 1, 'comment').draft!;
+  view.drafts['q:AP'] = { data: edit(queued, { note: '' }) };
+  assert.equal(isWaiting(q, view), false);
+});
+
+test('given, historical, closed and drafted approvals stay visible', () => {
+  const questions = [{ id: 'Q1', state: 'open' }];
+  assert.equal(isWaiting(q, base({ questions, approvals: [{ scope: 's', revision: 2 }] })), false);
+  assert.equal(isWaiting(q, base({ questions, head: 3 })), false);
+  assert.equal(isWaiting(q, base({ questions, closed: 'ended' })), false);
+  assert.equal(
+    isWaiting(q, { ...base({ questions }), drafts: draft('AP', { note: 'wait' }) } as View),
+    false,
+  );
+});

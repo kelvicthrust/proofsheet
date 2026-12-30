@@ -47,6 +47,8 @@ When you are ready, open the **Outbox** dock at the bottom of the right rail, ad
 
 When your agent publishes Revision 2 (`revise --base 1`), Proofsheet replaces the current view cleanly and highlights **What changed** while keeping Revision 1 inspectable separately. Unchanged questions you already answered stay settled across prose updates, while changed questions reopen automatically and approvals always require fresh sign-off on the new revision. Use **Reopen question** on the current open revision to change an answer before approving its scope. After approval, request a new revision.
 
+An approval appears in the Questions rail only when you can give it. Until every question it depends on is answered and sent, one line at the end of the rail names what comes first. It then appears without waiting for the agent.
+
 :::note[Closing never approves]
 Clicking **End review…** closes the review epoch without approving a revision. Explicit approval lives in its own revision-bound `approval` question so sign-off is always deliberate and auditable.
 :::

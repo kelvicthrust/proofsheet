@@ -2,10 +2,10 @@
 import { useId, useState } from 'react';
 import type { Question, State } from '../../contracts/src/index.ts';
 import type { Controller, Snapshot } from './controller.ts';
-import { buildItem, hasDecisionEdit, statusOf, type Draft } from './drafts.ts';
+import { blockers, isWaiting, questionKey, waitingText } from './approvals.ts';
+import { buildItem, statusOf, type Draft } from './drafts.ts';
 import { Attachments, imageTarget } from './files.tsx';
 
-export const questionKey = (id: string) => `q:${id}`;
 type QuestionState = State['questions'][number];
 export const groupOf = (q: Question, s: QuestionState | undefined) =>
   s?.state === 'answered' || s?.state === 'approved' ? 'settled' : q.required ? 'now' : 'later';
@@ -325,25 +325,9 @@ function Approval({
   const state = snap.state!;
   const accepted = state.approvals.find((a) => a.scope === question.scope && a.revision === state.revision);
   const documents = state.packet.documents.filter((d) => question.covers.includes(d.id));
-  const blocks = new Set(documents.flatMap((d) => d.blocks.map((b) => b.id)));
-  const related = state.packet.questions.filter(
-    (q) =>
-      q.kind !== 'approval' && (question.requires.includes(q.id) || (q.required && blocks.has(q.context))),
-  );
-  const missing = related
-    .filter((q) => state.questions.find((s) => s.id === q.id)?.state !== 'answered')
-    .map((q) => q.id);
-  const dirty =
-    Boolean(snap.pending) ||
-    snap.preparing ||
-    state.packet.questions.some((q) => {
-      if (q.kind === 'approval' || (!question.requires.includes(q.id) && !blocks.has(q.context)))
-        return false;
-      const key = questionKey(q.id);
-      const draft = snap.drafts[key]?.data;
-      return snap.conflicts[key] || (draft && hasDecisionEdit(draft));
-    });
-  const blocked = missing.length > 0 || dirty || !snap.online;
+  const { missing, held, scopeDirty } = blockers(question, { ...snap, state });
+  const dirty = Boolean(snap.pending) || snap.preparing || scopeDirty;
+  const blocked = missing.length > 0 || held.length > 0 || dirty || !snap.online;
   if (accepted) return <p className="stat">Approved for revision {accepted.revision}.</p>;
   if (state.closed !== 'open' || state.revision !== state.head) return <p className="stat">Not approved.</p>;
   return (
@@ -353,6 +337,7 @@ function Approval({
         <code>{state.digest.slice(0, 12)}</code>.
       </p>
       {missing.length > 0 && <p className="warn-line">Still needs: {missing.join(', ')}</p>}
+      {held.length > 0 && <p className="warn-line">Request still open: {held.join(', ')}</p>}
       {dirty && <p className="warn-line">Send or remove unsent decisions first.</p>}
       {confirming && !blocked ? (
         <div className="ft">
@@ -399,6 +384,9 @@ export function QuestionsPane({
   showContext: (block: string) => void;
 }) {
   const state = snap.state!;
+  const view = { ...snap, state };
+  const next = waitingText(view);
+  const shown = state.packet.questions.filter((q) => !isWaiting(q, view));
   const [laterOpen, setLaterOpen] = useState(false);
   const remaining = (q: Question) => {
     const draft = snap.drafts[questionKey(q.id)]?.data;
@@ -410,7 +398,7 @@ export function QuestionsPane({
       return !draft?.queued || draft.queued.version !== draft.version;
     };
     const byGroup = (target: 'now' | 'later') =>
-      state.packet.questions.filter(
+      shown.filter(
         (q) =>
           groupOf(
             q,
@@ -436,7 +424,7 @@ export function QuestionsPane({
     }
     setActive(null);
   };
-  const later = state.packet.questions.filter(
+  const later = shown.filter(
     (q) =>
       groupOf(
         q,
@@ -463,7 +451,7 @@ export function QuestionsPane({
         </div>
       )}
       {groups.map(([group, label]) => {
-        const list = state.packet.questions.filter(
+        const list = shown.filter(
           (q) =>
             groupOf(
               q,
@@ -615,6 +603,11 @@ export function QuestionsPane({
           </section>
         );
       })}
+      {next && (
+        <p className="stat approval-next" role="status">
+          {next}
+        </p>
+      )}
     </>
   );
 }

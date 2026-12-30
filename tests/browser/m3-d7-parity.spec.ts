@@ -83,6 +83,14 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
         context: 'p1',
         required: false,
       },
+      {
+        id: 'Q2',
+        kind: 'text',
+        prompt: 'Which caption should we use?',
+        why: 'Optional detail for the wide figure.',
+        context: 'fig1',
+        required: false,
+      },
     ],
   };
 
@@ -165,13 +173,26 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
     if (phone) await page.locator('#sheetBar').click();
     const q1 = page.locator('[data-question="Q1"]');
     if (!(await q1.locator('textarea').isVisible())) await q1.locator('.q-h').click();
+    // An approval stays out of the list and the counts until its answers are on the host.
+    const ap1 = page.locator('[data-question="AP1"]');
+    const q2 = page.locator('[data-question="Q2"]');
+    const count = page.locator('#tab-questions .n');
+    const next = page.locator('.approval-next');
+    await expect(count).toHaveText('2');
+    await expect(ap1).toHaveCount(0);
+    await expect(next).toHaveText('Approval opens after you answer and send Q1.');
     await q1.locator('input[type=radio]').first().check();
     await q1.locator('[data-action=queue]').click();
-    const ap1 = page.locator('[data-question="AP1"]');
-    await expect(ap1.locator('.q-b')).toBeVisible();
+    await expect(q1.locator('.q-h')).toHaveAttribute('aria-expanded', 'false');
+    await expect(q2.locator('.q-h')).toHaveAttribute('aria-expanded', 'true');
+    await expect(count).toHaveText('1');
+    await expect(ap1).toHaveCount(0);
+    await expect(next).toHaveText('Approval opens after you send Q1.');
     await page.locator('#outboxBtn').click();
     await page.locator('#obSend').click();
     await expect(page.locator('#outbox')).toContainText(/Saved on host/i, { timeout: 6000 });
+    await expect(count).toHaveText('2');
+    await expect(ap1).toHaveCount(1);
 
     const { lease } = await host.invoke('claim', { review, owner: 'm3-agent' });
     const items = (await host.invoke('resume', { review })).items;
@@ -208,7 +229,14 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
     const laterBtn = page.locator('[data-g="later"]');
     if ((await laterBtn.isVisible()) && (await laterBtn.getAttribute('aria-expanded')) === 'false')
       await laterBtn.click();
-    await expect(ap1.locator('.q-h')).toHaveAttribute('aria-expanded', 'true');
+    await expect(next).toHaveCount(0);
+    // The host freezes optional covered answers, so don't strand an unsent edit.
+    await q2.getByLabel('Your answer').fill('Wide view');
+    await ap1.locator('.q-h').click();
+    await expect(ap1.getByRole('button', { name: 'Approve…' })).toBeDisabled();
+    await q2.locator('.q-h').click();
+    await q2.getByLabel('Your answer').fill('');
+    await ap1.locator('.q-h').click();
     await ap1.getByRole('button', { name: 'Approve…' }).click();
     await ap1.getByRole('button', { name: 'Confirm approval' }).click();
     await expect(ap1).toContainText('Approved for revision 1', { timeout: 5000 });
