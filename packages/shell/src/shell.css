@@ -395,6 +395,9 @@
 .approval {
   margin-top: 10px;
 }
+.approval-next {
+  padding: 10px 4px;
+}
 .g-h:disabled {
   cursor: default;
   color: var(--ink);

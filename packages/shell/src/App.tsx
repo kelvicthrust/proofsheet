@@ -18,7 +18,8 @@ import { Gate, ProofsheetMark } from './Gate.tsx';
 import { PrototypeMenu } from './PrototypeMenu.tsx';
 import { clipScalar, domOutline, normalizeTitle } from './outline.ts';
 import { Outbox, resumeMessage } from './outbox.tsx';
-import { Editor, groupOf, NotesPane, questionKey, QuestionsPane } from './rail.tsx';
+import { isWaiting, questionKey } from './approvals.ts';
+import { Editor, groupOf, NotesPane, QuestionsPane } from './rail.tsx';
 
 const controllers = new Map<string, Controller>();
 
@@ -53,6 +54,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   const [active, setActive] = useState<string | null>(() => {
     const unresolved = state.packet.questions.filter(
       (q) =>
+        !isWaiting(q, { ...snap, state }) &&
         groupOf(
           q,
           state.questions.find((x) => x.id === q.id),
@@ -318,6 +320,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
 
   const open = state.packet.questions.filter(
     (q) =>
+      !isWaiting(q, { ...snap, state }) &&
       groupOf(
         q,
         state.questions.find((s) => s.id === q.id),
