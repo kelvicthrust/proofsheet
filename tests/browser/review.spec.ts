@@ -287,7 +287,7 @@ test('CJK whiteboard avoids Xiaolai font requests and pruned Mermaid diagrams fa
       {
         kind: 'diagram',
         id: 'cjk-flow',
-        source: 'flowchart LR\n  A["设计 Review"] --> B["发布 Ship"]',
+        source: 'flowchart LR\n  A["设计 Review\\nLine two"] --> B["发布<br/>Ship"]',
         alt: 'CJK delivery flow',
       },
       {
@@ -307,6 +307,10 @@ test('CJK whiteboard avoids Xiaolai font requests and pruned Mermaid diagrams fa
     const boards = page.locator('.board');
     const cjkBoard = boards.nth(0);
     await expect(cjkBoard.locator('.board-svg')).toBeVisible({ timeout: 9000 });
+    // A broken image still counts as visible, so check that multi-line labels decoded.
+    await expect
+      .poll(() => cjkBoard.locator('.board-svg').evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
     await cjkBoard.getByText('Edit board').click();
     await expect(cjkBoard.getByText('Done editing')).toBeVisible({ timeout: 9000 });
     await cjkBoard.getByText('Queue feedback').click();

@@ -220,6 +220,9 @@ export function previewMermaid(source: string): Promise<string> {
       },
     });
     const { svg } = await mermaid.render(`board-preview-${crypto.randomUUID()}`, source);
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    // Mermaid returns HTML markup. An img needs well-formed XML, so a bare <br> in a label would break it.
+    const root = new DOMParser().parseFromString(svg, 'text/html').querySelector('svg');
+    if (!root) throw new Error('Mermaid returned no diagram.');
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(root))}`;
   });
 }
