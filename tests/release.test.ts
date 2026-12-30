@@ -648,6 +648,7 @@ describe('verifyTarballEntries', () => {
     for (const bloated of [
       'package/dist/web/excalidraw/fonts/Xiaolai/Xiaolai-Regular-001.woff2',
       'package/dist/web/excalidraw/fonts/Assistant/Assistant-Regular.woff2',
+      'package/dist/web/assets/kaa-6HZHGXH3-1234.js',
       'package/dist/web/assets/mr-IN-CRQNXWMA-1234.js',
       'package/dist/web/assets/zh-CN-LNUGB5OW-1234.js',
       'package/dist/web/assets/cytoscape.esm-1234.js',
@@ -758,6 +759,7 @@ describe('bundle-plugins', () => {
     assert.throws(() => plugin.buildEnd(), /non-English Excalidraw locale chunks/);
     const stubId = plugin.resolveId('./locales/mr-IN-CRQNXWMA.js', importer);
     assert.ok(stubId);
+    assert.equal(plugin.resolveId('./locales/kaa-6HZHGXH3.js', importer), stubId);
     const stubCode = plugin.load(stubId);
     assert.equal(stubCode, 'export default {};');
     assert.doesNotThrow(() => plugin.buildEnd());
