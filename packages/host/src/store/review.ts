@@ -15,7 +15,7 @@ import {
 } from '../../../contracts/src/index.ts';
 import { type Database, type Head, fail, hash, iso } from './database.ts';
 import { author, clearLease, closeReview, requireSession, revoke } from './access.ts';
-import { accept, blockingItems, checkAnswer, editable, publishQuestions } from './questions.ts';
+import { accept, blockingItems, checkAnswer, editable, original, publishQuestions } from './questions.ts';
 
 export type Publication = {
   workspace: string;
@@ -225,6 +225,20 @@ export function receipt(db: Database, review: string, batchId: string): Receipt 
 // verify staged ownership and retention synchronously and return true.
 export type FileGuard = (review: string, epoch: number, files: string[], batchId: string) => boolean;
 
+/** Only finished work can be reopened, and only its latest round, so two tabs cannot reopen it twice. */
+function checkReopen(db: Database, h: Head, id: string) {
+  const row = db.one<{ status: string }>('SELECT status FROM items WHERE review=? AND id=?', h.review, id)!;
+  if (original(db, h.review, id).kind === 'approval')
+    fail(422, 'follows', 'An approval cannot be reopened. Send a note instead.');
+  if (
+    !['applied', 'answered'].includes(row.status) ||
+    db.one("SELECT 1 FROM items WHERE review=? AND follows=? AND kind='reopen'", h.review, id)
+  )
+    fail(409, 'reopen', 'This item was already reopened or is not finished. Refresh and check it.', {
+      item: id,
+    });
+}
+
 function checkItems(
   db: Database,
   h: Head,
@@ -251,6 +265,11 @@ function checkItems(
     }
     if (item.kind === 'issues') {
       tools.diagnostics.verify(h, item.issues);
+      continue;
+    }
+    if (item.kind === 'reopen') {
+      checkReopen(db, h, item.follows);
+      if (item.note !== undefined && !item.note.trim()) fail(422, 'note', 'Leave out an empty note.');
       continue;
     }
     if (item.kind === 'legacy') fail(422, 'unsupported', 'This item type is unavailable.');
@@ -307,6 +326,12 @@ function checkItems(
 // The host adds approvals itself. The submission schema has no such item, so feedback cannot carry one.
 type Stored = Omit<Batch, 'items'> & { items: (Batch['items'][number] | ApprovalItem)[] };
 
+/** A reopened item keeps the question of the work it reopens. */
+function questionOf(db: Database, review: string, item: Stored['items'][number]): string | null {
+  const about = item.kind === 'reopen' ? original(db, review, item.follows) : item;
+  return ('question' in about && about.question) || null;
+}
+
 /** Save a batch and its items as outstanding work. The caller writes the matching event next. */
 function store(db: Database, h: Head, batch: Stored, requestHash = hash(batch)): Receipt {
   const { review } = h;
@@ -346,7 +371,7 @@ function store(db: Database, h: Head, batch: Stored, requestHash = hash(batch)):
       ordinal,
       ++delivery,
       item.kind,
-      'question' in item ? (item.question ?? null) : null,
+      questionOf(db, review, item),
       canonical(item),
       'follows' in item ? (item.follows ?? null) : null,
     );

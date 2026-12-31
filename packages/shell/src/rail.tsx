@@ -1,4 +1,4 @@
-// Questions and Your notes, plus the one editor they share.
+// Questions and Notes, plus the one editor they share.
 import { useId, useState, type ReactNode } from 'react';
 import type { Question, State } from '../../contracts/src/index.ts';
 import type { Controller, Snapshot } from './controller.ts';
@@ -15,13 +15,13 @@ function answerText(value: unknown, q?: Question): string {
     kind: string;
     values?: string[];
     text?: string;
-    rows?: { id: string; value: string }[];
+    rows?: { id: string; value: string; note?: string }[];
   };
   const label = (v: string) => (q && 'options' in q ? (q.options.find((o) => o.value === v)?.label ?? v) : v);
   return (
     a.values?.map(label).join(', ') ??
     a.text ??
-    a.rows?.map((r) => `${r.id}: ${label(r.value)}`).join(', ') ??
+    a.rows?.map((r) => `${r.id}: ${label(r.value)}${r.note ? ` (${r.note})` : ''}`).join(', ') ??
     ''
   );
 }
@@ -30,9 +30,9 @@ export const itemSummary = (item: unknown, q?: Question) => {
   return i.answer
     ? answerText(i.answer, q)
     : i.kind === 'clarify'
-      ? 'Asks to clarify'
+      ? `Asks to clarify: ${i.note}`
       : i.kind === 'defer'
-        ? 'Deferred'
+        ? `Deferred: ${i.note}`
         : i.kind === 'approval'
           ? `Approved revision ${i.revision}`
           : (i.note ?? imageCount(i.files?.length));
@@ -127,13 +127,13 @@ export function Editor({
                   ? 'Queue comment'
                   : 'Queue answer';
   const words = sending
-    ? 'Sending. New typing goes in the next batch'
+    ? 'Sending. New typing goes in your next send'
     : status === 'queued'
       ? 'Queued, not sent'
       : status === 'edited'
         ? 'Changed since you queued it'
         : status === 'stale'
-          ? 'The question changed on the host. Check and update'
+          ? 'The question changed. Check and update'
           : status === 'draft'
             ? 'Draft, not queued'
             : question && question.kind !== 'approval'
@@ -577,7 +577,7 @@ export function QuestionsPane({
                   const sub =
                     status === 'open'
                       ? s?.state === 'answered'
-                        ? `Saved on host: ${answerText(s.answer.value, q)}`
+                        ? `Sent: ${answerText(s.answer.value, q)}`
                         : ''
                       : status === 'draft'
                         ? 'Draft'

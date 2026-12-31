@@ -37,11 +37,15 @@ Switch from **Explore** to **Annotate** using the docked speech-bubble button in
 
 Unsent drafts and queued items persist in your browser's IndexedDB per origin and revision, so a reload or closed tab never discards work in progress.
 
-When you are ready, open the **Outbox** dock at the bottom of the right rail, add an optional batch-level message (for example, priority order across multiple notes), and click **Send**:
+When you are ready, open the **Outbox**. It stays at the bottom of every tab and opens part way, so you can still read what is above it. Add an optional message, then click **Send**:
 
 - Durability starts at **Send**: the host commits the entire batch to local SQLite before returning a receipt.
 - If the network drops mid-send, the browser looks up the receipt using the saved `batchId`. If it needs to resend, it reuses the same ID and unchanged batch to avoid duplicate items.
-- Your coding agent does not need to stay running while you review. Once saved, the top bar and Outbox dock show live status (**Sent · waiting for agent** → **Agent working…** → **Agent replied**), answered batches collapse cleanly under **Previous sent**, and you can review or send from your phone over a private Tailscale Serve route.
+- Your coding agent does not need to stay running while you review. You can review or send from your phone over a private Tailscale Serve route.
+- After you send, the **Messages** tab shows progress (**Saved** → **Picked up** → **Done**) and the agent's replies. New replies show in full until you mark them as read, and older exchanges fold to one line each.
+- If something is not finished, choose **Follow up or reopen…** on it in Messages. It waits in the Outbox and reaches the agent when you send.
+
+**Show in the review** scrolls to the section an item is about and highlights it for about two seconds.
 
 ## 4. Check revisions and grant explicit approval
 

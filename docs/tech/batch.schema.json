@@ -643,6 +643,37 @@
               "$ref": "#/$defs/id"
             },
             "kind": {
+              "const": "reopen"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "follows"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "note": {
+              "$ref": "#/$defs/text"
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/digest"
+              },
+              "minItems": 1,
+              "maxItems": 4
+            },
+            "follows": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
               "const": "legacy"
             },
             "key": {

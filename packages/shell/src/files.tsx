@@ -70,20 +70,43 @@ export function Thumb({
   );
 }
 
+export function AttachButton({ controller, draft }: { controller: Controller; draft?: Draft }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button type="button" className="link" onClick={() => input.current?.click()}>
+        Attach image
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPT}
+        multiple
+        hidden
+        onChange={(e) => {
+          controller.actions.attach([...(e.target.files ?? [])], draft);
+          e.target.value = '';
+        }}
+      />
+    </>
+  );
+}
+
 export function Attachments({
   controller,
   snap,
   draft,
   files,
   readOnly,
+  buttonElsewhere,
 }: {
   controller: Controller;
   snap: Snapshot;
   draft?: Draft;
   files: FileRef[];
   readOnly: boolean;
+  buttonElsewhere?: boolean;
 }) {
-  const input = useRef<HTMLInputElement>(null);
   const adding = snap.adding.filter((a) => a.target === (draft?.key ?? 'message'));
   return (
     <div className="files">
@@ -142,24 +165,7 @@ export function Attachments({
           ))}
         </ul>
       )}
-      {!readOnly && (
-        <>
-          <button type="button" className="link" onClick={() => input.current?.click()}>
-            Attach image
-          </button>
-          <input
-            ref={input}
-            type="file"
-            accept={ACCEPT}
-            multiple
-            hidden
-            onChange={(e) => {
-              controller.actions.attach([...(e.target.files ?? [])], draft);
-              e.target.value = '';
-            }}
-          />
-        </>
-      )}
+      {!readOnly && !buttonElsewhere && <AttachButton controller={controller} draft={draft} />}
       {files.length > 0 && !readOnly && (
         <p>Stays on this device until you send. Check images for private information.</p>
       )}

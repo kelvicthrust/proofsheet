@@ -1,6 +1,7 @@
 // M2 browser proofs: F01 (dropped send, tab close + clean tab re-pair, zero credentials
 // in IndexedDB, restart same serviceId, replacement store at same origin) and browser parking.
 import { test, expect } from '@playwright/test';
+import { openOutbox, openTab } from './panel.ts';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -39,11 +40,7 @@ test('F01: dropped send, clean tab re-pair, zero credentials in IndexedDB, resta
     await page1.goto(opened.url);
     await expect(page1.locator('#doc h1')).toHaveText('History policy');
 
-    const phone = page1.viewportSize()!.width < 761;
-    const ensureSheet = async (p: typeof page1) => {
-      if (phone && (await p.locator('#sheetBar').isVisible())) await p.locator('#sheetBar').click();
-    };
-    await ensureSheet(page1);
+    await openTab(page1, 'questions');
     const row = page1.locator('[data-question="Q7"]');
     if (!(await row.locator('textarea').isVisible())) await row.locator('.q-h').click();
     await row.locator('input[type=radio]').first().check();
@@ -51,7 +48,7 @@ test('F01: dropped send, clean tab re-pair, zero credentials in IndexedDB, resta
     await row.locator('[data-action=queue]').click();
 
     // Open Outbox and drop the first POST /batches response after host commits.
-    await page1.locator('#outboxBtn').click();
+    await openOutbox(page1);
     let dropped = false;
     await page1.route('**/batches', async (route) => {
       if (!dropped) {
@@ -69,12 +66,12 @@ test('F01: dropped send, clean tab re-pair, zero credentials in IndexedDB, resta
     // Reload the SAME tab -> recovers the exact receipt from the host!
     await page1.unroute('**/batches');
     await page1.reload();
-    await page1.locator('#outboxBtn').click();
-    await expect(page1.locator('#outbox')).toContainText(/Saved on host/i, { timeout: 8500 });
+    await openTab(page1, 'messages');
+    await expect(page1.locator('[data-batch]')).toContainText(/Saved \d/, { timeout: 8500 });
+    await expect(page1.locator('#outboxBtn')).toHaveAttribute('data-s', '');
 
     // Also leave an unsent draft in store1 to prove a replacement store at the same origin never inherits it!
-    await page1.locator('#obClose').click();
-    await ensureSheet(page1);
+    await openTab(page1, 'questions');
     const settledBtn = page1.locator('[data-g="settled"]');
     if ((await settledBtn.isVisible()) && (await settledBtn.getAttribute('aria-expanded')) === 'false')
       await settledBtn.click();
@@ -121,15 +118,15 @@ test('F01: dropped send, clean tab re-pair, zero credentials in IndexedDB, resta
     page2.on('pageerror', (e) => errors.push(e.message));
     await page2.goto(freshLink.url);
     await expect(page2.locator('#doc h1')).toHaveText('History policy');
-    await ensureSheet(page2);
+    await openTab(page2, 'questions');
     const settledBtn2 = page2.locator('[data-g="settled"]');
     if ((await settledBtn2.isVisible()) && (await settledBtn2.getAttribute('aria-expanded')) === 'false')
       await settledBtn2.click();
     const row2 = page2.locator('[data-question="Q7"]');
     if (!(await row2.locator('textarea').isVisible())) await row2.locator('.q-h').click();
     await expect(row2.locator('textarea')).toHaveValue(draft);
-    await page2.locator('#outboxBtn').click();
-    await expect(page2.locator('#outbox')).toContainText(/Saved on host/i);
+    await openTab(page2, 'messages');
+    await expect(page2.locator('[data-batch]')).toContainText(/Saved \d/);
 
     // Replacement store at the EXACT same origin/port (new serviceId!).
     await host.close();
@@ -145,12 +142,13 @@ test('F01: dropped send, clean tab re-pair, zero credentials in IndexedDB, resta
     await page2.goto('about:blank');
     await page2.goto(opened2.url);
     await expect(page2.locator('#doc h1')).toHaveText('History policy');
-    await ensureSheet(page2);
+    await openTab(page2, 'questions');
     const row3 = page2.locator('[data-question="Q7"]');
     if (!(await row3.locator('textarea').isVisible())) await row3.locator('.q-h').click();
     await expect(row3.locator('textarea')).toHaveValue('');
-    await page2.locator('#outboxBtn').click();
-    await expect(page2.locator('#outbox')).not.toContainText(/Saved on host/i);
+    await openTab(page2, 'messages');
+    await expect(page2.locator('#pane')).toContainText('Nothing sent yet.');
+    await expect(page2.locator('[data-batch]')).toHaveCount(0);
     await page2.close();
     expect(errors).toEqual([]);
   } finally {

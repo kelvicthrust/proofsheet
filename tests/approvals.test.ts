@@ -88,7 +88,7 @@ test('missing, unsent and held prerequisites keep an approval out of the list', 
   // A note is a comment, and an optional question is not a prerequisite.
   assert.equal(isWaiting(q, { ...base(), drafts: draft('Q1', { note: 'FYI' }) } as View), false);
   assert.equal(isWaiting(q, { ...base(), drafts: draft('Q3', { text: 'x' }) } as View), false);
-  for (const kind of ['clarify', 'defer']) {
+  for (const kind of ['clarify', 'defer', 'reopen']) {
     const held = base({ openItems: [{ question: 'Q2', kind, revision: 2, status: 'received' }] });
     assert.equal(isWaiting(q, held), true);
     assert.equal(waitingText(held), 'Approval opens once your request on Q2 is resolved.');

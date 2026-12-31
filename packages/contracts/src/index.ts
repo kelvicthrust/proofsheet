@@ -184,6 +184,10 @@ export function validateBatch(value: unknown) {
     b.items.filter((i) => i.kind === 'answer').map((i) => i.question),
     '/items/questions',
   );
+  unique(
+    b.items.filter((i) => i.kind === 'reopen').map((i) => i.follows),
+    '/items/follows',
+  );
   if (b.items.filter((i) => i.kind === 'message').length > 1)
     fail(422, 'message', 'Only one message per batch.');
   for (const item of b.items) {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openOutbox } from './panel.ts';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -55,10 +56,11 @@ test('a used link or bare address continues the review while a tab is signed in'
       await expect(title(tab)).toHaveText('History policy');
       expect(tab.url()).not.toContain('grant=');
       expect(await stored(tab)).toBe(session);
-      await tab.locator('#outboxBtn').click();
+      await openOutbox(tab);
       await tab.locator('#obMsg').fill('Sent from the second tab');
       await tab.locator('#obSend').click();
-      await expect(tab.locator('#outboxBtn')).toHaveAttribute('data-s', 'waiting');
+      await expect(tab.locator('.turn[data-batch]').last()).toContainText('Waiting for the agent');
+      await openOutbox(tab);
       await expect(tab.locator('#obMsg')).toHaveValue('');
       await tab.close();
     }
