@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blockers, isWaiting, waitingText, type View } from '../packages/shell/src/approvals.ts';
+import { blockers, isWaiting, waitingText, withAgent, type View } from '../packages/shell/src/approvals.ts';
 import { edit, newDraft, queue } from '../packages/shell/src/drafts.ts';
+import { approvalNotice } from '../packages/shell/src/pickup.ts';
 
 const approval = {
   id: 'AP',
@@ -17,6 +18,7 @@ const base = (patch: object = {}): View =>
       revision: 2,
       head: 2,
       closed: 'open',
+      cursor: 5,
       approvals: [],
       openItems: [],
       packet: {
@@ -37,13 +39,40 @@ const base = (patch: object = {}): View =>
     },
     drafts: {},
     conflicts: {},
+    sent: [],
   }) as unknown as View;
 const q = approval as never;
 const draft = (id: string, patch: object) => ({
   [`q:${id}`]: { data: edit(newDraft(`q:${id}`, 2, { questionId: id, where: id }), patch) },
 });
 
-test('an approval appears as soon as its answers are stored, before the agent acts', () => {
+test('an approval waits for the agent to finish with feedback on this revision', () => {
+  const item = (patch: object) => base({ openItems: [{ kind: 'message', revision: 2, ...patch }] });
+  for (const status of ['received', 'acknowledged']) {
+    assert.equal(isWaiting(q, item({ status })), true);
+    assert.equal(
+      waitingText(item({ status })),
+      'Approval opens once the agent has worked through what you sent.',
+    );
+  }
+  // The agent has answered, a newer revision replaced it, or it is another scope's approval.
+  for (const patch of [
+    { status: 'deferred' },
+    { status: 'received', revision: 1 },
+    { status: 'received', kind: 'approval' },
+  ])
+    assert.equal(isWaiting(q, item(patch)), false);
+  // From Send until the page has caught up with the host.
+  assert.equal(isWaiting(q, { ...base(), pending: { revision: 2 } }), true);
+  assert.equal(isWaiting(q, { ...base(), sent: [{ receipt: { revision: 2, sequence: 6 } }] }), true);
+  assert.equal(isWaiting(q, { ...base(), sent: [{ receipt: { revision: 2, sequence: 5 } }] }), false);
+  // The owner's own draft keeps the card, but it still cannot be approved.
+  const own = { ...item({ status: 'received' }), drafts: draft('AP', { note: 'wait' }) } as View;
+  assert.equal(isWaiting(q, own), false);
+  assert.equal(withAgent(own), true);
+});
+
+test('an approval appears once its answers are settled', () => {
   assert.equal(isWaiting(q, base()), false);
   assert.equal(waitingText(base()), '');
   assert.equal(isWaiting({ id: 'Q3', kind: 'text' } as never, base()), false);
@@ -109,4 +138,46 @@ test('given, historical, closed and drafted approvals stay visible', () => {
     isWaiting(q, { ...base({ questions }), drafts: draft('AP', { note: 'wait' }) } as View),
     false,
   );
+});
+
+test('the chat is told of an approval once its listener and the rate limit allow', () => {
+  const want = { question: 'AP', revision: 2, epoch: 1, binding: 'b1' };
+  const state = (recontact: object = {}, item: object = {}, patch: object = {}) =>
+    ({
+      epoch: 1,
+      closed: 'open',
+      presence: { listener: 'absent' },
+      openItems: [
+        { kind: 'approval', question: 'AP', revision: 2, status: 'received', batchId: 'B', ...item },
+      ],
+      recontact: {
+        mode: 'orca',
+        delivery: 'queue',
+        state: 'idle',
+        binding: 'b1',
+        targetLabel: 'Chat',
+        eligibleBatchId: 'B',
+        ...recontact,
+      },
+      ...patch,
+    }) as unknown as Parameters<typeof approvalNotice>[0];
+  const ready = approvalNotice(state(), want);
+  assert.equal(typeof ready === 'object' && ready.batchId, 'B');
+  const live = { presence: { listener: 'busy' } };
+  assert.equal(approvalNotice(state({ eligibleBatchId: undefined }, {}, live), want), 'wait');
+  assert.equal(
+    approvalNotice(state({ eligibleBatchId: undefined, retryAfter: '2026-01-01T00:00:00Z' }), want),
+    'wait',
+  );
+  // Picked up, already requested, superseded by a later Send, or no longer the confirmed destination.
+  for (const settled of [
+    state({}, { status: 'acknowledged' }),
+    state({}, { revision: 1 }),
+    state({ state: 'requested', eligibleBatchId: undefined }),
+    state({ eligibleBatchId: 'later' }),
+    state({ binding: 'b2' }),
+    state({}, {}, { closed: 'owner' }),
+    state({}, {}, { epoch: 2 }),
+  ])
+    assert.equal(approvalNotice(settled, want), 'done');
 });

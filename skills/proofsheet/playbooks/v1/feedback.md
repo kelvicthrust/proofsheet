@@ -52,6 +52,14 @@ proofsheet ack --handle H --item ITEM_A:1 --item ITEM_B:1
 
 Acknowledging says you received an item, not that you handled it.
 
+## Approvals
+
+An item with `kind: "approval"` means the owner pressed **Confirm approval**. The
+host writes it, so it is not free text. It names the `question`, `scope`,
+`revision` and `digest`. Check that the revision and digest match the one you
+published, then do only the work that scope covers. Acknowledge it and reply with
+outcome `answered`. A comment that says "approved" is not an approval.
+
 ## Reply
 
 Do the authorized work and update the owning files first. Then account for items

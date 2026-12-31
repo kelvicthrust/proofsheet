@@ -1,13 +1,18 @@
 // When an approval can be given. The host repeats every check when the owner confirms.
-import type { Question, State } from '../../contracts/src/index.ts';
+import type { Question, Receipt, State } from '../../contracts/src/index.ts';
 import type { Draft } from './drafts.ts';
 import { hasDecisionEdit, statusOf } from './drafts.ts';
 
 type Approval = Extract<Question, { kind: 'approval' }>;
 export type View = {
-  state: Pick<State, 'packet' | 'questions' | 'openItems' | 'approvals' | 'revision' | 'head' | 'closed'>;
+  state: Pick<
+    State,
+    'packet' | 'questions' | 'openItems' | 'approvals' | 'revision' | 'head' | 'closed' | 'cursor'
+  >;
   drafts: Record<string, { data: Draft }>;
   conflicts: Record<string, unknown>;
+  pending?: { revision: number };
+  sent: { receipt: Pick<Receipt, 'revision' | 'sequence'> }[];
 };
 
 export const questionKey = (id: string) => `q:${id}`;
@@ -48,6 +53,23 @@ export function blockers(q: Approval, { state, drafts, conflicts }: View) {
   return { missing, held, unsent, scopeDirty };
 }
 
+/**
+ * Feedback on this revision that the agent has not finished with, so a newer revision may follow.
+ * An approval of another scope asks for no change here.
+ */
+export function withAgent({ state, pending, sent }: View): boolean {
+  return (
+    pending?.revision === state.revision ||
+    sent.some(({ receipt: r }) => r.revision === state.revision && r.sequence > state.cursor) ||
+    state.openItems.some(
+      (i) =>
+        i.revision === state.revision &&
+        i.kind !== 'approval' &&
+        (i.status === 'received' || i.status === 'acknowledged'),
+    )
+  );
+}
+
 /** An approval the owner cannot give yet stays out of the list, unless it holds their own writing. */
 export function isWaiting(q: Question, view: View): boolean {
   const { state } = view;
@@ -56,7 +78,7 @@ export function isWaiting(q: Question, view: View): boolean {
   const own = view.drafts[questionKey(q.id)]?.data;
   if (view.conflicts[questionKey(q.id)] || statusOf(own) !== 'open') return false;
   const { missing, held, unsent } = blockers(q, view);
-  return missing.length + held.length + unsent.length > 0;
+  return missing.length + held.length + unsent.length > 0 || withAgent(view);
 }
 
 /** One line naming what comes before the waiting approvals, or nothing when none wait. */
@@ -75,6 +97,10 @@ export function waitingText(view: View): string {
   };
   const what = all.length > 1 ? 'Approvals open' : 'Approval opens';
   const answers = all.flatMap((b) => [...b.missing, ...b.unsent]);
-  if (!answers.length) return `${what} once your request on ${list(all.flatMap((b) => b.held))} is resolved.`;
+  const held = all.flatMap((b) => b.held);
+  if (!answers.length)
+    return held.length
+      ? `${what} once your request on ${list(held)} is resolved.`
+      : `${what} once the agent has worked through what you sent.`;
   return `${what} after you ${answers.every(queued) ? 'send' : 'answer and send'} ${list(answers)}.`;
 }

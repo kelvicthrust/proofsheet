@@ -1,4 +1,12 @@
-import type { State, Entry, Transcript, Receipt, Item, Packet } from '../../../contracts/src/index.ts';
+import type {
+  ApprovalItem,
+  State,
+  Entry,
+  Transcript,
+  Receipt,
+  Item,
+  Packet,
+} from '../../../contracts/src/index.ts';
 import { type Database, type Head, checkCursor, fail, iso } from './database.ts';
 import { active } from './access.ts';
 
@@ -204,7 +212,7 @@ export function resume(db: Database, h: Head, after = 0, poll = false) {
   );
   const items = rows.slice(0, 100).map((row) => {
     const { id, version, status, delivery, revision, batchId, question } = row;
-    const body = JSON.parse(row.payload) as Item;
+    const body = JSON.parse(row.payload) as Item | ApprovalItem;
     const block = 'anchor' in body ? body.anchor?.block : undefined;
     return {
       id,

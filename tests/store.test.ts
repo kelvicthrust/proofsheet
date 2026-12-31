@@ -321,9 +321,51 @@ test('exact blockers, read independence, reopened requests, immutable approval a
       ),
     { status: 409 },
   );
+  // The agent receives the approval as outstanding work with the exact accepted revision.
+  const delivered = () => s.resume(r).items.filter((i) => i.body.kind === 'approval');
+  const [item] = delivered();
+  assert.deepEqual(item!.body, {
+    id: item!.id,
+    kind: 'approval',
+    question: 'ok',
+    scope: 'policy',
+    revision: guard.revision,
+    digest: guard.digest,
+  });
   s.decide(r, { ...guard, kind: 'end', operationId: 'end', version: 6 }, g);
   assert.deepEqual(s.decide(r, command, g), result);
   assert.equal(s.state(r).approvals.length, 1);
+  assert.equal(delivered().length, 1);
+  s.ack(r, l, 'ack-approval', [{ id: item!.id, version: 1 }]);
+  s.reply(r, l, 'did-approval', {
+    text: 'Starting.',
+    items: [{ id: item!.id, version: 2, outcome: 'answered' }],
+  });
+  assert.equal(delivered().length, 0);
+});
+
+test('feedback cannot carry an approval, and a refused approval delivers nothing', (t) => {
+  const { store: s, review: r, batch, guard, pair } = fixture(t);
+  const forged = {
+    id: 'F',
+    kind: 'approval',
+    question: 'ok',
+    scope: 'policy',
+    revision: 1,
+    digest: guard.digest,
+  };
+  assert.throws(() => s.submit(r, { ...batch, items: [forged] } as never));
+  assert.throws(
+    () =>
+      s.decide(
+        r,
+        { ...guard, kind: 'accept', scope: 'policy', question: 'ok', operationId: 'early', version: 1 },
+        pair(),
+      ),
+    { status: 409 },
+  );
+  assert.equal(s.resume(r).items.length, 0);
+  assert.equal(s.state(r).approvals.length, 0);
 });
 
 test('delivery cursor splits one batch, excludes other reviews and skips completed pages', (t) => {
@@ -396,7 +438,8 @@ test('a deferred carried answer blocks until corrected, then becomes historical 
   s.decide(r, { ...cmd, version: 5 }, g);
   assert.equal(s.state(r).approvals.length, 1);
   assert.equal(s.state(r, 1).approvals.length, 0);
-  assert.equal(s.state(r).openItems.length, 3);
+  // The deferred answer, its correction, the message and the approval itself.
+  assert.equal(s.state(r).openItems.length, 4);
 });
 
 test('replay bypasses attachment staging only for an identical committed batch', (t) => {

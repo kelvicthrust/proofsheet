@@ -191,8 +191,9 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
     await page.locator('#outboxBtn').click();
     await page.locator('#obSend').click();
     await expect(page.locator('#outbox')).toContainText(/Saved on host/i, { timeout: 6000 });
-    await expect(count).toHaveText('2');
-    await expect(ap1).toHaveCount(1);
+    await expect(next).toHaveText('Approval opens once the agent has worked through what you sent.');
+    await expect(count).toHaveText('1');
+    await expect(ap1).toHaveCount(0);
 
     const { lease } = await host.invoke('claim', { review, owner: 'm3-agent' });
     const items = (await host.invoke('resume', { review })).items;
@@ -207,12 +208,32 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
         items: [{ id: ans.id, version: 2, outcome: 'answered' }],
       },
     });
+    // The pixel note went out in the same batch, so the agent still has work.
+    await expect(ap1).toHaveCount(0);
+    const rest = items.filter((i: any) => i.id !== ans.id);
+    await host.invoke('ack', {
+      review,
+      lease,
+      operationId: 'm3-ack-rest',
+      items: rest.map((i: any) => ({ id: i.id, version: 1 })),
+    });
+    await host.invoke('reply', {
+      review,
+      lease,
+      operationId: 'm3-reply-rest',
+      input: {
+        text: 'Noted.',
+        items: rest.map((i: any) => ({ id: i.id, version: 2, outcome: 'answered' })),
+      },
+    });
+    await expect(count).toHaveText('2');
+    await expect(ap1).toHaveCount(1);
 
     // Inspect agent reply Markdown rendering (F2.04).
     const convBtn = page.locator('#outbox').getByRole('button', { name: /Conversation/ });
-    await expect(convBtn).toContainText('1 unread', { timeout: 6000 });
+    await expect(convBtn).toContainText('2 unread', { timeout: 6000 });
     await convBtn.click();
-    const replyBox = page.locator('#outbox .batch[data-unread] .said');
+    const replyBox = page.locator('#outbox .batch[data-unread] .said').first();
     await expect(replyBox.locator('b')).toHaveText('wide');
     await expect(replyBox.locator('code')).toHaveText('fig.wide');
     await expect(replyBox.locator('a[href="https://example.com"]')).toHaveText('docs');

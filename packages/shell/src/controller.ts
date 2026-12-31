@@ -12,7 +12,7 @@ import type {
   State,
   Transcript,
 } from '../../contracts/src/index.ts';
-import { pickupOffer, sameOffer, type Offer } from './pickup.ts';
+import { approvalNotice, pickupOffer, sameOffer, type ApprovalNotice, type Offer } from './pickup.ts';
 import * as api from './api.ts';
 import { shareSession } from './tab-session.ts';
 import { digestOf, limitProblem, MAX_FILES, prepare, uniqueFiles, type FileRef } from './attachments.ts';
@@ -22,6 +22,7 @@ import { deliver, verifyReceipt } from './delivery.ts';
 import { edit, freeze, isEmpty, newDraft, queue, revert, type Draft } from './drafts.ts';
 
 const IDLE = 10 * 60_000;
+const APPROVAL_CHECK = 5000;
 
 export type Snapshot = {
   phase: 'loading' | 'pair' | 'ready' | 'error';
@@ -215,8 +216,29 @@ export function createController(review: string, grant: string | null) {
         again = false;
         await snapshot();
       } while (again);
-    })().finally(() => (refreshing = null));
+    })().finally(() => {
+      refreshing = null;
+      notifyApproved();
+    });
     return refreshing;
+  }
+
+  // The owner confirmed this destination with the approval. Hold the notice only while the agent's own
+  // listener may still pick the approval up, or while the host limits requests.
+  let approved: ApprovalNotice | null = null;
+  let approvedTimer: ReturnType<typeof setTimeout> | undefined;
+  function notifyApproved() {
+    clearTimeout(approvedTimer);
+    // Offline, this view may predate the approval. The next successful refresh decides.
+    if (!approved || !session || !snap.state || snap.parked || !snap.online) return;
+    const next = approvalNotice(snap.state, approved);
+    if (next === 'done') approved = null;
+    else if (next === 'wait' || snap.reconnect?.busy)
+      approvedTimer = setTimeout(() => void refresh(), APPROVAL_CHECK);
+    else {
+      approved = null;
+      void actions.reconnect(next);
+    }
   }
 
   async function snapshot() {
@@ -310,6 +332,7 @@ export function createController(review: string, grant: string | null) {
     stream = null;
     clearInterval(heartbeat);
     clearTimeout(retry);
+    clearTimeout(approvedTimer);
     if (!snap.parked) set({ parked: true });
   }
 
@@ -1003,7 +1026,7 @@ export function createController(review: string, grant: string | null) {
       viewing = revision;
       return chain.then(refresh);
     },
-    async decide(command: Record<string, unknown>) {
+    async decide(command: Record<string, unknown>, notifyBinding?: string) {
       const state = snap.state;
       if (!session || !state) return;
       try {
@@ -1019,6 +1042,13 @@ export function createController(review: string, grant: string | null) {
       } catch (error) {
         set({ notice: error instanceof Error ? error.message : 'The decision was not saved.' });
       }
+      if (command.kind === 'accept' && notifyBinding)
+        approved = {
+          question: String(command.question),
+          revision: state.revision,
+          epoch: state.epoch,
+          binding: notifyBinding,
+        };
       await refresh();
     },
     async history() {
