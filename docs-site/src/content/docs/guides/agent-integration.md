@@ -36,6 +36,8 @@ npx -y proofsheet-cli setup pickup --detect --json
 
 In clients without a registered wake adapter (such as standalone desktop apps or IDEs), `--detect` returns `status: "none"` and Proofsheet stays cleanly on bounded `poll` and the copyable resume message.
 
+A review links to a chat only when its files are in that chat's project or its own scratch folder. For Antigravity chats in Orca, that includes the chat's own Antigravity files. If the current chat can't be linked, `open --json` returns `pickupSkipped` with the reason. A review linked earlier keeps its original chat. The Outbox always shows the linked chat, or says that none is linked.
+
 ### Supported third-party pickup integrations
 
 Every pickup integration is configured locally in owner-only `0600` `~/.proofsheet/pickup.json`, sends only the fixed resume prompt (`Resume Proofsheet review <id> on this host and check outstanding feedback.`), never interrupts a running turn, and can be opted out per batch directly in the Outbox checkbox:

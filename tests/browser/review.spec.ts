@@ -791,6 +791,7 @@ if (args[0] === 'agent' && args[1] === 'show') {
     await expect(toggle).toBeVisible();
     await expect(toggle).toBeChecked();
     await expect(page.locator('.ob-notify')).toContainText('Harbor review thread');
+    await expect(page.locator('.ob-unlinked')).toHaveCount(0);
 
     // A new binding issued during Send needs fresh confirmation even for the same label.
     let requests = 0;
@@ -818,6 +819,24 @@ if (args[0] === 'agent' && args[1] === 'show') {
     await expect(page.locator('#outbox [data-batch]')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
     expect(requests).toBe(0);
+
+    // Without a link, the page says so before the next Send.
+    await host.invoke('unbind', { review });
+    await page.reload();
+    if (!(await page.locator('#obMsg').isVisible())) await page.locator('#outboxBtn').click();
+    await expect(page.locator('.ob-unlinked')).toContainText('No chat is linked to this review.');
+    await expect(page.locator('.ob-notify')).toHaveCount(0);
+    await host.invoke('open', {
+      path: file,
+      workspace: work,
+      watch: false,
+      grant: false,
+      bindSource: 'orca',
+      caller: { orca: { conversationId: 'sess-demo' }, workspace: work },
+    });
+    await page.reload();
+    if (!(await page.locator('#obMsg').isVisible())) await page.locator('#outboxBtn').click();
+    await expect(page.locator('.ob-notify')).toBeVisible();
 
     const { lease } = await host.invoke('claim', { review, owner: 'listener' });
     await expect(page.locator('#activityPill')).toContainText(/Agent working/i);

@@ -692,6 +692,11 @@ export function Outbox({
               </span>
             </label>
           )}
+          {!boundTarget && !readOnly && (
+            <p className="ob-unlinked">
+              No chat is linked to this review. If the agent isn’t listening, ask it to resume after you send.
+            </p>
+          )}
           <div className="o-s">
             <p id="obSum">{summary}</p>
             <button

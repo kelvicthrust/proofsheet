@@ -766,6 +766,11 @@ body.rail-collapsed #moreMenu {
   color: var(--ink-2);
   cursor: pointer;
 }
+.ob-unlinked {
+  margin: 8px 0 0;
+  font: 500 12.5px/1.4 var(--sans);
+  color: var(--ink-2);
+}
 .ob-notify input {
   margin-top: 2px;
   width: 14px;

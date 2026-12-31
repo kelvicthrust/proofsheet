@@ -434,6 +434,64 @@ test('scratch-dir workspace containment allows verified scratch packets and reje
   assert.throws(() => pickup.bind(outsideReview, outsideProof), { status: 403 });
 });
 
+test('an Antigravity folder links only to the Orca chat whose verified ID names it', async (t) => {
+  const { mkdirSync, realpathSync, symlinkSync } = await import('node:fs');
+  const { detectCallerFromEnv } = await import('../packages/host/src/pickup/config.ts');
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'proofsheet-agy-ws-')));
+  const db = new Database(join(root, 'history.sqlite'), () => Date.UTC(2026, 11, 22));
+  t.after(() => {
+    db.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const folder = (id: string) => createHash('sha256').update(id).digest('hex').slice(0, 32);
+  const repo = join(root, 'repo');
+  const session = (id: string) => join(root, 'agy-sessions', folder(id));
+  const scratch = (id: string) => join(root, 'chat-scratch', folder(id));
+  const linked = 'chat-linked';
+  for (const id of ['chat-a', 'chat-b', linked]) mkdirSync(scratch(id), { recursive: true });
+  for (const id of ['chat-a', 'chat-b']) mkdirSync(join(session(id), 'brain', 'c1'), { recursive: true });
+  mkdirSync(repo);
+  mkdirSync(session(linked), { recursive: true });
+  symlinkSync(join(session('chat-b'), 'brain'), join(session(linked), 'brain'));
+
+  const digest = createHash('sha256')
+    .update(canonical({ packet, blobs: {} }))
+    .digest('hex');
+  const review = (workspace: string) =>
+    publish(db, { workspace, path: join(workspace, 'p.json'), packet, blobs: {}, digest }).review;
+  const own = review(join(session('chat-a'), 'brain', 'c1', 'scratch'));
+  const sessionRoot = review(session('chat-a'));
+  const other = review(join(session('chat-b'), 'brain', 'c1', 'scratch'));
+
+  const orca = fake('structured');
+  orca.seen = { workspaceId: repo };
+  const paseo = fake('structured');
+  paseo.seen = { workspaceId: repo };
+  const pickup = new Pickup(db, { hostId: 'mini', orca: orca.transport, paseo: paseo.transport });
+  const caller = (id: string, cwd = repo, scratchDir = scratch(id)) =>
+    detectCallerFromEnv({ ORCA_AGENT_SESSION_ID: id, ORCA_CHAT_SCRATCH_DIR: scratchDir }, undefined, cwd);
+  const link = async (id: string, from: ReturnType<typeof caller>) =>
+    pickup.bind(id, await pickup.prove(id, from));
+  const denied = { status: 403, code: 'workspace' };
+
+  // Another chat's folder, and the session root that holds sign-in files.
+  await assert.rejects(link(other, caller('chat-a')), denied);
+  await assert.rejects(link(sessionRoot, caller('chat-a')), denied);
+  // Naming another chat's scratch folder does not lend its Antigravity folder.
+  await assert.rejects(link(other, caller('chat-a', repo, scratch('chat-b'))), denied);
+  // A symlinked folder, a different project, and a provider without this naming rule.
+  await assert.rejects(link(other, caller(linked)), denied);
+  await assert.rejects(link(own, caller('chat-a', root)), denied);
+  const agentDir = caller('chat-a').agentDir!;
+  await assert.rejects(link(own, { paseo: { conversationId: 'chat-a' }, workspace: repo, agentDir }), denied);
+
+  assert.equal((await link(own, caller('chat-a'))).mode, 'orca');
+  // The chat may also run the CLI from inside its own folder.
+  const inside = join(session('chat-a'), 'brain', 'c1');
+  assert.equal((await link(review(inside), caller('chat-a', inside))).mode, 'orca');
+  assert.equal(orca.sent.length + paseo.sent.length, 0);
+});
+
 test('Orca terminal mailbox normalization and custom harness adapter work end-to-end', async (t) => {
   const { normalizeOrcaTerminalInspect, normalizeOrcaTerminalSend } =
     await import('../packages/host/src/pickup/exec.ts');
