@@ -67,3 +67,32 @@ export function sameOffer(a: Offer | null, b: Offer | null): boolean {
     a.method === b.method,
   );
 }
+
+export type ApprovalNotice = { question: string; revision: number; epoch: number; binding: string };
+
+/**
+ * What to do about telling the original chat that an approval is waiting. The owner confirmed this
+ * destination with the approval. A listener that is still live, or the host's rate limit, only delays it.
+ */
+export function approvalNotice(
+  state: Parameters<typeof pickupOffer>[0],
+  want: ApprovalNotice,
+): Offer | 'wait' | 'done' {
+  // The host orders outstanding items by delivery, even when it hides eligibility during a wait.
+  const item = state.openItems.at(-1);
+  const { binding, state: status, eligibleBatchId } = state.recontact;
+  if (
+    item?.kind !== 'approval' ||
+    item.question !== want.question ||
+    item.revision !== want.revision ||
+    item.status !== 'received' ||
+    state.closed !== 'open' ||
+    state.epoch !== want.epoch ||
+    binding !== want.binding ||
+    status !== 'idle' ||
+    (eligibleBatchId && eligibleBatchId !== item.batchId)
+  )
+    return 'done';
+  if (state.presence.listener !== 'absent' || state.recontact.retryAfter) return 'wait';
+  return pickupOffer(state) ?? 'done';
+}

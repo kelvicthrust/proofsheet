@@ -1875,6 +1875,41 @@
           }
         ]
       },
+      "ApprovalItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "kind": {
+            "const": "approval"
+          },
+          "question": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "digest": {
+            "$ref": "#/components/schemas/Digest"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "question",
+          "scope",
+          "revision",
+          "digest"
+        ],
+        "description": "Written by the host when the owner accepts a scope. No submission can contain it."
+      },
       "OpenItem": {
         "oneOf": [
           {
@@ -1909,7 +1944,8 @@
                 "enum": [
                   "answer",
                   "clarify",
-                  "defer"
+                  "defer",
+                  "approval"
                 ]
               },
               "question": {
@@ -2191,7 +2227,14 @@
                   "items": {
                     "type": "array",
                     "items": {
-                      "$ref": "batch.schema.json#/$defs/item"
+                      "oneOf": [
+                        {
+                          "$ref": "batch.schema.json#/$defs/item"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ApprovalItem"
+                        }
+                      ]
                     },
                     "minItems": 1,
                     "maxItems": 256

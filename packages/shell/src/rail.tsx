@@ -1,8 +1,8 @@
 // Questions and Your notes, plus the one editor they share.
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { Question, State } from '../../contracts/src/index.ts';
 import type { Controller, Snapshot } from './controller.ts';
-import { blockers, isWaiting, questionKey, waitingText } from './approvals.ts';
+import { blockers, isWaiting, questionKey, waitingText, withAgent } from './approvals.ts';
 import { buildItem, statusOf, type Draft } from './drafts.ts';
 import { Attachments, imageTarget } from './files.tsx';
 
@@ -26,14 +26,16 @@ function answerText(value: unknown, q?: Question): string {
   );
 }
 export const itemSummary = (item: unknown, q?: Question) => {
-  const i = item as { kind: string; answer?: unknown; note?: string; files?: string[] };
+  const i = item as { kind: string; answer?: unknown; note?: string; files?: string[]; revision?: number };
   return i.answer
     ? answerText(i.answer, q)
     : i.kind === 'clarify'
       ? 'Asks to clarify'
       : i.kind === 'defer'
         ? 'Deferred'
-        : (i.note ?? imageCount(i.files?.length));
+        : i.kind === 'approval'
+          ? `Approved revision ${i.revision}`
+          : (i.note ?? imageCount(i.files?.length));
 };
 export const imageCount = (n = 0) => (n ? `${n} ${n === 1 ? 'image' : 'images'}` : '');
 
@@ -65,6 +67,8 @@ export function Editor({
   question,
   autoFocus,
   onQueued,
+  action,
+  confirm,
 }: {
   controller: Controller;
   snap: Snapshot;
@@ -72,6 +76,9 @@ export function Editor({
   question?: Question;
   autoFocus?: boolean;
   onQueued?: () => void;
+  /** Another action beside Queue, and the confirmation that replaces both while it is open. */
+  action?: ReactNode;
+  confirm?: ReactNode;
 }) {
   const id = useId();
   const [error, setError] = useState('');
@@ -129,7 +136,7 @@ export function Editor({
           ? 'The question changed on the host. Check and update'
           : status === 'draft'
             ? 'Draft, not queued'
-            : question
+            : question && question.kind !== 'approval'
               ? 'Not answered'
               : '';
   const toggle = (value: string, on: boolean) =>
@@ -277,96 +284,151 @@ export function Editor({
           {error}
         </p>
       )}
-      <div className="ft">
-        <p role="status" className={status === 'edited' || status === 'stale' ? 'warn' : undefined}>
-          {saving ? 'Saving on this device…' : words}
-        </p>
-        {status === 'edited' && !readOnly && (
+      {confirm ?? (
+        <div className="ft">
+          <p role="status" className={status === 'edited' || status === 'stale' ? 'warn' : undefined}>
+            {saving ? 'Saving on this device…' : words}
+          </p>
+          {status === 'edited' && !readOnly && (
+            <button
+              type="button"
+              disabled={saving || reading}
+              className="btn q2"
+              onClick={() => controller.actions.revert(draft)}
+            >
+              Revert
+            </button>
+          )}
+          {draft.key.startsWith('n:') && status !== 'edited' && !readOnly && (
+            <button
+              type="button"
+              disabled={saving || sending || Boolean(snap.conflicts[draft.key])}
+              className="btn q2"
+              onClick={() => {
+                controller.actions.discard(draft);
+                onQueued?.();
+              }}
+            >
+              Discard
+            </button>
+          )}
           <button
             type="button"
-            disabled={saving || reading}
-            className="btn q2"
-            onClick={() => controller.actions.revert(draft)}
+            className={action ? 'btn alt' : 'btn'}
+            data-action="queue"
+            disabled={!canQueue}
+            onClick={doQueue}
           >
-            Revert
+            {label}
           </button>
-        )}
-        {draft.key.startsWith('n:') && status !== 'edited' && !readOnly && (
-          <button
-            type="button"
-            disabled={saving || sending || Boolean(snap.conflicts[draft.key])}
-            className="btn q2"
-            onClick={() => {
-              controller.actions.discard(draft);
-              onQueued?.();
-            }}
-          >
-            Discard
-          </button>
-        )}
-        <button type="button" className="btn" data-action="queue" disabled={!canQueue} onClick={doQueue}>
-          {label}
-        </button>
-      </div>
+          {action}
+        </div>
+      )}
     </div>
   );
 }
 
+/** The approval card's editor, with Approve beside Queue comment. */
 function Approval({
   controller,
   snap,
+  draft,
   question,
+  onQueued,
 }: {
   controller: Controller;
   snap: Snapshot;
+  draft: Draft;
   question: Extract<Question, { kind: 'approval' }>;
+  onQueued: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
   const state = snap.state!;
+  // A confirmation covers only the version it was opened on.
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const editor = { controller, snap, draft, question, onQueued };
   const accepted = state.approvals.find((a) => a.scope === question.scope && a.revision === state.revision);
+  if (accepted || state.closed !== 'open' || state.revision !== state.head)
+    return (
+      <>
+        <p className="stat">{accepted ? `Approved for revision ${accepted.revision}.` : 'Not approved.'}</p>
+        <Editor {...editor} />
+      </>
+    );
   const documents = state.packet.documents.filter((d) => question.covers.includes(d.id));
-  const { missing, held, scopeDirty } = blockers(question, { ...snap, state });
+  const view = { ...snap, state };
+  const { missing, held, scopeDirty } = blockers(question, view);
   const dirty = Boolean(snap.pending) || snap.preparing || scopeDirty;
-  const blocked = missing.length > 0 || held.length > 0 || dirty || !snap.online;
-  if (accepted) return <p className="stat">Approved for revision {accepted.revision}.</p>;
-  if (state.closed !== 'open' || state.revision !== state.head) return <p className="stat">Not approved.</p>;
+  const waiting = withAgent(view);
+  const blocked = missing.length > 0 || held.length > 0 || dirty || waiting || !snap.online;
+  const { mode, binding, targetLabel, delivery } = state.recontact;
+  const chat = mode !== 'copy' && binding ? targetLabel?.trim() : undefined;
   return (
-    <div className="approval">
+    <>
       <p className="stat">
         Covers {documents.map((d) => d.title).join(', ')} at revision {state.revision}{' '}
         <code>{state.digest.slice(0, 12)}</code>.
       </p>
       {missing.length > 0 && <p className="warn-line">Still needs: {missing.join(', ')}</p>}
       {held.length > 0 && <p className="warn-line">Request still open: {held.join(', ')}</p>}
-      {dirty && <p className="warn-line">Send or remove unsent decisions first.</p>}
-      {confirming && !blocked ? (
-        <div className="ft">
-          <p>Approve this exact revision?</p>
-          <button type="button" className="btn q2" onClick={() => setConfirming(false)}>
-            Cancel
-          </button>
+      {dirty && <p className="warn-line">Send or remove your unsent answers and comments first.</p>}
+      {waiting && !dirty && <p className="warn-line">The agent is still working through what you sent.</p>}
+      <Editor
+        {...editor}
+        action={
           <button
             type="button"
             className="btn"
-            onClick={() => {
-              setConfirming(false);
-              void controller.actions.decide({
-                kind: 'accept',
-                version: state.version,
-                scope: question.scope,
-                question: question.id,
-              });
-            }}
+            disabled={blocked}
+            onClick={() => setConfirming(state.version)}
           >
-            Confirm approval
+            Approve…
           </button>
-        </div>
-      ) : (
-        <button type="button" className="btn" disabled={blocked} onClick={() => setConfirming(true)}>
-          Approve…
-        </button>
-      )}
-    </div>
+        }
+        confirm={
+          confirming === state.version && !blocked ? (
+            <div className="approve-confirm" role="group" aria-label="Confirm approval">
+              <p>
+                Approve revision {state.revision}?{' '}
+                {chat ? (
+                  <>
+                    This also tells “<bdi>{chat}</bdi>”
+                    {delivery === 'nextTurn'
+                      ? ' on its next turn.'
+                      : ' if the agent isn’t listening, which may use model credit.'}
+                  </>
+                ) : (
+                  'A listening agent picks this up. Otherwise, ask it to resume this review.'
+                )}
+              </p>
+              <div className="ft">
+                <p />
+                <button type="button" className="btn q2" onClick={() => setConfirming(null)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setConfirming(null);
+                    void controller.actions.decide(
+                      {
+                        kind: 'accept',
+                        version: state.version,
+                        scope: question.scope,
+                        question: question.id,
+                      },
+                      chat ? binding : undefined,
+                    );
+                  }}
+                >
+                  Confirm approval
+                </button>
+              </div>
+            </div>
+          ) : undefined
+        }
+      />
+    </>
   );
 }
 
@@ -522,6 +584,12 @@ export function QuestionsPane({
                         : status === 'queued'
                           ? 'Queued'
                           : 'Queued, then changed';
+                  const editor = {
+                    controller,
+                    snap,
+                    draft,
+                    onQueued: group !== 'settled' ? () => nextAfterQueue(q.id) : () => setActive(null),
+                  };
                   return (
                     <li className={`q${on ? ' on' : ''}`} data-question={q.id} key={q.id}>
                       <button
@@ -580,19 +648,11 @@ export function QuestionsPane({
                               )}
                             </>
                           )}
-                          {q.kind === 'approval' && (
-                            <Approval key={state.version} controller={controller} snap={snap} question={q} />
+                          {q.kind === 'approval' ? (
+                            <Approval key={draft.key} {...editor} question={q} />
+                          ) : (
+                            <Editor key={draft.key} {...editor} question={q} />
                           )}
-                          <Editor
-                            key={draft.key}
-                            controller={controller}
-                            snap={snap}
-                            draft={draft}
-                            question={q}
-                            onQueued={
-                              group !== 'settled' ? () => nextAfterQueue(q.id) : () => setActive(null)
-                            }
-                          />
                         </div>
                       )}
                     </li>

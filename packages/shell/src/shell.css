@@ -392,8 +392,14 @@
   border-radius: 8px;
   background: var(--ask-w);
 }
-.approval {
+.btn.alt:disabled {
+  border-color: var(--rule);
+  color: #5a6478;
+}
+.approve-confirm {
   margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.45;
 }
 .approval-next {
   padding: 10px 4px;

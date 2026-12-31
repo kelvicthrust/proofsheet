@@ -86,7 +86,10 @@ async function local(op: string, a: any) {
         ...page,
         items: page.items.map((item) => ({
           ...item,
-          files: item.body.files?.map((hash) => ({ digest: hash, path: objectPath(root, hash) })),
+          files: ('files' in item.body ? item.body.files : undefined)?.map((hash) => ({
+            digest: hash,
+            path: objectPath(root, hash),
+          })),
         })),
       };
     }

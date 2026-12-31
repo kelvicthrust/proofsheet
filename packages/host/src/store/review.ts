@@ -7,6 +7,7 @@ import {
   validateBatch,
   validateDecision,
   type Packet,
+  type ApprovalItem,
   type Batch,
   type Receipt,
   type Decision,
@@ -222,6 +223,74 @@ function checkItems(
   return answers.size > 0;
 }
 
+// The host adds approvals itself. The submission schema has no such item, so feedback cannot carry one.
+type Stored = Omit<Batch, 'items'> & { items: (Batch['items'][number] | ApprovalItem)[] };
+
+/** Save a batch and its items as outstanding work. The caller writes the matching event next. */
+function store(db: Database, h: Head, batch: Stored, requestHash = hash(batch)): Receipt {
+  const { review } = h;
+  const { batchId, epoch, revision, items, end } = batch;
+  const result: Receipt = {
+    review,
+    batchId,
+    epoch,
+    revision,
+    requestHash,
+    sequence: h.cursor + 1,
+    storedAt: iso(db.at),
+    items: items.map((i) => i.id),
+    ended: end,
+  };
+  db.run(
+    'INSERT INTO batches VALUES(?,?,?,?,?,?,?)',
+    review,
+    batchId,
+    epoch,
+    revision,
+    requestHash,
+    canonical(batch),
+    canonical(result),
+  );
+  let delivery = db.one<{ last: number }>(
+    'SELECT COALESCE(MAX(delivery),0) AS last FROM items WHERE review=?',
+    review,
+  )!.last;
+  for (const [ordinal, item] of items.entries())
+    db.run(
+      `INSERT INTO items(review,id,batchId,ordinal,delivery,kind,question,payload,follows)
+      VALUES(?,?,?,?,?,?,?,?,?)`,
+      review,
+      item.id,
+      batchId,
+      ordinal,
+      ++delivery,
+      item.kind,
+      'question' in item ? (item.question ?? null) : null,
+      canonical(item),
+      'follows' in item ? (item.follows ?? null) : null,
+    );
+  return result;
+}
+
+/** An approval is work for the agent too, so it is delivered like any other feedback. */
+function deliverApproval(db: Database, h: Head, cmd: Extract<Decision, { kind: 'accept' }>) {
+  const { review, epoch, head: revision, digest } = h;
+  const batch: Stored = {
+    schemaVersion: 1,
+    review,
+    epoch,
+    revision,
+    digest,
+    batchId: randomUUID(),
+    end: false,
+    items: [
+      { id: randomUUID(), kind: 'approval', question: cmd.question, scope: cmd.scope, revision, digest },
+    ],
+  };
+  const receipt = store(db, h, batch);
+  db.event(h, batch.batchId, { kind: 'batch', body: { receipt, items: batch.items } });
+}
+
 export function submit(
   db: Database,
   review: string,
@@ -233,7 +302,7 @@ export function submit(
   if (batch.review !== review) fail(403, 'scope', 'The submission must match the authorized review.');
   const requestHash = hash(batch);
   return db.write(review, (h) => {
-    const { batchId, epoch, revision, items, end } = batch;
+    const { batchId, revision, items, end } = batch;
     const prior = receipt(db, review, batchId);
     if (prior) {
       if (prior.requestHash !== requestHash)
@@ -244,45 +313,8 @@ export function submit(
     const { packet } = db.snapshot(review, h.head);
     const answered = checkItems(db, h, packet, batch, tools, files);
     const before = blockingItems(db, h, packet);
-    const result: Receipt = {
-      review,
-      batchId,
-      epoch,
-      revision,
-      requestHash,
-      sequence: h.cursor + 1,
-      storedAt: iso(db.at),
-      items: items.map((i) => i.id),
-      ended: end,
-    };
-    db.run(
-      'INSERT INTO batches VALUES(?,?,?,?,?,?,?)',
-      review,
-      batchId,
-      epoch,
-      revision,
-      requestHash,
-      canonical(batch),
-      canonical(result),
-    );
-    let delivery = db.one<{ last: number }>(
-      'SELECT COALESCE(MAX(delivery),0) AS last FROM items WHERE review=?',
-      review,
-    )!.last;
-    for (const [ordinal, item] of items.entries()) {
-      db.run(
-        `INSERT INTO items(review,id,batchId,ordinal,delivery,kind,question,payload,follows)
-        VALUES(?,?,?,?,?,?,?,?,?)`,
-        review,
-        item.id,
-        batchId,
-        ordinal,
-        ++delivery,
-        item.kind,
-        'question' in item ? (item.question ?? null) : null,
-        canonical(item),
-        item.follows ?? null,
-      );
+    const result = store(db, h, batch, requestHash);
+    for (const item of items) {
       if (item.kind === 'answer')
         db.run(
           `UPDATE questions SET state='answered',version=version+1,answerItem=?,carriedFrom=NULL
@@ -370,6 +402,7 @@ export function decide(
         kind: 'decision',
         body: { command: cmd, version: h.version },
       });
+      if (cmd.kind === 'accept') deliverApproval(db, h, cmd);
       return cmd.kind === 'end' ? closeReview(db, h, 'owner') : result;
     });
   });

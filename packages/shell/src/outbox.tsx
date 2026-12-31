@@ -151,7 +151,7 @@ function History({
                       {'question' in item && item.question ? `${item.question} · ` : ''}
                       {itemSummary(item)}
                     </p>
-                    {item.files?.map((digest, i) => (
+                    {('files' in item ? item.files : undefined)?.map((digest, i) => (
                       <Thumb
                         key={digest}
                         controller={controller}

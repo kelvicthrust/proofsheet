@@ -386,6 +386,21 @@ test('M5 multi-document workflow, revision acceptance, offline export, and backu
     }),
   });
   assert.equal(approveRes.status, 200);
+  // The approval reaches the agent through the CLI and is accounted for like other feedback.
+  const approved = cli(['resume', '--json', '--review', review, '--claim'], env, work).result;
+  assert.equal(approved.items.length, 1);
+  assert.equal(approved.items[0].body.kind, 'approval');
+  assert.equal(approved.items[0].body.digest, state2.digest);
+  cli(['ack', '--json', '--handle', approved.handle, '--item', `${approved.items[0].id}:1`], env, work);
+  writeFileSync(
+    replyFile,
+    JSON.stringify({
+      text: 'Approval received.',
+      items: [{ id: approved.items[0].id, version: 2, outcome: 'answered' }],
+    }),
+  );
+  cli(['reply', '--json', '--handle', approved.handle, '--input', replyFile], env, work);
+  cli(['release', '--json', '--handle', approved.handle], env, work);
   cli(['end', '--json', '--review', review, '--epoch', '1', '--head', '2'], env, work);
 
   // 3. Rollback rehearsal: backup -> remove review -> stop -> restore --rotate-identity -> boot restored service!
