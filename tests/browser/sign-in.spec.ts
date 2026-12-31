@@ -16,7 +16,7 @@ async function setup() {
   const open = async (name: string) => {
     const path = join(root, `${name}.json`);
     writeFileSync(path, JSON.stringify(packet));
-    const { url } = await host.invoke('open', { path, workspace: root, watch: false });
+    const { url } = await host.invoke('open', { path, workspace: root, watch: false, fresh: true });
     return { url: url as string, address: (url as string).split('#')[0] };
   };
   const close = async () => {

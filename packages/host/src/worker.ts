@@ -1,5 +1,6 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { join } from 'node:path';
+import { checkPublication } from './store/review.ts';
 import { Store } from './store.ts';
 import { fail, validateReconnect } from '../../contracts/src/index.ts';
 import { isId } from './store/database.ts';
@@ -43,6 +44,10 @@ async function local(op: string, a: any) {
   if (op === 'backup') return backupState(db, root, String(a.out ?? ''));
   if (op === 'idle')
     return db.transaction(false, () => !db.one("SELECT review FROM reviews WHERE closed='open' LIMIT 1"));
+  if (op === 'checkPublication') {
+    db.transaction(false, () => checkPublication(db, a));
+    return;
+  }
   if (op === 'open') {
     // Removal can reclaim a shared object between async staging and this writer turn.
     for (const digest of Object.values(a.blobs as Record<string, string>)) checkObject(root, digest);
@@ -63,8 +68,15 @@ async function local(op: string, a: any) {
       );
     case 'bindSource': {
       const proof = await pickup.prove(r, a.caller ?? {}, a.only ?? 'auto');
-      return pickup.bind(r, proof);
+      // The adapter may have been inspecting a caller while another move committed.
+      const current = db.read(r, () =>
+        db.one('SELECT 1 FROM reviews WHERE review=? AND workspace=? AND path=?', r, a.workspace, a.path),
+      );
+      if (!current) fail(409, 'source', 'The review moved again before this chat could be linked.');
+      return pickup.bind(r, proof, a.move === true);
     }
+    case 'contact':
+      return pickup.view(r);
     case 'unbind':
       pickup.unbind(r);
       return { unbound: true };

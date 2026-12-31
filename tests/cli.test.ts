@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, realpath, rm, stat, symlink } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
@@ -412,6 +412,23 @@ test('open returns the sign-in link and revise withholds it', async (t) => {
   assert.match(String(log[0]?.args.path), /my plan\.html$/);
   const revised = await cli('revise', '--base', '1', '--json', '--', source);
   assert.equal(revised.body.result.url, 'http://127.0.0.1:1/r/r1');
+
+  await cli('revise', '--review', 'r1', '--base', '1', '--json', '--', 'new folder/plan.json');
+  assert.deepEqual([log.at(-1)?.args.review, log.at(-1)?.args.base], ['r1', 1]);
+  await cli('open', '--new', '--json', '--', source);
+  assert.equal(log.at(-1)?.args.fresh, true);
+  const calls = log.length;
+  for (const wrong of [
+    ['revise', '--review', 'r1'],
+    ['revise', '--review', 'r1', '--base', '1', '--reopen'],
+    ['revise', '--base', '1', '--new'],
+    ['open', '--review', 'r1'],
+    ['open', '--new', '--base', '1'],
+    ['open', '--new', '--reopen'],
+    ['open', '--new', '--handle', 'held'],
+  ])
+    assert.equal((await cli(...wrong, '--json', '--', source)).status, 2);
+  assert.equal(log.length, calls);
 });
 
 test('the service never writes its capability to command output', async (t) => {
@@ -577,6 +594,7 @@ test('auto-restart upgrades an idle stale host while preserving active listeners
     const capability = randomBytes(32).toString('base64url');
     const sock = socketPath(options.root);
     await rm(sock, { force: true });
+    let publications = 0;
     let stops = 0;
     let closed = false;
     const server = createServer((socket) => {
@@ -606,6 +624,9 @@ test('auto-restart upgrades an idle stale host while preserving active listeners
             return;
           }
           result = options.reviews;
+        } else if (req.command === 'open') {
+          publications++;
+          result = { review: 'other', url: 'http://127.0.0.1:1/r/other' };
         } else if (req.command === 'stop') {
           stops += 1;
           stopping = true;
@@ -650,7 +671,7 @@ test('auto-restart upgrades an idle stale host while preserving active listeners
       });
       lock!.release();
     }
-    return { instance, close, stops: () => stops };
+    return { instance, close, stops: () => stops, publications: () => publications };
   }
 
   // Real host states, legacy presence, incomplete data and lost replies all prevent a stop.
@@ -668,6 +689,23 @@ test('auto-restart upgrades an idle stale host while preserving active listeners
     });
     const running = await ensureService(root, {}, { ...process.env, PROOFSHEET_NO_AUTO_RESTART: '0' });
     assert.equal(running.info.version, '0.1.0');
+    if (listener === 'busy') {
+      // This service ignores the review ID. It would update the review that owns the path.
+      await writeFile(join(root, 'other.json'), '{}');
+      const run = (...args: string[]) =>
+        main([...args, '--', 'other.json'], {
+          env: { PROOFSHEET_HOME: root },
+          cwd: root,
+          stdout: () => {},
+          stderr: () => {},
+          stdin: async () => '',
+        });
+      assert.notEqual(await run('revise', '--review', 'r1', '--base', '1'), 0);
+      assert.equal(fake.publications(), 0);
+      // Publishing by path still works while someone is listening there.
+      assert.equal(await run('open'), 0);
+      assert.equal(fake.publications(), 1);
+    }
     assert.equal(fake.stops(), 0);
   }
 
