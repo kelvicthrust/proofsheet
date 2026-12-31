@@ -165,7 +165,8 @@ export class Pickup {
   }
 
   // An existing binding is retained. Only the same conversation can re-register after unbind.
-  bind(review: string, proof: SourceProof): Recontact {
+  /** `move` hands a linked review to the chat that now publishes it. Otherwise a working link stays. */
+  bind(review: string, proof: SourceProof, move = false): Recontact {
     const proven = this.#proofs.get(proof);
     if (!proven || proof.review !== review) fail(403, 'proof', 'Verify the source on this host again.');
     this.#proofs.delete(proof);
@@ -184,7 +185,10 @@ export class Pickup {
           'The review files or the current folder are outside this chat’s project and its own folders.',
         );
       const prior = this.#binding(h);
-      if (prior && (prior.enabled || !sameIdentity(prior, source))) return;
+      if (prior?.enabled) {
+        if (!move || (sameSource(prior, source) && prior.capabilityHash === capabilityHash)) return;
+        this.#cancelTickets(review);
+      } else if (prior && (move || !sameIdentity(prior, source))) return;
       this.#db.run(
         `INSERT OR REPLACE INTO pickupBindings VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)`,
         review,

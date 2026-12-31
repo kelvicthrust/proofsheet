@@ -40,7 +40,7 @@ test('real HTTP, origin + scope denial, lost receipt, restart, claim, acknowledg
   assert.equal((await post('batches', batch)).status, 403);
   headers['X-Proofsheet-Request'] = session.requestToken;
   await writeFile(join(dir, 'other.json'), JSON.stringify(packet));
-  const other = await host.invoke('open', { workspace: dir, path: join(dir, 'other.json') });
+  const other = await host.invoke('open', { workspace: dir, path: join(dir, 'other.json'), fresh: true });
   assert.equal((await fetch(endpoint('state', other.review), { headers })).status, 401);
   assert.equal((await post('batches', { ...batch, digest: 'c'.repeat(64) })).status, 409);
   const sent = await post('batches', batch);

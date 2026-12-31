@@ -113,7 +113,7 @@ function fixture(t: TestContext) {
 test('origin, review, replacement and exact deadlines fence links and sessions', (t) => {
   const { store: s, review: r, advance, file } = fixture(t);
   assert.equal(statSync(file).mode & 0o777, 0o600);
-  const other = s.open({ ...source(), workspace: '/other', path: '/other/- 明.json' }).review;
+  const other = s.open({ ...source(), workspace: '/other', path: '/other/- 明.json', fresh: true }).review;
   const first = s.issue(r, origin);
   advance(1_800_000);
   assert.throws(() => s.exchange(r, origin, first), { status: 401 });
@@ -370,7 +370,7 @@ test('feedback cannot carry an approval, and a refused approval delivers nothing
 
 test('delivery cursor splits one batch, excludes other reviews and skips completed pages', (t) => {
   const { store: s, review: r, batch } = fixture(t);
-  const other = s.open({ ...source(), path: '/work/other.json' }).review;
+  const other = s.open({ ...source(), path: '/work/other.json', fresh: true }).review;
   s.submit(other, { ...batch, review: other });
   assert.throws(() => s.receipt(r, 'B'), { status: 404 });
   assert.throws(() => s.submit(r, { ...batch, review: other }), { status: 403 });

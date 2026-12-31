@@ -5,6 +5,7 @@ import { realpath, stat, readFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
+  compareSemver,
   ensureService,
   exchange,
   findService,
@@ -52,9 +53,9 @@ Publish
   share    [--public|--private|--password-file F] [--site ID (--credential H|--update-key-file F)]
            [--rotate-password] [--unpublish] [--confirm HASH] -- SOURCE
   validate [--workspace DIR] -- SOURCE     check a source without starting the service
-  open     [--workspace DIR] [--reopen] [--base N] [--watch|--no-watch]
+  open     [--workspace DIR] [--new] [--reopen] [--base N] [--watch|--no-watch]
            [--bind-source auto|orca|paseo|terminal|NAME|custom:NAME] [--handle H] -- SOURCE
-  revise   --base N [--link] [open flags] -- SOURCE
+  revise   --base N [--review ID] [--link] [open flags] -- SOURCE
   reopen   [--workspace DIR] -- SOURCE     reopen an ended review (owner-authorized)
   link     --review ID                     issue a fresh sign-in link
 
@@ -82,6 +83,8 @@ Manage
   server   [--port N]                      run the service in the foreground
   stop
 
+revise --review ID updates that review from SOURCE, even in a new folder.
+open stops when an open review has the same project and key. --new starts another.
 --review ID may be replaced by -- SOURCE [--workspace DIR] where a review is located.
 --port N applies when a command starts the service. --json prints one typed result.
 No browser is opened; open and link print the address.
@@ -134,6 +137,7 @@ const OPTIONS = {
   claim: { type: 'boolean' },
   renew: { type: 'boolean' },
   reopen: { type: 'boolean' },
+  new: { type: 'boolean' },
   link: { type: 'boolean' },
   watch: { type: 'boolean' },
   'no-watch': { type: 'boolean' },
@@ -183,8 +187,8 @@ const COMMANDS: Record<string, Flag[]> = {
     'confirm',
   ],
   validate: ['workspace'],
-  open: OPEN,
-  revise: [...OPEN, 'link'],
+  open: [...OPEN, 'new'],
+  revise: [...OPEN, 'review', 'link'],
   reopen: OPEN,
   list: [],
   status: [...LOCATOR, 'renew', 'handle'],
@@ -656,6 +660,10 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
     case 'reopen': {
       const base = integer(values.base, '--base', 1);
       if (command === 'revise' && base === undefined) throw usage('revise requires --base N');
+      if (values.review !== undefined && values.reopen)
+        throw usage('An ended review reopens from its own source. Use reopen -- SOURCE');
+      if (values.new && (base !== undefined || values.reopen || values.handle !== undefined))
+        throw usage('--new starts a separate review, so it takes no --base, --reopen or --handle');
       if (values.watch && values['no-watch']) throw usage('Choose --watch or --no-watch');
       const bindSource = values['bind-source'];
       if (
@@ -667,6 +675,13 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
       const target = await locateSource(source as string, values.workspace, io.cwd);
       const lease = values.handle === undefined ? undefined : (await held()).lease;
       const call = await start();
+      // An older service ignores the review ID, so it could update whichever review owns this path.
+      if (values.review !== undefined && serviceVersion && compareSemver(serviceVersion, VERSION) === -1)
+        throw new CliError(
+          426,
+          'incompatible_service',
+          'The running Proofsheet service is older and cannot update a review by ID. Restart it once its listeners finish.',
+        );
       const { detectCallerFromEnv, hasCallerClaim, loadPickupConfig } =
         await import('../../host/src/pickup/config.ts');
       let pickupConfig: import('../../host/src/pickup/exec.ts').PickupConfig | undefined;
@@ -684,6 +699,8 @@ async function execute(argv: string[], io: Io, root: string): Promise<unknown> {
         ...target,
         ...(base === undefined ? {} : { base }),
         ...(isReopen ? { reopen: true } : {}),
+        ...(values.review === undefined ? {} : { review: values.review }),
+        ...(values.new ? { fresh: true } : {}),
         ...(lease === undefined ? {} : { lease }),
         ...(values.watch ? { watch: true } : {}),
         ...(values['no-watch'] ? { watch: false } : {}),

@@ -372,6 +372,28 @@ test('next turn: ticket survives restart and only its conversation can claim it'
   assert.throws(() => next.pickup(review, args), { status: 403 });
 });
 
+test('moving a review cancels its unclaimed terminal ticket', async (t) => {
+  const { db, review } = fixture(t);
+  const terminal = fake('terminal');
+  const pickup = new Pickup(db, { hostId: 'mini', nextTurn: terminal.transport });
+  const capability = randomBytes(32).toString('base64url');
+  const first = await bound(pickup, review, { terminal: { conversationId: 'term-1', capability } });
+  await pickup.request(review, confirm(pickup, review));
+  const args = { epoch: 1, binding: first.binding, capability, conversationId: 'term-1', generation: 'g1' };
+  assert.ok(pickup.pickup(review, args).ticket);
+  const proof = await pickup.prove(review, {
+    terminal: { conversationId: 'term-2', capability: randomBytes(32).toString('base64url') },
+  });
+  pickup.bind(review, proof, true);
+  assert.throws(() => pickup.pickup(review, { ...args, claim: 'old' }), { status: 403 });
+  assert.equal(
+    db.read(review, () =>
+      db.one<{ ticketState: string }>('SELECT ticketState FROM pickupAttempts WHERE review=?', review),
+    )?.ticketState,
+    'cancelled',
+  );
+});
+
 test('scratch-dir workspace containment allows verified scratch packets and rejects other worktrees', async (t) => {
   const { mkdirSync, realpathSync } = await import('node:fs');
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'proofsheet-scratch-ws-')));
@@ -400,6 +422,7 @@ test('scratch-dir workspace containment allows verified scratch packets and reje
   const outsideReview = publish(db, {
     workspace: outside,
     path: join(outside, 'p.json'),
+    fresh: true,
     packet,
     blobs: {},
     digest,
@@ -434,6 +457,53 @@ test('scratch-dir workspace containment allows verified scratch packets and reje
   assert.throws(() => pickup.bind(outsideReview, outsideProof), { status: 403 });
 });
 
+test('a review that moves takes its chat link along only when the new chat passes the same checks', async (t) => {
+  const f = fixture(t);
+  const orca = fake();
+  const pickup = new Pickup(f.db, { hostId: 'mini', orca: orca.transport });
+  const prove = (conversationId: string) =>
+    pickup.prove(f.review, { orca: { conversationId }, workspace: '/work' });
+  const first = await bound(pickup, f.review, { orca: { conversationId: 'chat-a' }, workspace: '/work' });
+  const label = pickup.view(f.review).targetLabel;
+
+  // Publishing again from the same place never changes who is told.
+  pickup.bind(f.review, await prove('chat-b'));
+  assert.equal(pickup.view(f.review).binding, first.binding);
+  // A chat from another project is refused, and the earlier link stays.
+  orca.seen = { workspaceId: '/elsewhere' };
+  const outside = await prove('chat-b');
+  assert.throws(() => pickup.bind(f.review, outside, true), { status: 403 });
+  assert.equal(pickup.view(f.review).binding, first.binding);
+  orca.seen = {};
+  // The same chat keeps its link, so an open page need not confirm it again.
+  pickup.bind(f.review, await prove('chat-a'), true);
+  assert.equal(pickup.view(f.review).binding, first.binding);
+
+  // The same conversation ID can now name a new generation.
+  orca.seen = { generation: 'g2' };
+  const refreshed = pickup.bind(f.review, await prove('chat-a'), true);
+  assert.notEqual(refreshed.binding, first.binding);
+  const stale = confirm(pickup, f.review);
+  orca.seen = { label: 'Second chat' };
+  const second = pickup.bind(f.review, await prove('chat-b'), true);
+  assert.notEqual(second.binding, first.binding);
+  assert.notEqual(pickup.view(f.review).targetLabel, label);
+  // A confirmation for the earlier chat reaches nobody.
+  await assert.rejects(
+    pickup.request(f.review, stale, () => {}),
+    { code: 'binding' },
+  );
+  assert.equal(orca.sent.length, 0);
+  await pickup.request(f.review, confirm(pickup, f.review), () => {});
+  assert.equal(orca.sent[0]!.conversationId, 'chat-b');
+  // A link the owner switched off does not come back through a move.
+  pickup.unbind(f.review);
+  pickup.bind(f.review, await prove('chat-b'), true);
+  assert.equal(pickup.view(f.review).mode, 'copy');
+  pickup.bind(f.review, await prove('chat-a'), true);
+  assert.equal(pickup.view(f.review).mode, 'copy');
+});
+
 test('an Antigravity folder links only to the Orca chat whose verified ID names it', async (t) => {
   const { mkdirSync, realpathSync, symlinkSync } = await import('node:fs');
   const { detectCallerFromEnv } = await import('../packages/host/src/pickup/config.ts');
@@ -458,7 +528,8 @@ test('an Antigravity folder links only to the Orca chat whose verified ID names 
     .update(canonical({ packet, blobs: {} }))
     .digest('hex');
   const review = (workspace: string) =>
-    publish(db, { workspace, path: join(workspace, 'p.json'), packet, blobs: {}, digest }).review;
+    publish(db, { workspace, path: join(workspace, 'p.json'), packet, blobs: {}, digest, fresh: true })
+      .review;
   const own = review(join(session('chat-a'), 'brain', 'c1', 'scratch'));
   const sessionRoot = review(session('chat-a'));
   const other = review(join(session('chat-b'), 'brain', 'c1', 'scratch'));

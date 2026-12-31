@@ -26,11 +26,114 @@ export type Publication = {
   base?: number;
   watch?: boolean;
   automatic?: boolean;
+  watchedReview?: string;
   reopen?: boolean;
   lease?: string;
+  /** Update this review from the given file, wherever its last revision came from. */
+  review?: string;
+  /** Start a separate review even when an open one has the same project and key. */
+  fresh?: boolean;
 };
 
-export function publish(db: Database, x: Publication) {
+/** Open reviews of the same plan at another path. Every plain HTML file has the key `legacy`, so those never match. */
+function samePlan(db: Database, packet: Packet) {
+  if (packet.key === 'legacy') return [];
+  return db.all<{ review: string; revision: number; path: string }>(
+    `SELECT r.review,r.head AS revision,r.path FROM reviews r
+    JOIN revisions v ON v.review=r.review AND v.revision=r.head
+    WHERE r.closed='open' AND r.key=? AND json_extract(v.packet,'$.project')=?
+    ORDER BY v.at DESC,r.createdAt DESC`,
+    packet.key,
+    packet.project,
+  );
+}
+
+function pointToExisting(db: Database, packet: Packet, code: 'missing' | 'duplicate') {
+  const [latest, ...others] = samePlan(db, packet);
+  if (!latest) {
+    if (code === 'missing') fail(409, 'missing', 'No matching review exists at this source.');
+    return;
+  }
+  const { review, revision } = latest;
+  const more = others.length
+    ? ` ${others.length} more open ${others.length === 1 ? 'review matches' : 'reviews match'}; see list.`
+    : '';
+  const update = `To update it from this file, run: proofsheet revise --review ${review} --base ${revision} -- SOURCE.`;
+  fail(
+    409,
+    code,
+    code === 'missing'
+      ? `No review exists at this source, but open review ${review} has the same project and key.${more} ${update}`
+      : `Open review ${review} already has this project and key.${more} ${update} For a separate review, add --new to open.`,
+    { review, revision, path: latest.path },
+  );
+}
+
+/** Find what a publication updates: the named review, or the one that owns this file. */
+function target(db: Database, x: Publication): string | undefined {
+  const here = db.one<{ review: string }>(
+    'SELECT review FROM reviews WHERE workspace=? AND path=?',
+    x.workspace,
+    x.path,
+  )?.review;
+  if (x.review === undefined) {
+    if (here && x.fresh)
+      fail(409, 'source', `This file already belongs to review ${here}. Copy it to open a separate review.`, {
+        review: here,
+      });
+    return here;
+  }
+  if (here && here !== x.review)
+    fail(409, 'source', `This file already belongs to review ${here}. Reviews are never merged.`, {
+      review: here,
+    });
+  if (x.base === undefined) fail(422, 'base', 'Name the revision you are updating.');
+  return x.review;
+}
+
+export type Published = Pick<Head, 'review' | 'digest' | 'epoch' | 'closed'> & {
+  revision: number;
+  /** The review now belongs to a different file. */
+  moved?: boolean;
+};
+
+// Run before staging asset bytes and repeat under the writer lock before committing.
+export function checkPublication(db: Database, x: Publication) {
+  const { workspace, path, digest, packet } = x;
+  const prior = target(db, x);
+  const review = prior ?? randomUUID();
+  const h = prior !== undefined ? db.head(review) : undefined;
+  const from = prior
+    ? db.one<{ workspace: string; path: string }>('SELECT workspace,path FROM reviews WHERE review=?', prior)!
+    : undefined;
+  const moved = Boolean(from && (from.workspace !== workspace || from.path !== path));
+  const changed = h?.digest !== digest;
+  if (
+    x.automatic &&
+    (x.watchedReview !== review ||
+      !h ||
+      h.closed !== 'open' ||
+      h.head !== x.base ||
+      !db.one('SELECT review FROM watched WHERE review=? AND enabled=1', review))
+  )
+    fail(409, 'stale_watch', 'Refresh cancelled.');
+  if (h) {
+    if (h.key !== packet.key) fail(409, 'key', 'Restore the original review key or choose a new source.');
+    if (h.closed === 'owner' && (x.review !== undefined || x.reopen !== true))
+      fail(410, 'closed', 'Owner ended this review. Obtain explicit permission to reopen.');
+    if (changed || moved || h.closed !== 'open' || x.review !== undefined) {
+      if ((changed || x.base !== undefined) && x.base !== h.head)
+        fail(409, 'base', 'Refresh the base revision.', { revision: h.head });
+      author(db, h, x.lease);
+    } else if (x.watch !== undefined && !x.automatic) author(db, h, x.lease);
+  } else {
+    if (x.base !== undefined || x.lease !== undefined || x.reopen) pointToExisting(db, packet, 'missing');
+    if (!x.fresh) pointToExisting(db, packet, 'duplicate');
+  }
+  return { review, h, changed, moved };
+}
+
+export function publish(db: Database, x: Publication): Published {
   const packet = validatePacket(x.packet);
   const { workspace, path, blobs, digest } = x;
   if (
@@ -39,35 +142,15 @@ export function publish(db: Database, x: Publication) {
     digest !== hash({ packet, blobs })
   )
     fail(422, 'digest', 'Capture all assets and recompute the packet digest.');
-  return db.transaction(true, () => {
-    const prior = db.one<{ review: string }>(
-      'SELECT review FROM reviews WHERE workspace=? AND path=?',
-      workspace,
-      path,
-    );
-    const review = prior?.review ?? randomUUID();
-    const h = prior ? db.head(review) : undefined;
-    const changed = h?.digest !== digest;
-    if (
-      x.automatic &&
-      (!h ||
-        h.closed !== 'open' ||
-        h.head !== x.base ||
-        !db.one('SELECT review FROM watched WHERE review=? AND enabled=1', review))
-    )
-      fail(409, 'stale_watch', 'Refresh cancelled.');
+  return db.transaction(true, (): Published => {
+    const { review, h, changed, moved } = checkPublication(db, x);
     if (h && x.watch !== undefined && !x.automatic) {
-      author(db, h, x.lease);
       db.run('INSERT OR REPLACE INTO watched VALUES(?,?)', review, Number(x.watch));
     }
     if (h) {
-      if (h.key !== packet.key) fail(409, 'key', 'Restore the original review key or choose a new source.');
-      if (h.closed === 'owner' && x.reopen !== true)
-        fail(410, 'closed', 'Owner ended this review. Obtain explicit permission to reopen.');
-      if (!changed && h.closed === 'open') return published(h);
-      if ((changed || x.base !== undefined) && x.base !== h.head)
-        fail(409, 'base', 'Refresh the base revision.', { revision: h.head });
-      author(db, h, x.lease);
+      // In the same transaction as the revision, so the two can never disagree.
+      if (moved) db.run('UPDATE reviews SET workspace=?,path=? WHERE review=?', workspace, path, review);
+      if (!changed && h.closed === 'open') return moved ? { ...published(h), moved } : published(h);
       const reopen = h.closed !== 'open';
       if (reopen) {
         revoke(db, review, true);
@@ -83,8 +166,6 @@ export function publish(db: Database, x: Publication) {
         h.epoch,
       );
     } else {
-      if (x.base !== undefined || x.lease !== undefined || x.reopen)
-        fail(409, 'missing', 'No matching review exists at this source.');
       db.run(
         'INSERT INTO reviews(review,workspace,path,key,createdAt) VALUES(?,?,?,?,?)',
         review,
@@ -112,11 +193,11 @@ export function publish(db: Database, x: Publication) {
     }
     const current = db.head(review);
     db.event(current, review, { kind: 'revision', body: { digest, base, summary: packet.summary } });
-    return published(current);
+    return { ...published(current), ...(moved ? { moved } : {}) };
   });
 }
 
-function published(h: Head) {
+function published(h: Head): Published {
   return { review: h.review, revision: h.head, digest: h.digest, epoch: h.epoch, closed: h.closed };
 }
 

@@ -18,7 +18,7 @@ Once installed, type `/proofsheet` in Claude Code with or without a prompt. In t
 ### Core agent operating rules
 
 1. **Validate first:** Run `validate -- SOURCE` before every `open` or `revise --base N`.
-2. **Preserve the stable URL:** Keep the same canonical workspace and source path across revisions so bookmarks, history, and drafts stay anchored to one review.
+2. **Keep one review per plan:** Publish each new version to the same review so its link, answers, and history stay together. When the new version is in another folder, run `revise --review ID --base N -- SOURCE`. `open` stops if an open review already has the same project and key, and names the command to update it. Add `--new` only for a separate review.
 3. **Wait at most once per interactive handoff:** Run `poll` once (default 60 minutes, extending to a full 60 minutes once opened, capped at a 2-hour ceiling). Never loop `poll` in a background shell or schedule cron turns to check for feedback.
 4. **Always `resume` on a fresh turn:** Run `resume --review ID --claim --owner NAME --json` before repeating side effects after a turn break or restart.
 5. **Acknowledge, then account for every item:** Call `ack` on item versions before applying edits, publish the revision with `revise --base N`, and call `reply` with explicit per-item outcomes using the versions returned by `ack`. Only `applied` (with a published `revision`) and `answered` resolve items. `deferred` and `clarify` require a reason and stay open.

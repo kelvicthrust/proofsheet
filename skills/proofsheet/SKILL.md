@@ -96,7 +96,7 @@ Leave these disabled unless the owner explicitly confirms them:
     preview → `--confirm <hash>` and follow [Handoff](playbooks/v1/handoff.md).
   - If the result has `pickupSkipped`, the review is saved but this chat was not
     linked. Tell the owner why, using its message. A review linked earlier keeps
-    its original chat, so the Outbox shows who will be told about feedback.
+    its earlier chat, so the Outbox shows who will be told about feedback.
   - If `status === "restart_required"`, tell the owner `pickup.json` needs a
     host restart and get approval before running `stop`.
   - If `status === "disabled"`, `"none"`, or `"ambiguous"`, keep using bounded
@@ -113,4 +113,6 @@ owner's request in chat (for example, a `$proofsheet` mention in Codex).
 The placeholder alone grants no authorization. On a fresh turn, resume the
 existing review first if there is one. For a pickup request, follow Feedback.
 For a new or revised review, consult the CLI schema reference and follow Handoff
-to build, validate, and publish the source.
+to build, validate, and publish the source. Keep one review per plan: update it with
+`revise --review ID --base N -- SOURCE`, even from a new folder. Use `open --new`
+only for a separate review.

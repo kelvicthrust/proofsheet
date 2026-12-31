@@ -44,6 +44,15 @@ export async function startHost(opts: {
     return { review, url: origin + '/r/' + review + '#grant=' + grant };
   }
   const refreshes = new Map<string, Promise<void>>();
+  const pending = new Set<Promise<void>>();
+  function track(review: string, task: Promise<void>) {
+    refreshes.set(review, task);
+    pending.add(task);
+    void task.finally(() => {
+      if (refreshes.get(review) === task) refreshes.delete(review);
+      pending.delete(task);
+    });
+  }
   function schedule(r: string) {
     const w = active.get(r);
     if (!w || shutting) return;
@@ -54,15 +63,15 @@ export async function startHost(opts: {
         clearTimeout(w.timer);
         w.timer = setTimeout(() => {
           if (!w.watchers.length || refreshes.has(r)) return;
-          const task = publish({ ...w.source, base: w.base, watch: true }, true)
+          const task = publish({ ...w.source, base: w.base, watch: true }, r)
             .then(() => {
               http.hint(r);
             })
             .catch(() => {
-              http.hint(r, 'invalid-source');
-            })
-            .finally(() => refreshes.delete(r));
-          refreshes.set(r, task);
+              // The review may have moved to another file while this one was being read.
+              if (active.get(r) === w) http.hint(r, 'invalid-source');
+            });
+          track(r, task);
         }, delayMs);
       })
       .catch(() => {});
@@ -80,12 +89,13 @@ export async function startHost(opts: {
     const task = local('source', { review })
       .then(async (source) => {
         if (!source || !http.browsers(review) || shutting) return;
-        const result = await publish(source, true);
+        const result = await publish(source, review);
         if (result.revision !== source.base) http.hint(review);
       })
-      .catch(() => http.hint(review, 'invalid-source'))
-      .finally(() => refreshes.delete(review));
-    refreshes.set(review, task);
+      .catch(() => {
+        if (refreshes.get(review) === task) http.hint(review, 'invalid-source');
+      });
+    track(review, task);
   }
   function attach(review: string) {
     const w = active.get(review);
@@ -98,7 +108,7 @@ export async function startHost(opts: {
         });
         watcher.on('error', () => {
           watcher.close();
-          http.hint(review, 'invalid-source');
+          if (active.get(review) === w) http.hint(review, 'invalid-source');
         });
         w.watchers.push(watcher);
       } catch {
@@ -111,7 +121,7 @@ export async function startHost(opts: {
         const watcher = watch(path, () => schedule(review));
         watcher.on('error', () => {
           watcher.close();
-          http.hint(review, 'invalid-source');
+          if (active.get(review) === w) http.hint(review, 'invalid-source');
         });
         w.watchers.push(watcher);
       } catch {
@@ -184,7 +194,7 @@ export async function startHost(opts: {
         const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
         server.closeAllConnections();
         await stopped;
-        await Promise.allSettled(refreshes.values());
+        await Promise.allSettled(pending);
         await db.close();
       },
     };
@@ -194,16 +204,15 @@ export async function startHost(opts: {
     await db.close();
     throw error;
   }
-  async function publish(a: Args, automatic = false) {
+  async function publish(a: Args, watchedReview?: string) {
+    const automatic = watchedReview !== undefined;
     if (a.bindSource && !a.bindOptional && !opts.pickup)
       fail(403, 'unverified', 'Live source binding is disabled. Use Copy resume message.');
     if (typeof a.path !== 'string' || typeof a.workspace !== 'string')
       fail(422, 'path', 'Source and workspace required.');
     const { path, workspace, verify, bytes, files, watchRoot, warnings, packet, blobs, digest } =
       await capture(a.path, a.workspace, root);
-    for (const [hash, content] of bytes) await putObject(root, hash, content);
-    await verify();
-    const result = await local('open', {
+    const publication = {
       workspace,
       path,
       packet,
@@ -212,10 +221,38 @@ export async function startHost(opts: {
       base: a.base,
       lease: a.lease,
       reopen: a.reopen,
+      review: a.review,
+      fresh: a.fresh,
       automatic,
+      watchedReview,
       watch: a.watch,
-    });
+    };
+    if (bytes.size) await local('checkPublication', publication);
+    for (const [hash, content] of bytes) await putObject(root, hash, content);
+    await verify();
+    const result = await local('open', publication);
     const review = result.review;
+    // The earlier file no longer feeds this review.
+    if (result.moved) refreshes.delete(review);
+    stopWatch(review);
+    if (http.browsers(review)) {
+      const current = await local('source', { review });
+      if (
+        current?.path === path &&
+        current.workspace === workspace &&
+        current.base === result.revision &&
+        http.browsers(review)
+      ) {
+        active.set(review, {
+          source: { path, workspace },
+          files: [...files.keys()].filter((p) => p !== workspace),
+          ...(watchRoot ? { watchDir: dirname(path) } : {}),
+          base: result.revision,
+          watchers: [],
+        });
+        attach(review);
+      }
+    }
     let recontact: unknown;
     let pickupSkipped: { code: string; message: string } | undefined;
     if (a.bindSource && opts.pickup) {
@@ -224,25 +261,23 @@ export async function startHost(opts: {
           review,
           only: a.bindSource,
           caller: a.caller ?? {},
+          move: result.moved === true,
+          workspace,
+          path,
         });
       } catch (error) {
         const { status, code, message } = error as { status?: number; code?: string; message?: string };
-        if (!a.bindOptional || ![403, 409, 410, 422].includes(status ?? 0)) throw error;
+        if ((!result.moved && !a.bindOptional) || ![403, 409, 410, 422].includes(status ?? 0)) throw error;
         // The review is saved and any earlier binding stays. Say that this caller was not linked.
         pickupSkipped = { code: code ?? 'source', message: message ?? 'No chat was linked.' };
       }
-    }
-    stopWatch(review);
-    active.delete(review);
-    if (http.browsers(review) && (await local('source', { review }))) {
-      active.set(review, {
-        source: { path, workspace },
-        files: [...files.keys()].filter((p) => p !== workspace),
-        ...(watchRoot ? { watchDir: dirname(path) } : {}),
-        base: result.revision,
-        watchers: [],
-      });
-      if (http.browsers(review)) attach(review);
+    } else if (result.moved && opts.pickup) {
+      const kept = (await local('contact', { review })) as { targetLabel?: string };
+      if (kept.targetLabel)
+        pickupSkipped = {
+          code: 'caller',
+          message: `This chat could not be identified, so feedback still goes to “${kept.targetLabel}”.`,
+        };
     }
     if (!automatic) http.hint(review);
     return {

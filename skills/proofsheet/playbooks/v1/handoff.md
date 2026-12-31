@@ -58,6 +58,11 @@ The workspace defaults to the source's directory. Pass `--workspace DIR` when
 assets live elsewhere under a project root. Validation failures list a pointer,
 code and repair for each problem.
 
+One plan keeps one review. If `open` stops with code `duplicate`, an open review
+already has the same `project` and `key`. Nothing was saved. Run the `revise`
+command it names, so the owner keeps their link and answers. Add `--new` only
+when this really is a separate review.
+
 `open` starts the service if needed and prints the review ID, revision, a
 sign-in link and a resume message. Check that the link shows the revision you
 meant.
@@ -78,7 +83,7 @@ run the read-only `proofsheet setup pickup --detect --json` check once.
   same harness and workspace to start the host and verify the binding. Use the
   latest link because a new grant revokes the previous unused one.
 - If the result has `pickupSkipped`, this chat was not linked. Tell the owner why,
-  using its message. A review linked earlier keeps its original chat, so point the
+  using its message. A review linked earlier keeps its earlier chat, so point the
   owner to the Outbox for the chat that will be told about feedback. For code
   `workspace`, run from the project and keep the source there or in this chat's own
   scratch folder.
@@ -102,3 +107,19 @@ proofsheet revise --base 1 -- "plans/history policy.json"
 `status` and reconcile, do not just raise the number. `revise` prints the stable
 address without a sign-in secret; add `--link` when the owner needs one. Add
 `--handle H` while you hold the review's lease.
+
+When the new version is in a different file or folder, name the review:
+
+```sh
+proofsheet revise --review ID --base 1 -- "round-2/history policy.json"
+```
+
+The review keeps its link, answers and history, and the new file becomes its
+source. Later changes to the earlier file no longer reach it. Keep the same `key`.
+The update is refused, with nothing changed, when the key differs, the head moved,
+another agent holds the review, the owner ended it, or the new file already belongs
+to another review. Reviews are never merged.
+
+If you run it from a different chat, feedback goes to that chat from then on, as
+long as the chat passes the usual checks. If the result has `pickupSkipped`, the
+earlier chat is still the one that is told. Tell the owner which.
