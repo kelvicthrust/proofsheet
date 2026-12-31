@@ -261,6 +261,26 @@ test('a message, an image and unsent notes survive tab switches and a reload', a
       .locator('.ob input[type=file]')
       .setInputFiles({ name: 'spot.png', mimeType: 'image/png', buffer: png });
     await expect(page.getByRole('button', { name: 'Remove spot.png' })).toBeVisible();
+    // An image still being added shows here too. Reload only once it is saved on this device.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            new Promise<boolean>((resolve, reject) => {
+              const open = indexedDB.open('proofsheet', 1);
+              open.onerror = () => reject(open.error);
+              open.onsuccess = () => {
+                const all = open.result.transaction('kv').objectStore('kv').getAll();
+                all.onerror = () => reject(all.error);
+                all.onsuccess = () => {
+                  open.result.close();
+                  resolve(all.result.some((r) => r?.data?.files?.[0]?.name === 'spot.png'));
+                };
+              };
+            }),
+        ),
+      )
+      .toBe(true);
     await expect(page.locator('#obSend')).toHaveText('Send 2 items and message');
     if (!s.phone) {
       await page.locator('#tab-messages').click();
