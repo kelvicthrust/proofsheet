@@ -43,7 +43,9 @@ export type Outcome =
   | { kind: 'pair' };
 
 const status = (error: unknown) => (error as { status?: number } | null)?.status;
-const reason = (error: unknown) => (error instanceof Error ? error.message : 'The host did not answer.');
+// fetch reports an unreachable host as a TypeError whose wording differs by browser.
+const reason = (error: unknown) =>
+  error instanceof Error && !(error instanceof TypeError) ? error.message : 'Proofsheet didn’t respond.';
 
 export async function deliver(
   batch: { batchId: string; body: string; attempts: number; files?: { digest: string; mediaType: string }[] },

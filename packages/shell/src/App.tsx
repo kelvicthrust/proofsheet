@@ -1,5 +1,5 @@
 import { DiagnosticsPanel, issueNote } from './diagnostics.tsx';
-// D7 frame: Contents, header, stage, side rail with Outbox, and the parent-owned note composer.
+// D7 frame: Contents, header, stage, side rail with its tabs and Outbox, and the parent-owned note composer.
 import {
   useEffect,
   useRef,
@@ -17,7 +17,11 @@ import { newDraft, type Draft } from './drafts.ts';
 import { Gate, ProofsheetMark } from './Gate.tsx';
 import { PrototypeMenu } from './PrototypeMenu.tsx';
 import { clipScalar, domOutline, normalizeTitle } from './outline.ts';
-import { Outbox, resumeMessage } from './outbox.tsx';
+import { flash, bringIntoView } from './highlight.ts';
+import { Fold } from './icons.tsx';
+import { MessagesPane, resumeMessage } from './messages.tsx';
+import { Outbox, OutboxBar, outboxOf } from './outbox.tsx';
+import { useKeyboard } from './keyboard.ts';
 import { isWaiting, questionKey } from './approvals.ts';
 import { Editor, groupOf, NotesPane, QuestionsPane } from './rail.tsx';
 
@@ -40,6 +44,10 @@ export function ReviewRoute({ grant }: { grant: string | null }) {
   );
 }
 
+type Tab = 'questions' | 'notes' | 'messages';
+const tabs: Tab[] = ['questions', 'notes', 'messages'];
+const onPhone = () => matchMedia('(max-width:760px)').matches;
+
 const hide = (id: string) => {
   const element = document.getElementById(id);
   if (element?.matches(':popover-open')) element.hidePopover();
@@ -49,7 +57,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   const state = snap.state!;
   const { packet } = state;
   const [params, setParams] = useSearchParams();
-  const [tab, setTab] = useState<'questions' | 'notes'>('questions');
+  const [tab, setTab] = useState<Tab>('questions');
   const [surface, setSurface] = useState<'document' | 'prototype'>('document');
   const [active, setActive] = useState<string | null>(() => {
     const unresolved = state.packet.questions.filter(
@@ -62,6 +70,9 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     );
     return (unresolved.find((q) => q.required) ?? unresolved[0])?.id ?? null;
   });
+  const [sending, setSending] = useState(false);
+  const [notify, setNotify] = useState(true);
+  const tight = useKeyboard();
   const [activeNote, setActiveNote] = useState<string | null>(null);
   const [annotating, setAnnotating] = useState(false);
   const [atTop, setAtTop] = useState(true);
@@ -92,6 +103,8 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   });
   const setUp = (next: boolean) => {
     setUpState(next);
+    // A phone returns to the page, so the Outbox is closed there too.
+    if (!next && onPhone()) setSending(false);
     try {
       sessionStorage.setItem(sheetKey, next ? '1' : '0');
     } catch {}
@@ -124,7 +137,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   const note = composing && (snap.drafts[composing.key]?.data ?? composing);
   const compose = (draft: Draft) => {
     opener.current = document.activeElement as HTMLElement | null;
-    hide('outbox');
+    setSending(false);
     setUp(false);
     setSelection(null);
     activeComposer.current = draft.key;
@@ -198,7 +211,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     if (!annot) aimAt(null);
   }, [annot]);
 
-  // Contents passes the entry to bring to the top; other links center their block.
+  // Contents passes the entry to bring to the top. Other links show and highlight their section.
   const reveal = (block: string, entry?: string) => {
     setUp(false);
     setBack(view.current?.scrollTop ?? 0);
@@ -206,6 +219,10 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     if (!entry && previews.some((p) => p.id === block)) {
       setPreview(block);
       setSurface('prototype');
+      requestAnimationFrame(() => {
+        const frame = document.querySelector<HTMLElement>('#view-prototype .frame');
+        if (frame) flash(frame);
+      });
       return;
     }
     setSurface('document');
@@ -215,7 +232,10 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
         document.getElementById(entry)?.scrollIntoView({ block: 'start' });
         jumpTop.current = view.current.scrollTop;
         setActiveSection(entry);
-      } else element?.scrollIntoView({ block: 'center' });
+      } else if (element && view.current) {
+        bringIntoView(element, view.current);
+        flash(element);
+      }
       element?.focus({ preventScroll: true });
     });
   };
@@ -317,7 +337,9 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
         if (annotating) setAnnotating(false);
         else if (up && matchMedia('(max-width:760px)').matches) {
           setUp(false);
-          requestAnimationFrame(() => document.getElementById('sheetBar')?.focus({ preventScroll: true }));
+          requestAnimationFrame(() =>
+            document.getElementById('phoneQuestions')?.focus({ preventScroll: true }),
+          );
         }
       }
     };
@@ -375,10 +397,8 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     const draft = snap.drafts[questionKey(q.id)]?.data;
     return !draft || draft.queued?.item.kind !== 'answer' || draft.version !== draft.queued.version;
   });
-  const urgent = outstanding.filter((q) => q.required);
   const notes = drafts.filter((d) => d.key.startsWith('n:')).length;
-  const unsent =
-    drafts.filter((d) => d.queued).length + (snap.message.text.trim() || snap.message.files?.length ? 1 : 0);
+  const box = outboxOf(snap);
   // Draft notes stay findable at the passage they are anchored to.
   const pins = (block: string) =>
     Object.values(snap.drafts)
@@ -425,7 +445,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   const requested = activity === 'waiting' && !notifying && state.recontact.state === 'requested';
   const activityLabel =
     activity === 'retry'
-      ? 'Delivery needs retry'
+      ? 'Not sent'
       : activity === 'sending'
         ? 'Sending feedback…'
         : activity === 'working'
@@ -433,16 +453,16 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
           : notifying
             ? 'Notifying agent…'
             : requested
-              ? `Pickup requested · waiting (${awaitingAgent})`
+              ? 'Chat notified · waiting for agent'
               : activity === 'waiting'
-                ? `Sent · waiting for agent (${awaitingAgent})`
+                ? 'Sent · waiting for agent'
                 : activity === 'replied'
-                  ? `Agent replied (${state.unreadCount} unread)`
+                  ? `Agent replied (${state.unreadCount} new)`
                   : '';
   const activeContext = packet.questions.find((q) => q.id === active);
 
   const editDraft = (draft: Draft) => {
-    hide('outbox');
+    setSending(false);
     setUp(true);
     if (draft.questionId && draft.key === questionKey(draft.questionId)) {
       setTab('questions');
@@ -452,13 +472,63 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
       setActiveNote(draft.key);
     }
   };
-  const chooseTab = (next: 'questions' | 'notes') => setTab(next);
+  // A phone has no collapsed panel, so opening it there keeps the desktop choice.
+  const uncollapse = () => {
+    if (!onPhone()) setCollapsed(false);
+  };
+  const openTab = (next: Tab) => {
+    setTab(next);
+    uncollapse();
+    setUp(true);
+  };
+  const openOutbox = () => {
+    uncollapse();
+    setUp(true);
+    setSending(true);
+  };
+  const closeOutbox = () => {
+    setSending(false);
+    requestAnimationFrame(() => document.getElementById('outboxBtn')?.focus({ preventScroll: true }));
+  };
   const tabKeys = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    const next = tab === 'questions' ? 'notes' : 'questions';
+    const step = e.key === 'ArrowRight' ? 1 : tabs.length - 1;
+    const next = tabs[(tabs.indexOf(tab) + step) % tabs.length]!;
     setTab(next);
     document.getElementById(`tab-${next}`)?.focus();
   };
+  // What was just above the Outbox stays just above it as the panel opens and grows.
+  const pane = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = pane.current!;
+    if (tab !== 'messages') return;
+    // Where the bottom edge was in the content. Only the owner's own scrolling moves it.
+    let bottom = element.scrollTop + element.clientHeight;
+    let own = element.scrollTop;
+    let resized = 0;
+    const hold = () => {
+      element.scrollTop = bottom - element.clientHeight;
+      own = element.scrollTop;
+    };
+    const scrolled = () => {
+      if (element.scrollTop === own) return;
+      // Safari starts from the top again when the panel changes shape for the keyboard.
+      if (performance.now() - resized < 150) hold();
+      else bottom = element.scrollTop + element.clientHeight;
+    };
+    const sizes = new ResizeObserver(() => {
+      resized = performance.now();
+      // A closed phone panel has no height, so its first real size starts from the top.
+      bottom = Math.max(bottom, element.clientHeight);
+      hold();
+    });
+    element.addEventListener('scroll', scrolled);
+    sizes.observe(element);
+    return () => {
+      element.removeEventListener('scroll', scrolled);
+      sizes.disconnect();
+    };
+  }, [tab]);
 
   const copyText = async (text: string, label: string) => {
     try {
@@ -575,7 +645,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
             className="live-pill"
             id="activityPill"
             data-k={activity}
-            popoverTarget="outbox"
+            onClick={() => (activity === 'retry' ? openOutbox() : openTab('messages'))}
             aria-label={activityLabel}
           >
             <span className="ob-dot" data-k={activity} aria-hidden="true" />
@@ -663,8 +733,8 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
             onClick={() => setCollapsed(false)}
           >
             Queue
-            {(unsent > 0 || state.unreadCount > 0 || outstanding.length > 0) && (
-              <span className="n">{unsent || state.unreadCount || outstanding.length}</span>
+            {(box.count > 0 || state.unreadCount > 0 || outstanding.length > 0) && (
+              <span className="n">{box.count || state.unreadCount || outstanding.length}</span>
             )}
           </button>
         )}
@@ -783,11 +853,10 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
                           <button
                             type="button"
                             className="tag"
-                            data-u="now"
+                            data-u={activeContext.required ? 'now' : undefined}
                             aria-current="true"
                             onClick={() => {
-                              setTab('questions');
-                              setUp(true);
+                              openTab('questions');
                             }}
                           >
                             {activeContext.id}
@@ -848,7 +917,11 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
         )}
       </main>
 
-      <aside className={`side${up ? ' up' : ''}`} id="side" aria-label="Side queue">
+      <aside
+        className={`side${up ? ' up' : ''}${sending ? ' sending' : ''}`}
+        id="side"
+        aria-label="Side queue"
+      >
         <div
           className="rail-resize"
           role="separator"
@@ -871,11 +944,10 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
             addEventListener('pointerup', stop);
           }}
         />
-        <button
-          type="button"
+        <div
           id="sheetBar"
-          aria-expanded={up}
-          onClick={() => setUp(true)}
+          role="group"
+          aria-label="Review panel"
           onPointerDown={(e) => {
             swipeY.current = e.clientY;
           }}
@@ -884,24 +956,16 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
             swipeY.current = null;
           }}
         >
-          {urgent[0] && (
-            <span className="tag" data-u="now">
-              {urgent[0].id}
-            </span>
-          )}
-          <span className="t">
-            {urgent.length ? 'Needs your answer' : outstanding.length ? 'Can wait' : 'Questions and notes'}
-            <small>
-              {[
-                urgent.length ? `${urgent.length} blocking` : '',
-                outstanding.length > urgent.length ? `${outstanding.length - urgent.length} later` : '',
-                notes ? `${notes} notes` : '',
-              ]
-                .filter(Boolean)
-                .join(' · ') || 'Tap to open'}
-            </small>
-          </span>
-        </button>
+          <button type="button" id="phoneQuestions" onClick={() => openTab('questions')}>
+            Questions <span className="n">{outstanding.length || ''}</span>
+          </button>
+          <button type="button" id="phoneMessages" onClick={() => openTab('messages')}>
+            Messages <span className="n">{state.unreadCount || ''}</span>
+          </button>
+          <button type="button" id="phoneOutbox" data-s={box.kind} onClick={openOutbox}>
+            {box.failed ? 'Not sent' : 'Outbox'} {!box.failed && box.count > 0 && <span>{box.count}</span>}
+          </button>
+        </div>
         <div
           className="side-t"
           role="tablist"
@@ -918,38 +982,32 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
             ) {
               setUp(false);
               requestAnimationFrame(() =>
-                document.getElementById('sheetBar')?.focus({ preventScroll: true }),
+                document.getElementById('phoneQuestions')?.focus({ preventScroll: true }),
               );
             }
             swipeY.current = null;
           }}
         >
-          <button
-            type="button"
-            role="tab"
-            id="tab-questions"
-            aria-controls="pane"
-            aria-selected={tab === 'questions'}
-            tabIndex={tab === 'questions' ? 0 : -1}
-            onClick={() => chooseTab('questions')}
-          >
-            Questions<span className="n">{outstanding.length || ''}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="tab-notes"
-            aria-controls="pane"
-            aria-selected={tab === 'notes'}
-            tabIndex={tab === 'notes' ? 0 : -1}
-            onClick={() => chooseTab('notes')}
-          >
-            <span>
-              <span className="your">Your </span>
-              <span className="nt">notes</span>
-            </span>
-            <span className="n">{notes || ''}</span>
-          </button>
+          {(
+            [
+              ['questions', 'Questions', outstanding.length],
+              ['notes', 'Notes', notes],
+              ['messages', 'Messages', state.unreadCount],
+            ] as const
+          ).map(([id, label, count]) => (
+            <button
+              type="button"
+              role="tab"
+              key={id}
+              id={`tab-${id}`}
+              aria-controls="pane"
+              aria-selected={tab === id}
+              tabIndex={tab === id ? 0 : -1}
+              onClick={() => setTab(id)}
+            >
+              {label} <span className="n">{count || ''}</span>
+            </button>
+          ))}
           <button
             type="button"
             className="x rail-collapse"
@@ -958,7 +1016,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
             title="Collapse side queue"
             onClick={() => setCollapsed(true)}
           >
-            »
+            <Fold />
           </button>
           <button
             type="button"
@@ -968,15 +1026,24 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
             onClick={() => {
               setUp(false);
               requestAnimationFrame(() =>
-                document.getElementById('sheetBar')?.focus({ preventScroll: true }),
+                document.getElementById('phoneQuestions')?.focus({ preventScroll: true }),
               );
             }}
           >
             ×
           </button>
         </div>
-        <div className="pane" id="pane" role="tabpanel" tabIndex={-1} aria-labelledby={`tab-${tab}`}>
-          {tab === 'questions' ? (
+        <div
+          className={`pane${tab === 'messages' ? ' flush' : ''}`}
+          id="pane"
+          ref={pane}
+          role="tabpanel"
+          tabIndex={-1}
+          aria-labelledby={`tab-${tab}`}
+        >
+          {tab === 'messages' ? (
+            <MessagesPane controller={controller} snap={snap} where={where} showContext={reveal} />
+          ) : tab === 'questions' ? (
             <QuestionsPane
               controller={controller}
               snap={snap}
@@ -998,81 +1065,27 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
             />
           )}
         </div>
-        <Outbox
-          controller={controller}
-          snap={snap}
-          edit={editDraft}
-          followUp={compose}
-          showContext={reveal}
-        />
-        <div className="side-f" id="sideFoot">
-          <button
-            type="button"
-            id="outboxBtn"
-            data-action="outbox"
-            popoverTarget="outbox"
-            data-s={
-              stuck
-                ? 'retry'
-                : unsent
-                  ? 'ready'
-                  : activity === 'sending' || activity === 'working'
-                    ? 'working'
-                    : activity === 'waiting'
-                      ? 'waiting'
-                      : activity === 'replied'
-                        ? 'replied'
-                        : ''
-            }
-          >
-            {(activity === 'sending' ||
-              activity === 'working' ||
-              activity === 'waiting' ||
-              activity === 'replied') &&
-              !unsent &&
-              !stuck && <span className="ob-dot" data-k={activity} aria-hidden="true" />}
-            <span id="obLabel">
-              {stuck
-                ? 'Outbox: retry'
-                : snap.pending
-                  ? 'Sending…'
-                  : unsent
-                    ? 'Outbox'
-                    : activity === 'working'
-                      ? 'Agent working…'
-                      : activity === 'waiting'
-                        ? 'Sent'
-                        : activity === 'replied'
-                          ? 'Agent replied'
-                          : 'Outbox'}
-            </span>
-            <span id="obSub">
-              {stuck
-                ? 'Pending on this device'
-                : snap.pending
-                  ? 'Saving on host'
-                  : unsent
-                    ? 'Review and send'
-                    : activity === 'working'
-                      ? openAcked > 0
-                        ? `${openAcked} ${openAcked === 1 ? 'item' : 'items'} in progress`
-                        : 'Reading your feedback'
-                      : activity === 'waiting'
-                        ? `Waiting for agent · ${awaitingAgent} open`
-                        : activity === 'replied'
-                          ? `${state.unreadCount} unread in conversation`
-                          : 'Nothing queued'}
-            </span>
-            {!snap.pending && unsent > 0 && (
-              <span className="n" id="obCount">
-                {unsent}
-              </span>
-            )}
-            <svg className="i" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M4 10l4-4 4 4" />
-            </svg>
-          </button>
-        </div>
+        {sending ? (
+          <Outbox
+            controller={controller}
+            snap={snap}
+            box={box}
+            tight={tight}
+            notify={notify}
+            setNotify={setNotify}
+            close={closeOutbox}
+            edit={editDraft}
+            onSent={() => {
+              setSending(false);
+              setTab('messages');
+              requestAnimationFrame(() =>
+                document.getElementById('tab-messages')?.focus({ preventScroll: true }),
+              );
+            }}
+          />
+        ) : (
+          <OutboxBar box={box} open={openOutbox} />
+        )}
       </aside>
 
       {selection && !composing && !readOnly && (
@@ -1132,7 +1145,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
         )}
       </div>
       <div className="vh" role="status" aria-live="polite" id="live">
-        {snap.notice}
+        {snap.notice || snap.said}
       </div>
     </>
   );

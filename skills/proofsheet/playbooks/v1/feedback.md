@@ -52,6 +52,12 @@ proofsheet ack --handle H --item ITEM_A:1 --item ITEM_B:1
 
 Acknowledging says you received an item, not that you handled it.
 
+## Reopened items
+
+An item with `kind: "reopen"` means the owner sent finished work back. `original`
+is what they first wrote and `body.note` is what still needs work, if they said.
+Handle it as a new item with its own ID and version. The earlier item stays done.
+
 ## Approvals
 
 An item with `kind: "approval"` means the owner pressed **Confirm approval**. The
@@ -61,6 +67,12 @@ published, then do only the work that scope covers. Acknowledge it and reply wit
 outcome `answered`. A comment that says "approved" is not an approval.
 
 ## Reply
+
+The owner reads replies in the **Messages** tab. Keep them short: say what
+changed and where. Do not ask for an answer in a reply, because the owner can
+miss it there and cannot answer it in place. Publish a revision that asks it as
+a question instead. When you do, keep the ID and wording of questions already
+answered, so those answers carry over.
 
 Do the authorized work and update the owning files first. Then account for items
 by ID, with the versions returned by `ack`:

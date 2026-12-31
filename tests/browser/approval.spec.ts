@@ -1,5 +1,6 @@
 // An approval must reach the agent: as an item it can pick up, and as one message to the original chat.
 import { expect, test } from '@playwright/test';
+import { openOutbox, openTab } from './panel.ts';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -68,18 +69,17 @@ else if (args[1] === 'send') {
     });
     await page.goto(url);
     await expect(page.locator('#doc h1')).toBeVisible();
-    const phone = page.viewportSize()!.width < 761;
-    if (phone) await page.locator('#sheetBar').click();
+    await openTab(page, 'questions');
     const question = page.locator('[data-question="Q7"]');
     const approval = page.locator('[data-question="approve"]');
     if (!(await question.locator('textarea').isVisible())) await question.locator('.q-h').click();
     await question.locator('input[type=radio]').first().check();
     await question.locator('[data-action=queue]').click();
-    await page.locator('#outboxBtn').click();
+    await openOutbox(page);
     await page.locator('.ob-notify input').uncheck();
     await page.locator('#obSend').click();
-    await expect(page.locator('#outbox [data-batch]')).toHaveCount(1);
-    await page.locator('#obClose').click();
+    await expect(page.locator('[data-batch]')).toHaveCount(1);
+    await openTab(page, 'questions');
 
     // Stored answers are not enough. The agent has to finish first.
     await expect(page.locator('.approval-next')).toHaveText(
@@ -140,7 +140,7 @@ else if (args[1] === 'send') {
     await host.invoke('release', { review, lease });
     await expect.poll(messages, { timeout: 12_000 }).toHaveLength(1);
     expect(messages()[0]).toContain(`Resume Proofsheet review ${review}`);
-    await expect(page.locator('#activityPill')).toContainText(/Pickup requested/i);
+    await expect(page.locator('#activityPill')).toContainText(/Chat notified/i);
     await page.waitForTimeout(500);
     expect(requests).toBe(1);
     expect(errors).toEqual([]);

@@ -28,6 +28,10 @@ export type Snapshot = {
   phase: 'loading' | 'pair' | 'ready' | 'error';
   problem: string;
   notice: string;
+  /** Read out by screen readers. Sighted owners see the same thing in the panel. */
+  said: string;
+  /** Why the unconfirmed send did not go through. */
+  failure: string;
   state?: State;
   online: boolean;
   parked: boolean;
@@ -57,6 +61,8 @@ export function createController(review: string, grant: string | null) {
     phase: 'loading',
     problem: '',
     notice: '',
+    said: '',
+    failure: '',
     online: true,
     parked: false,
     drafts: {},
@@ -353,7 +359,7 @@ export function createController(review: string, grant: string | null) {
     if (!pending || !session || !snap.state || attempting.has(pending.batchId) || snap.storageError) return;
     attempting.add(pending.batchId);
     clearTimeout(retry);
-    set({ delivery: 'sending', notice: '' });
+    set({ delivery: 'sending', notice: '', said: '' });
     const current = session;
     const key = pendingKey(pending.epoch);
     const replay = pending.epoch === current.epoch && snap.state.closed === 'open';
@@ -418,9 +424,10 @@ export function createController(review: string, grant: string | null) {
         retries = 0;
         if (applied)
           set({
-            notice: outcome.receipt.ended
-              ? 'Batch saved on host. The review has ended.'
-              : 'Batch saved on host.',
+            failure: '',
+            said: outcome.receipt.ended
+              ? 'Sent. The review has ended.'
+              : 'Sent. You can follow it in Messages.',
           });
         sweep();
         await loadLocal();
@@ -452,7 +459,7 @@ export function createController(review: string, grant: string | null) {
         );
         if (applied)
           set({
-            notice: `The host rejected this batch: ${outcome.reason} Your drafts are kept. Correct them and send again.`,
+            notice: `Not sent. ${outcome.reason} Your drafts are kept. Correct them and send again.`,
           });
         await loadLocal();
         channel?.postMessage('changed');
@@ -465,7 +472,7 @@ export function createController(review: string, grant: string | null) {
       } else {
         await loadLocal();
         if (!isPending(pending.batchId)) return;
-        set({ delivery: 'unsure', missingImage, notice: outcome.reason });
+        set({ delivery: 'unsure', missingImage, failure: outcome.reason });
         if (missingImage) return;
         const delay = Math.min(1000 * 2 ** retries++, 30_000) * (1 + Math.random() / 4);
         if (!snap.parked)
@@ -853,7 +860,7 @@ export function createController(review: string, grant: string | null) {
         ]);
         if (!result.ok) return await loadLocal();
         if (current === session && isPending(pending.batchId))
-          set({ missingImage: undefined, notice: 'Image restored. Retry the pending batch.' });
+          set({ missingImage: undefined, notice: 'Image restored. Try again to send.' });
       } catch (error) {
         set({ notice: error instanceof Error ? error.message : 'The image could not be restored.' });
       }
@@ -911,6 +918,15 @@ export function createController(review: string, grant: string | null) {
           ? 'Resolve the conflicting edit before queueing.'
           : 'The draft changed. Check it before sending.')
       );
+    },
+    /** Saves a draft written elsewhere in the panel, ready to send. */
+    async add(draft: Draft, question?: Question): Promise<string> {
+      if (!writable() || draft.revision !== viewing) return 'This revision is read-only.';
+      const version = snap.state!.questions.find((q) => q.id === question?.id)?.version ?? 0;
+      const result = queue(draft, question, version, crypto.randomUUID());
+      if (!result.draft) return result.error;
+      if (await write(draft, [], result.draft.queued)) return '';
+      return snap.storageError || 'It was not saved. Try again.';
     },
     revert(draft: Draft) {
       if (queueing.has(draft.key) || !draft.queued) return;

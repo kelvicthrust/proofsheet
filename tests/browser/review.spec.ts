@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openOutbox, openTab } from './panel.ts';
 import { spawn, execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -63,7 +64,7 @@ test('one question, modal annotation, retry after lost reply, listener and revis
       'Keep previous revisions available during review.',
     );
     await page.locator('#composer .x').click();
-    if (phone) await page.locator('#sheetBar').click();
+    await openTab(page, 'questions');
     const row = page.locator('[data-question="Q7"]');
     if (!(await row.locator('textarea').isVisible())) await row.locator('.q-h').click();
     await row.locator('input[type=radio]').first().check();
@@ -106,12 +107,12 @@ test('one question, modal annotation, retry after lost reply, listener and revis
     await expect(frame.locator('#native')).toHaveAttribute('open', '');
     await page.locator('#composer textarea').fill('Clarify button');
     await page.locator('#composer [data-action=queue]').click();
-    await expect(page.locator('#obCount')).toHaveText('2');
+    await expect(page.locator('#obSub')).toHaveText('1 answer and 1 note ready');
     await page.reload();
-    await expect(page.locator('#obCount')).toHaveText('2');
-    await page.locator('#outboxBtn').click();
+    await expect(page.locator('#obSub')).toHaveText('1 answer and 1 note ready');
+    await openOutbox(page);
     await page.locator('#obMsg').fill('Q7 first please');
-    await expect(page.locator('#obCount')).toHaveText('3');
+    await expect(page.locator('#obSend')).toHaveText('Send 2 items and message');
     let dropped = false;
     await page.route('**/batches', async (route) => {
       const response = await route.fetch();
@@ -121,9 +122,10 @@ test('one question, modal annotation, retry after lost reply, listener and revis
     });
     await page.locator('#obSend').click();
     await expect.poll(() => dropped).toBe(true);
-    await expect(page.locator('#outbox')).toContainText(/Saved on host|Waiting for the agent/i, {
+    await expect(page.locator('.turn[data-batch]')).toContainText('Waiting for the agent', {
       timeout: 8500,
     });
+    await openTab(page, 'questions');
     const work = run('poll', '--review', review, '--owner', 'test', '--timeout-ms', '500');
     expect(work.items.length).toBe(3);
     const answer = work.items.find((x: any) => x.body.kind === 'answer');
@@ -139,8 +141,7 @@ test('one question, modal annotation, retry after lost reply, listener and revis
     );
     run('reply', '--handle', work.handle, '--input', responseFile);
     expect(run('resume', '--review', review).items.length).toBe(2);
-    const conversation = page.locator('#outbox').getByRole('button', { name: /Conversation/ });
-    await expect(conversation).toContainText('2 unread');
+    await expect(page.locator('#tab-messages .n')).toHaveText('2');
     await page.route(
       '**/transcript?*',
       (route) =>
@@ -150,12 +151,12 @@ test('one question, modal annotation, retry after lost reply, listener and revis
         }),
       { times: 1 },
     );
-    await conversation.click();
-    await expect(page.locator('#outbox')).toContainText('History is unavailable.');
-    const markRead = page.getByRole('button', { name: 'Mark as read' });
+    await openTab(page, 'messages');
+    await expect(page.locator('#pane')).toContainText('History is unavailable.');
+    const markRead = page.getByRole('button', { name: 'Mark both as read' });
     await expect(markRead).toHaveCount(0);
-    await conversation.click();
-    await conversation.click();
+    await openTab(page, 'questions');
+    await openTab(page, 'messages');
     await expect(markRead).toBeVisible();
     const next = JSON.parse(readFileSync(file, 'utf8'));
     next.summary = 'History retained.';
@@ -164,10 +165,9 @@ test('one question, modal annotation, retry after lost reply, listener and revis
     const revised = run('revise', '--base', '1', '--handle', work.handle, '--', file);
     expect(revised.revision).toBe(2);
     await expect(page.locator('#revision')).toBeVisible();
-    await page.locator('#obClose').click();
     await page.locator('#revision').selectOption('2');
     await expect(page.locator('#block-history')).toContainText('Keep five previous revisions.');
-    if (phone && (await page.locator('#sheetBar').isVisible())) await page.locator('#sheetBar').click();
+    await openTab(page, 'questions');
     const later = page.locator('[data-g="later"]');
     if ((await later.getAttribute('aria-expanded')) === 'false') await later.click();
     const approval = page.locator('[data-question="approve"]');
@@ -230,17 +230,19 @@ test('diagram and screenshot queue survive reload and final send', async ({ page
     expect((await saved).postDataJSON().base.scene.elements).toContainEqual(
       expect.objectContaining({ type: 'ellipse', width: 20, height: 20 }),
     );
-    await expect(page.locator('#obCount')).toHaveText('1');
-    await page.locator('#outboxBtn').click();
+    await expect(page.locator('#obSub')).toHaveText('1 note ready');
+    await openOutbox(page);
     await page.locator('#obCompose input[type=file]').setInputFiles('tests/fixtures/sample-wide.png');
-    await expect(page.locator('#obCount')).toHaveText('2');
+    await expect(page.locator('#obSend')).toHaveText('Send 1 item and message');
+    await expect(page.getByRole('button', { name: 'Remove sample-wide.png' })).toBeVisible();
     await page.reload();
-    await expect(page.locator('#obCount')).toHaveText('2');
-    await page.locator('#outboxBtn').click();
+    await expect(page.locator('#obSub')).toHaveText('1 note and a message ready');
+    await openOutbox(page);
     await expect(page.getByText('Send & End…')).toHaveCount(0);
     await page.locator('#obSend').click();
-    await expect(page.locator('[data-receipt="host"]')).toBeVisible();
-    await expect(page.locator('#obCount')).toHaveCount(0);
+    await expect(page.locator('.turn[data-batch]')).toContainText(/Saved \d/);
+    await expect(page.locator('#obSub')).toHaveText('Message the agent');
+    await openOutbox(page);
     await page.getByText('End review…').click();
     await page.getByRole('button', { name: 'End without sending', exact: true }).click();
     await expect.poll(async () => (await host.invoke('status', { review })).closed).toBe('owner');
@@ -314,7 +316,7 @@ test('CJK whiteboard avoids Xiaolai font requests and pruned Mermaid diagrams fa
     await cjkBoard.getByText('Edit board').click();
     await expect(cjkBoard.getByText('Done editing')).toBeVisible({ timeout: 9000 });
     await cjkBoard.getByText('Queue feedback').click();
-    await expect(page.locator('#obCount')).toHaveText('1');
+    await expect(page.locator('#obSub')).toHaveText('1 note ready');
 
     const prunedBoard = boards.nth(1);
     await expect(prunedBoard).toContainText('not bundled in Proofsheet', { timeout: 9000 });
@@ -352,34 +354,37 @@ test('Press-Room Proof Stamp gate avoids duplicate copy and typing in Outbox mes
 
     // 1. Open valid session, type into Outbox message, and verify #obSend never disables or drops message text.
     await page.goto(url);
-    await page.locator('#outboxBtn').click();
+    await openOutbox(page);
     await page.evaluate(() => {
       const w = window as unknown as { __flickers: string[] };
       w.__flickers = [];
-      const sum = document.getElementById('obSum')!;
       const btn = document.getElementById('obSend') as HTMLButtonElement;
       const obs = new MutationObserver(() => {
-        if (sum.textContent?.includes('Saving on this device')) w.__flickers.push(`sum:${sum.textContent}`);
-        const msg = (document.getElementById('obMsg') as HTMLTextAreaElement).value.trim();
+        const problem = document.getElementById('obSum')?.textContent;
+        if (problem) w.__flickers.push(`sum:${problem}`);
+        const msg = (document.getElementById('obMsg') as HTMLTextAreaElement | null)?.value.trim();
         if (msg && btn.disabled) w.__flickers.push('btn:disabled');
       });
-      obs.observe(sum, { childList: true, characterData: true, subtree: true });
+      const outbox = document.getElementById('outbox')!;
+      obs.observe(outbox, { childList: true, characterData: true, subtree: true });
       obs.observe(btn, { attributes: true, attributeFilter: ['disabled'] });
     });
+    // Send waits half a second after the Outbox opens, so a double press cannot send.
+    await page.waitForTimeout(600);
     await page.locator('#obMsg').pressSequentially('Checking zero flicker on every keystroke', { delay: 15 });
-    await expect(page.locator('#obSum')).toHaveText('Sends your message.');
+    await expect(page.locator('#obSend')).toHaveText('Send message');
     await expect(page.locator('#obSend')).toBeEnabled();
     expect(await page.evaluate(() => (window as unknown as { __flickers: string[] }).__flickers)).toEqual([]);
 
     // 1b. Submit the message and verify live Waiting -> Agent working -> Agent replied indicators.
     await page.locator('#obSend').click();
-    await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'waiting');
+    const now = page.locator('.turn[data-batch] .now');
+    await expect(now).toHaveText('Waiting for the agent');
     await expect(page.locator('#activityPill')).toContainText(/waiting for agent/i);
 
     const { lease } = await host.invoke('claim', { review, owner: 'test-agent' });
     const resumed = await host.invoke('resume', { review });
-    await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'working', { timeout: 5000 });
-    await expect(page.locator('#activityPill')).toContainText(/Agent working/i);
+    await expect(page.locator('#activityPill')).toContainText(/Agent working/i, { timeout: 5000 });
 
     const item = resumed.items[0];
     const acked = await host.invoke('ack', {
@@ -388,12 +393,14 @@ test('Press-Room Proof Stamp gate avoids duplicate copy and typing in Outbox mes
       operationId: 'op-ack-1',
       items: [{ id: item.id, version: item.version }],
     });
+    await expect(now).toHaveText('The agent is working on it');
     await host.invoke('release', { review, lease });
-    await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'waiting');
     await expect(page.locator('#activityPill')).toContainText(/waiting for agent/i);
+    await openOutbox(page);
     await expect(page.locator('.ob-presence')).toHaveCount(0);
     const { lease: nextLease } = await host.invoke('claim', { review, owner: 'next-agent' });
-    await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'working');
+    await expect(page.locator('.ob-presence')).toHaveText('Agent working');
+    await page.locator('#obClose').click();
     await host.invoke('reply', {
       review,
       lease: nextLease,
@@ -404,10 +411,10 @@ test('Press-Room Proof Stamp gate avoids duplicate copy and typing in Outbox mes
       },
     });
     await host.invoke('release', { review, lease: nextLease });
-    await expect(page.locator('#outboxBtn')).toHaveAttribute('data-s', 'replied', { timeout: 5000 });
+    await expect(page.locator('#tab-messages .n')).toHaveText('1', { timeout: 5000 });
     await expect(page.locator('#activityPill')).toContainText(/Agent replied/i);
-    await expect(page.locator('details[data-section="sent-history"]')).toBeVisible();
-    await expect(page.locator('details[data-section="sent-history"]')).not.toHaveAttribute('open', '');
+    await expect(page.locator('details[data-batch]')).toBeVisible();
+    await expect(page.locator('details[data-batch]')).not.toHaveAttribute('open', '');
 
     // 2. Open the already-spent single-use link in another browser and verify the Press-Room Proof Stamp gate.
     const elsewhere = await context.browser()!.newContext({ viewport: page.viewportSize() });
@@ -762,9 +769,7 @@ test('Markdown tables and nested lists survive re-renders without duplication, a
     await expect(block.locator('b code').first()).toHaveText('orca agent show');
 
     // Queue Q1 -> automatically collapses Q1 and opens Q2!
-    if ((page.viewportSize()?.width ?? 1280) < 761 && (await page.locator('#sheetBar').isVisible())) {
-      await page.locator('#sheetBar').click();
-    }
+    await openTab(page, 'questions');
     const q1 = page.locator('[data-question="Q1"]');
     const q2 = page.locator('[data-question="Q2"]');
     const q3 = page.locator('[data-question="Q3"]');
@@ -866,7 +871,7 @@ if (args[0] === 'agent' && args[1] === 'show') {
     });
 
     await page.goto(url);
-    await page.locator('#outboxBtn').click();
+    await openOutbox(page);
     const toggle = page.locator('.ob-notify input[type="checkbox"]');
     await expect(toggle).toBeVisible();
     await expect(toggle).toBeChecked();
@@ -896,14 +901,14 @@ if (args[0] === 'agent' && args[1] === 'show') {
     );
     await page.locator('#obMsg').fill('Pending across a binding change');
     await page.locator('#obSend').click();
-    await expect(page.locator('#outbox [data-batch]')).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
+    await expect(page.locator('[data-batch]')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Notify the original chat…' })).toBeVisible();
     expect(requests).toBe(0);
 
     // Without a link, the page says so before the next Send.
     await host.invoke('unbind', { review });
     await page.reload();
-    if (!(await page.locator('#obMsg').isVisible())) await page.locator('#outboxBtn').click();
+    await openOutbox(page);
     await expect(page.locator('.ob-unlinked')).toContainText('No chat is linked to this review.');
     await expect(page.locator('.ob-notify')).toHaveCount(0);
     await host.invoke('open', {
@@ -915,26 +920,28 @@ if (args[0] === 'agent' && args[1] === 'show') {
       caller: { orca: { conversationId: 'sess-demo' }, workspace: work },
     });
     await page.reload();
-    if (!(await page.locator('#obMsg').isVisible())) await page.locator('#outboxBtn').click();
+    await openOutbox(page);
     await expect(page.locator('.ob-notify')).toBeVisible();
 
     const { lease } = await host.invoke('claim', { review, owner: 'listener' });
     await expect(page.locator('#activityPill')).toContainText(/Agent working/i);
     await page.locator('#obMsg').fill('Listener is active');
     await page.locator('#obSend').click();
-    await expect(page.locator('#outbox [data-batch]')).toHaveCount(2);
-    await expect(page.locator('#outbox [data-batch]').first()).toContainText('Waiting for the agent');
+    await expect(page.locator('[data-batch]')).toHaveCount(2);
+    await expect(page.locator('[data-batch]').last()).toContainText('Waiting for the agent');
+    await openOutbox(page);
     await expect(page.locator('#obMsg')).toHaveValue('');
     expect(requests).toBe(0);
     // Send decides on pickup after a final refresh the page does not show. Were the listener released
     // first, that Send would rightly notify the chat. Reloading ends it, so only the button remains.
     await page.reload();
-    await page.locator('#outboxBtn').click();
+    await openOutbox(page);
     await expect(toggle).toBeChecked();
-    await expect(page.locator('#outbox [data-batch]')).toHaveCount(2);
+    await openTab(page, 'messages');
+    await expect(page.locator('[data-batch]')).toHaveCount(2);
     await expect(page.locator('#activityPill')).toContainText(/Agent working/i);
     await host.invoke('release', { review, lease });
-    await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Notify the original chat…' })).toBeVisible();
     expect(requests).toBe(0);
 
     // A timer can recover a lost receipt, but must never initiate pickup.
@@ -949,18 +956,19 @@ if (args[0] === 'agent' && args[1] === 'show') {
     );
     await page.locator('#obMsg').fill('Recover my receipt only');
     await page.locator('#obSend').click();
-    await expect(page.locator('#outbox [data-batch]')).toHaveCount(3, { timeout: 8500 });
-    await expect(page.locator('#outbox [data-pending]')).toHaveCount(0, { timeout: 8500 });
-    await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
+    await expect(page.locator('[data-batch]')).toHaveCount(3, { timeout: 8500 });
+    await expect(page.locator('[data-pending]')).toHaveCount(0, { timeout: 8500 });
+    await expect(page.getByRole('button', { name: 'Notify the original chat…' })).toBeVisible();
     expect(requests).toBe(0);
 
     // 1. Uncheck toggle -> Send commits batch WITHOUT firing automatic pickup!
+    await openOutbox(page);
     await toggle.uncheck();
     await page.locator('#obMsg').fill('First note without auto-notify');
     await page.locator('#obSend').click();
-    await expect(page.locator('#outbox [data-batch]')).toHaveCount(4);
-    await expect(page.locator('#outbox')).toContainText(/Saved on host/i, { timeout: 6000 });
-    await expect(page.getByRole('button', { name: 'Reconnect to original source' })).toBeVisible();
+    await expect(page.locator('[data-batch]')).toHaveCount(4);
+    await expect(page.locator('[data-batch]').last()).toContainText(/Saved \d/, { timeout: 6000 });
+    await expect(page.getByRole('button', { name: 'Notify the original chat…' })).toBeVisible();
     expect(readFileSync(fakeOrca, 'utf8').length).toBeGreaterThan(0);
     await expect
       .poll(() => {
@@ -973,21 +981,23 @@ if (args[0] === 'agent' && args[1] === 'show') {
       .toBe('');
 
     // 2. Re-check toggle -> Send commits batch AND automatically dispatches fixed Orca send!
+    await openOutbox(page);
     await toggle.check();
     await page.locator('#obMsg').fill('Second note with auto-notify');
     await page.locator('#obSend').click();
-    await expect(page.locator('#outbox [data-batch]')).toHaveCount(5);
-    await expect(page.locator('#activityPill')).toContainText(/Pickup requested/i, { timeout: 6000 });
+    await expect(page.locator('[data-batch]')).toHaveCount(5);
+    await expect(page.locator('#activityPill')).toContainText(/Chat notified/i, { timeout: 6000 });
     const logged = readFileSync(logFile, 'utf8').trim().split('\n');
     expect(logged.length).toBe(1);
     const argv = JSON.parse(logged[0]!) as string[];
     expect(argv).not.toContain('--now');
     expect(argv.join(' ')).toContain(`Resume Proofsheet review ${review}`);
     expect(argv.join(' ')).not.toContain('Second note with auto-notify');
+    await openOutbox(page);
     await toggle.uncheck();
     await page.locator('#obMsg').fill('No pickup for this batch');
     await page.locator('#obSend').click();
-    await expect(page.locator('#outbox [data-batch]')).toHaveCount(6);
+    await expect(page.locator('[data-batch]')).toHaveCount(6);
     await expect(page.locator('#activityPill')).toContainText(/Sent · waiting for agent/);
     expect(requests).toBe(1);
     expect(errors).toEqual([]);
