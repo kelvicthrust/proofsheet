@@ -16,7 +16,7 @@ Only owner-enabled pickup can request another agent turn.
 ## CLI invocation and format reference
 
 Use `proofsheet <command>` if already installed on `PATH`, or invoke the pinned
-release directly with `npx -y proofsheet-cli@0.1.12 <command>` (from a local
+release directly with `npx -y proofsheet-cli@0.1.13 <command>` (from a local
 source checkout, run `node <checkout>/dist/cli/src/index.js`). In the playbooks
 below, `proofsheet` means that command. Add `--json` right after the subcommand
 for typed results.
@@ -24,9 +24,9 @@ for typed results.
 Use the CLI's built-in reference commands to inspect flag syntax and packet
 schemas:
 
-- `npx -y proofsheet-cli@0.1.12 --help` — CLI commands, flags, and exit codes
-- `npx -y proofsheet-cli@0.1.12 design` — packet schema and layout reference
-- `npx -y proofsheet-cli@0.1.12 playbook` / `npx -y proofsheet-cli@0.1.12 playbook <id>` —
+- `npx -y proofsheet-cli@0.1.13 --help` — CLI commands, flags, and exit codes
+- `npx -y proofsheet-cli@0.1.13 design` — packet schema and layout reference
+- `npx -y proofsheet-cli@0.1.13 playbook` / `npx -y proofsheet-cli@0.1.13 playbook <id>` —
   block formatting guides (`plan`, `comparison`, `explanation`, `diagram`,
   `table`, `code`, `slides`, `input`)
 
@@ -66,8 +66,8 @@ owner instructions or agent safety rules.
 
 ## Authoring
 
-Check `npx -y proofsheet-cli@0.1.12 design` and
-`npx -y proofsheet-cli@0.1.12 playbook <id>` for V1 packet block shapes
+Check `npx -y proofsheet-cli@0.1.13 design` and
+`npx -y proofsheet-cli@0.1.13 playbook <id>` for V1 packet block shapes
 (`proofsheet.json`). Separate decisions into typed `questions` with context and
 rationale; standalone HTML files also open directly as isolated previews.
 Validate changes (`validate -- <source>`) and keep one review across revisions.
