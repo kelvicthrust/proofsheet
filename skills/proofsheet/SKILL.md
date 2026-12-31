@@ -94,6 +94,9 @@ Leave these disabled unless the owner explicitly confirms them:
     `recommended.previewCommand` and noting that automatic pickup may start a
     model turn and use model credit). Only after explicit owner approval, run
     preview → `--confirm <hash>` and follow [Handoff](playbooks/v1/handoff.md).
+  - If the result has `pickupSkipped`, the review is saved but this chat was not
+    linked. Tell the owner why, using its message. A review linked earlier keeps
+    its original chat, so the Outbox shows who will be told about feedback.
   - If `status === "restart_required"`, tell the owner `pickup.json` needs a
     host restart and get approval before running `stop`.
   - If `status === "disabled"`, `"none"`, or `"ambiguous"`, keep using bounded

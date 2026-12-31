@@ -559,7 +559,37 @@ if (isSend && state.hangMs) {
     bindSource: 'orca',
     caller: { orca: { conversationId: 'orca-chat-1' } },
   });
+  assert.equal(openedOrca.pickupSkipped, undefined);
   const authOrca = await pair(openedOrca.review, openedOrca.url);
+
+  // An automatic link that fails still saves the review, and says why without naming the chat.
+  const strayDir = makeTemp(t, 'ps-t4-stray-');
+  const fStray = join(strayDir, 'stray.json');
+  writeFileSync(fStray, JSON.stringify({ ...pkt, key: 'stray-k' }));
+  copyFileSync('tests/fixtures/modal.html', join(strayDir, 'modal.html'));
+  const stray = await host.invoke('open', {
+    workspace: strayDir,
+    path: fStray,
+    bindSource: 'auto',
+    bindOptional: true,
+    caller: { orca: { conversationId: 'orca-chat-1' }, workspace: dir },
+  });
+  assert.equal(stray.recontact, undefined);
+  assert.equal(stray.pickupSkipped.code, 'workspace');
+  assert.doesNotMatch(JSON.stringify(stray.pickupSkipped), /orca-chat-1/);
+
+  // A skipped attempt on an existing review leaves the original notification target intact.
+  const repeated = await host.invoke('open', {
+    workspace: dir,
+    path: fOrca,
+    grant: false,
+    bindSource: 'auto',
+    bindOptional: true,
+    caller: { orca: { conversationId: 'orca-chat-2' }, paseo: { conversationId: 'paseo-chat-2' } },
+  });
+  assert.equal(repeated.review, openedOrca.review);
+  assert.equal(repeated.pickupSkipped.code, 'source');
+  assert.doesNotMatch(JSON.stringify(repeated.pickupSkipped), /orca-chat-2|paseo-chat-2/);
   const batchResOrca = await fetch(`${host.origin}/v1/reviews/${openedOrca.review}/batches`, {
     method: 'POST',
     headers: authOrca,
@@ -576,6 +606,7 @@ if (isSend && state.hangMs) {
     await fetch(`${host.origin}/v1/reviews/${openedOrca.review}/state`, { headers: authOrca })
   ).json()) as any;
   assert.equal(stOrca.recontact.mode, 'orca');
+  assert.equal(stOrca.recontact.binding, openedOrca.recontact.binding);
   assert.equal(stOrca.recontact.eligibleBatchId, 'BO1');
   assert.doesNotMatch(JSON.stringify(stOrca.recontact), /orca-chat-1/);
 

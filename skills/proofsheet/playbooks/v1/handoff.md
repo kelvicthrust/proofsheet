@@ -77,6 +77,11 @@ run the read-only `proofsheet setup pickup --detect --json` check once.
   before running `proofsheet stop`. Repeat the original `open --json` from the
   same harness and workspace to start the host and verify the binding. Use the
   latest link because a new grant revokes the previous unused one.
+- If the result has `pickupSkipped`, this chat was not linked. Tell the owner why,
+  using its message. A review linked earlier keeps its original chat, so point the
+  owner to the Outbox for the chat that will be told about feedback. For code
+  `workspace`, run from the project and keep the source there or in this chat's own
+  scratch folder.
 - For `disabled`, `none`, or `ambiguous`, or if binding still fails, use bounded
   `poll` and the copyable resume message without further prompts.
 

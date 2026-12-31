@@ -1,8 +1,8 @@
 // T4 confirmed pickup: one verified source per review epoch and a durable,
 // at-most-once contact ledger. Lives in the single writer worker and never
 // writes transcript events or review versions.
-import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { isAbsolute, relative } from 'node:path';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { basename, dirname, isAbsolute, relative } from 'node:path';
 import {
   validateReconnect,
   type Recontact,
@@ -38,6 +38,8 @@ export type Caller = {
   workspace?: string;
   /** Physical verified session scratch directory (never from browser). */
   scratchDir?: string;
+  /** Physical Antigravity `brain` directory claimed for this Orca chat. bind() checks who owns it. */
+  agentDir?: string;
 };
 // Opaque, single-use and only valid on the instance that verified it.
 export type SourceProof = Readonly<{ review: string }>;
@@ -48,7 +50,7 @@ type Proven = {
   source: Source;
   capabilityHash: string | null;
   callerWorkspace?: string;
-  callerScratchDir?: string;
+  callerDirs: { scratch?: string; owned?: string };
 };
 type Binding = Source & {
   binding: string;
@@ -155,7 +157,7 @@ export class Pickup {
         source,
         capabilityHash: route === 'nextTurn' ? hash(capability) : null,
         callerWorkspace: caller.workspace,
-        callerScratchDir: caller.scratchDir,
+        callerDirs: chatDirs(source, caller),
       });
       return proof;
     }
@@ -167,7 +169,7 @@ export class Pickup {
     const proven = this.#proofs.get(proof);
     if (!proven || proof.review !== review) fail(403, 'proof', 'Verify the source on this host again.');
     this.#proofs.delete(proof);
-    const { epoch, source, capabilityHash, callerWorkspace, callerScratchDir } = proven;
+    const { epoch, source, capabilityHash, callerWorkspace, callerDirs } = proven;
     this.#db.write(review, (h) => {
       if (h.closed !== 'open' || h.epoch !== epoch)
         fail(410, 'epoch', 'The review epoch changed. Verify the source again.');
@@ -175,8 +177,12 @@ export class Pickup {
         'SELECT workspace FROM reviews WHERE review=?',
         review,
       )!;
-      if (!workspaceMatches(source.workspaceId, workspace, callerWorkspace, callerScratchDir))
-        fail(403, 'workspace', 'The source belongs to another workspace.');
+      if (!workspaceMatches(source.workspaceId, workspace, callerWorkspace, callerDirs))
+        fail(
+          403,
+          'workspace',
+          'The review files or the current folder are outside this chat’s project and its own folders.',
+        );
       const prior = this.#binding(h);
       if (prior && (prior.enabled || !sameIdentity(prior, source))) return;
       this.#db.run(
@@ -501,15 +507,30 @@ function sameOrInside(child: string, parent: string): boolean {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }
 
+// Orca names a chat's folders after its session ID, so the ID it just verified proves
+// ownership. Only `brain` counts: the session root also holds sign-in files.
+function ownsAgentDir(source: Source, dir: string): boolean {
+  if (source.kind !== 'orca' || basename(dir) !== 'brain') return false;
+  const session = dirname(dir);
+  const id = source.conversationId.replace(/^orca_session_id:/, '');
+  const name = createHash('sha256').update(id).digest('hex').slice(0, 32);
+  return basename(dirname(session)) === 'agy-sessions' && basename(session) === name;
+}
+
+function chatDirs(source: Source, { scratchDir, agentDir }: Caller): Proven['callerDirs'] {
+  const owned = agentDir && ownsAgentDir(source, agentDir) ? agentDir : undefined;
+  return { scratch: scratchDir, owned };
+}
+
 function workspaceMatches(
   sourceWorkspace: string,
   reviewWorkspace: string,
-  callerWorkspace?: string,
-  callerScratchDir?: string,
+  callerWorkspace: string | undefined,
+  { scratch, owned }: Proven['callerDirs'],
 ): boolean {
   if (sourceWorkspace === reviewWorkspace) return true;
-  if (!callerWorkspace || !sameOrInside(callerWorkspace, sourceWorkspace)) return false;
-  if (sameOrInside(reviewWorkspace, sourceWorkspace)) return true;
-  if (callerScratchDir && sameOrInside(reviewWorkspace, callerScratchDir)) return true;
-  return false;
+  const within = (child: string, dirs: (string | undefined)[]) =>
+    dirs.some((dir) => dir !== undefined && sameOrInside(child, dir));
+  if (!callerWorkspace || !within(callerWorkspace, [sourceWorkspace, owned])) return false;
+  return within(reviewWorkspace, [sourceWorkspace, scratch, owned]);
 }

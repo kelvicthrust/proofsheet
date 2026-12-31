@@ -217,6 +217,7 @@ export async function startHost(opts: {
     });
     const review = result.review;
     let recontact: unknown;
+    let pickupSkipped: { code: string; message: string } | undefined;
     if (a.bindSource && opts.pickup) {
       try {
         recontact = await local('bindSource', {
@@ -225,8 +226,10 @@ export async function startHost(opts: {
           caller: a.caller ?? {},
         });
       } catch (error) {
-        const status = (error as { status?: number })?.status;
+        const { status, code, message } = error as { status?: number; code?: string; message?: string };
         if (!a.bindOptional || ![403, 409, 410, 422].includes(status ?? 0)) throw error;
+        // The review is saved and any earlier binding stays. Say that this caller was not linked.
+        pickupSkipped = { code: code ?? 'source', message: message ?? 'No chat was linked.' };
       }
     }
     stopWatch(review);
@@ -246,6 +249,7 @@ export async function startHost(opts: {
       ...result,
       ...(warnings.length ? { warnings } : {}),
       ...(recontact ? { recontact } : {}),
+      ...(pickupSkipped ? { pickupSkipped } : {}),
       ...(automatic || a.grant === false ? { url: origin + '/r/' + review } : await url({ review })),
     };
   }

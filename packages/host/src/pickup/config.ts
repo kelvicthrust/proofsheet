@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, openSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { canonical, fail, parseStrict } from '../../../contracts/src/index.ts';
 import type { Caller } from '../pickup.ts';
 import { checkBinary, type CustomHarnessRoute, type PickupConfig, type RouteBinary } from './exec.ts';
@@ -200,6 +200,14 @@ export function detectCallerFromEnv(
   if (physicalCwd) caller.workspace = physicalCwd;
   const scratch = verifiedDir(env.ORCA_CHAT_SCRATCH_DIR) ?? verifiedDir(env.PROOFSHEET_SCRATCH_DIR);
   if (scratch) caller.scratchDir = scratch;
+  // Antigravity keeps an Orca chat's files beside its scratch folder, under the same name.
+  const orcaScratch = orcaChat && verifiedDir(env.ORCA_CHAT_SCRATCH_DIR);
+  if (orcaScratch) {
+    const agentDir = verifiedDir(
+      join(dirname(dirname(orcaScratch)), 'agy-sessions', basename(orcaScratch), 'brain'),
+    );
+    if (agentDir) caller.agentDir = agentDir;
+  }
   return caller;
 }
 
