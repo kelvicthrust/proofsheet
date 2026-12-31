@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -137,6 +137,113 @@ test('Annotate lights up, marks and anchors exactly the element under the pointe
     // Offsets count Unicode scalars, so the emoji is one.
     expect(anchors.find((a: any) => a.block === 'prose').start).toBe([...'First 🧭 paragraph.'].length + 1);
     expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+    await host.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a note keeps its buttons on screen as the text grows', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'ps-grow-'));
+  const home = join(root, 'state');
+  mkdirSync(home, { mode: 0o700 });
+  copyFileSync('tests/fixtures/modal.html', join(root, 'modal.html'));
+  const { startHost } = await import('../../packages/host/src/index.ts');
+  const host = await startHost({ root: home, port: 0 });
+  try {
+    const packet = JSON.parse(readFileSync('docs/tech/packet.example.json', 'utf8'));
+    packet.assets = [{ id: 'modal', path: 'modal.html', mediaType: 'text/html' }];
+    packet.questions = [];
+    packet.documents = [
+      {
+        id: 'doc',
+        title: 'Notes',
+        sources: [],
+        blocks: [
+          ...Array.from({ length: 30 }, (_, i) => ({
+            id: `p${i}`,
+            kind: 'prose',
+            markdown: `Paragraph number ${i}.`,
+          })),
+          { id: 'demo', kind: 'preview', asset: 'modal', title: 'Demo', resources: [] },
+        ],
+      },
+    ];
+    const path = join(root, 'test.json');
+    writeFileSync(path, JSON.stringify(packet));
+    const { url } = await host.invoke('open', { path, workspace: root, watch: false });
+    await page.goto(url);
+    await page.locator('#annotate').click();
+
+    const phone = page.viewportSize()!.width <= 760;
+    const composer = page.locator('#composer');
+    const text = composer.locator('textarea');
+    const queue = composer.locator('[data-action=queue]');
+    const long = 'A long note that wraps over many lines. '.repeat(20);
+    const bottom = async (element: Locator) => {
+      const box = (await element.boundingBox())!;
+      return box.y + box.height;
+    };
+    const height = async () => (await composer.boundingBox())!.height;
+    const growsOnScreen = async () => {
+      const before = await height();
+      await text.fill(long);
+      await expect.poll(height).toBeGreaterThan(before + 60);
+      await expect(queue).toBeInViewport({ ratio: 1 });
+      expect(await bottom(composer)).toBeLessThanOrEqual(page.viewportSize()!.height);
+    };
+
+    // A note under a passage low on the page.
+    const low = page.locator('#block-p20 p');
+    await low.evaluate((p) => {
+      const surface = document.querySelector('#view-document')!;
+      surface.scrollTop += p.getBoundingClientRect().bottom - surface.getBoundingClientRect().bottom + 260;
+    });
+    await low.click();
+    await growsOnScreen();
+    await queue.click();
+    await expect(composer).toBeHidden();
+
+    // A note above a passage at the very bottom never grows over the passage.
+    if (!phone) {
+      const last = page.locator('#block-p21 p');
+      await last.evaluate((p) => {
+        const surface = document.querySelector('#view-document')!;
+        surface.scrollTop += p.getBoundingClientRect().bottom - surface.getBoundingClientRect().bottom + 20;
+      });
+      await last.click();
+      await growsOnScreen();
+      expect(await bottom(composer)).toBeLessThanOrEqual((await last.boundingBox())!.y);
+      await queue.click();
+    }
+
+    // A note in the corner, over a prototype.
+    await page.getByRole('button', { name: 'Prototype', exact: true }).click();
+    await page.getByRole('button', { name: 'Note on whole preview' }).click();
+    await growsOnScreen();
+
+    if (!phone) {
+      // A persisted wide rail can leave less than the usual composer width after resizing.
+      const original = page.viewportSize()!;
+      await page.evaluate(() => document.body.style.setProperty('--rail', '560px'));
+      await page.setViewportSize({ width: 800, height: 860 });
+      const stage = (await page.locator('#stage').boundingBox())!;
+      await expect
+        .poll(() => composer.evaluate((el) => el.getBoundingClientRect().right))
+        .toBeLessThanOrEqual(stage.x + stage.width);
+      await expect(queue).toBeInViewport({ ratio: 1 });
+      await page.evaluate(() => document.body.style.removeProperty('--rail'));
+      await page.setViewportSize(original);
+    }
+
+    // Too short for the whole note: it stays inside the window and scrolls to its buttons.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 300 });
+    await expect.poll(() => bottom(composer)).toBeLessThanOrEqual(300);
+    await queue.scrollIntoViewIfNeeded();
+    await expect(queue).toBeInViewport({ ratio: 1 });
+    await queue.click();
+    await expect(composer).toBeHidden();
   } finally {
     await page.close();
     await host.close();

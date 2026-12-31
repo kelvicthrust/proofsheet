@@ -251,12 +251,12 @@
   padding-left: 1.45em;
 }
 .doc .md-h {
-  font: 650 1rem/1.38 var(--sans);
+  font: 650 0.941em/1.38 var(--sans);
   color: var(--ink);
   margin: 24px 0 8px;
 }
 .doc h4.md-h {
-  font-size: 0.94rem;
+  font-size: 0.885em;
   color: var(--ink-2);
 }
 .md-quote {
@@ -513,6 +513,15 @@
   align-self: center;
 }
 @media (min-width: 761px) {
+  body:not(.rail-collapsed) #composer {
+    max-width: calc(100vw - var(--rail) - 20px);
+  }
+  #composer .ft {
+    flex-wrap: wrap;
+  }
+  #composer .ft p {
+    min-width: 5rem;
+  }
   body.rail-collapsed {
     grid-template: 'top' auto 'stage' minmax(0, 1fr) / minmax(0, 1fr);
   }

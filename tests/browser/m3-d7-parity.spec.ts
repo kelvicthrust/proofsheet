@@ -269,3 +269,98 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('the reading column follows the space beside the rail and a long prototype title wraps', async ({
+  page,
+}) => {
+  const root = mkdtempSync(join(tmpdir(), 'ps-width-'));
+  const home = join(root, 'state');
+  const work = join(root, 'work');
+  mkdirSync(home, { mode: 0o700 });
+  mkdirSync(work, { mode: 0o700 });
+  copyFileSync('tests/fixtures/modal.html', join(work, 'modal.html'));
+  const file = join(work, 'packet.json');
+  writeFileSync(
+    file,
+    JSON.stringify({
+      schemaVersion: 1,
+      key: 'reading-width',
+      project: 'Proofsheet',
+      title: 'Reading width',
+      summary: 'Check the reading column.',
+      outcome: 'The column uses the space it has.',
+      changes: [],
+      sources: [],
+      assets: [{ id: 'modal', path: 'modal.html', mediaType: 'text/html' }],
+      documents: [
+        {
+          id: 'doc1',
+          title: 'Plan',
+          sources: [],
+          blocks: [
+            { id: 'p1', kind: 'prose', markdown: 'A paragraph that fills the column. '.repeat(20) },
+            {
+              id: 'prev1',
+              kind: 'preview',
+              asset: 'modal',
+              title: 'Interactive mockup with a status bar, inline review and home options. '
+                .repeat(3)
+                .trim(),
+              resources: [],
+            },
+          ],
+        },
+      ],
+      questions: [],
+    }),
+  );
+  const host = await startHost({ root: home, port: 0 });
+  try {
+    const { url } = await host.invoke('open', { workspace: work, path: file, watch: false });
+    await page.goto(url);
+    await expect(page.locator('#block-p1')).toBeVisible();
+    const measure = () =>
+      page.evaluate(() => {
+        const surface = document.querySelector('#view-document')!;
+        const text = document.querySelector('#block-p1 p')!.getBoundingClientRect();
+        const button = document.querySelector('#block-prev1 .btn')!.getBoundingClientRect();
+        return {
+          text: text.width,
+          overhang: button.right - text.right,
+          buttonHeight: button.height,
+          sideways: surface.scrollWidth - surface.clientWidth,
+        };
+      });
+    const fits = (at: Awaited<ReturnType<typeof measure>>) => {
+      expect(at.overhang).toBeLessThanOrEqual(1);
+      expect(at.sideways).toBe(0);
+      expect(at.buttonHeight).toBeGreaterThan(45);
+    };
+    fits(await measure());
+
+    if (page.viewportSize()!.width > 760) {
+      await page.setViewportSize({ width: 1720, height: 900 });
+      const rail = (px: number) =>
+        page.evaluate((width) => document.body.style.setProperty('--rail', `${width}px`), px);
+      await rail(560);
+      const wideRail = await measure();
+      fits(wideRail);
+      expect(wideRail.text).toBeGreaterThan(780);
+      await rail(300);
+      const narrowRail = await measure();
+      fits(narrowRail);
+      expect(narrowRail.text).toBeGreaterThan(wideRail.text);
+      await page.locator('#collapseRail').click();
+      await expect(page.locator('#side')).toBeHidden();
+      const noRail = await measure();
+      fits(noRail);
+      expect(noRail.text).toBeGreaterThan(narrowRail.text);
+      // Wider, but never so wide that lines become hard to follow.
+      expect(noRail.text).toBeLessThan(960);
+    }
+  } finally {
+    await page.close();
+    await host.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
