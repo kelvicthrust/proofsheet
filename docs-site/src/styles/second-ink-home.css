@@ -741,11 +741,11 @@ body:has([data-si-home]) .ps-footer-splash {
   color: #c5cce0;
 }
 
-/* Section 3: Outbox at 1:1 (376 x 516) and the whole phone screen at the same
-   516px height (390/844 gives 238.5px), with the explainer between them. */
+/* Section 3: Outbox at 1:1 (391 x 452) and the whole phone screen at the same
+   452px height (390/844 gives 209px), with the explainer between them. */
 .si-overnight-cols {
   display: grid;
-  grid-template-columns: 376px minmax(0, 1fr) 238.5px;
+  grid-template-columns: 391px minmax(0, 1fr) 209px;
   gap: 48px;
 }
 .si-dark-shot {
@@ -843,7 +843,7 @@ body:has([data-si-home]) .ps-footer-splash {
 @media (max-width: 1100px) {
   /* Captures stay paired at one height; the explainer drops beneath them. */
   .si-overnight-cols {
-    grid-template-columns: 376px 238.5px;
+    grid-template-columns: 391px 209px;
     grid-template-areas: 'outbox phone' 'explain explain';
     justify-content: center;
     gap: 32px;
@@ -930,9 +930,9 @@ body:has([data-si-home]) .ps-footer-splash {
     grid-template-areas: 'outbox' 'explain' 'phone';
   }
   .si-outbox-col {
-    max-width: 376px;
+    max-width: 391px;
   }
   .si-phone-col {
-    max-width: 238.5px;
+    max-width: 209px;
   }
 }

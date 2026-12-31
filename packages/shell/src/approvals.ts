@@ -46,7 +46,7 @@ export function blockers(q: Approval, { state, drafts, conflicts }: View) {
           'question' in i &&
           i.question === id &&
           i.revision === state.revision &&
-          ['clarify', 'defer'].includes(i.kind),
+          ['clarify', 'defer', 'reopen'].includes(i.kind),
       )
     )
       held.push(id);

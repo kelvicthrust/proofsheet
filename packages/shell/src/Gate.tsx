@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { resumeMessage } from './outbox.tsx';
+import { resumeMessage } from './messages.tsx';
 
 export function ProofsheetMark({ size = 24 }: { size?: number }) {
   return (

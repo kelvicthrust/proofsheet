@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router/dom';
 import { ReviewRoute } from './App.tsx';
 import './d7.css';
 import './shell.css';
+import './panel.css';
 
 // Strip the one-time grant before anything renders or loads.
 const grant = new URLSearchParams(location.hash.slice(1)).get('grant');

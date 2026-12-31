@@ -1,312 +1,341 @@
-// The Outbox drawer: batch message, partial send, receipts, replies and pickup.
-import { useEffect, useRef, useState } from 'react';
-import type { Item } from '../../contracts/src/index.ts';
+// The Outbox: one bar at the bottom of every tab, and the panel it opens to check and send.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Batch, Item } from '../../contracts/src/index.ts';
 import { ACCEPT, limitProblem } from './attachments.ts';
 import type { Controller, Snapshot } from './controller.ts';
-import { newDraft, selectionProblem, statusOf, type Draft } from './drafts.ts';
-import { Attachments, imageTarget, Thumb } from './files.tsx';
+import { selectionProblem, statusOf, type Draft } from './drafts.ts';
+import { AttachButton, Attachments, imageTarget } from './files.tsx';
+import { Chevron, Down, Up } from './icons.tsx';
 import { Conflict, imageCount, itemSummary } from './rail.tsx';
-import { pickupOffer, sameOffer, type Offer } from './pickup.ts';
-import { Markdown } from './content.tsx';
+import { countWords, readyWords, sendWords } from './thread.ts';
 
-export const resumeMessage = (review: string) =>
-  `Resume Proofsheet review ${review} on this host and check outstanding feedback.`;
-
-async function copy(text: string, notify: (s: string) => void) {
-  try {
-    await navigator.clipboard.writeText(text);
-    notify('Copied.');
-  } catch {
-    notify(`Copy this text: ${text}`);
-  }
-}
-
-function Pickup({ controller, snap }: { controller: Controller; snap: Snapshot }) {
-  const [confirmation, setConfirmation] = useState<Offer | null>(null);
+/** Everything the bar, the phone buttons and the panel need to agree on. */
+export function outboxOf(snap: Snapshot) {
   const state = snap.state!;
-  const contact = state.recontact;
-  const offer = pickupOffer(state);
-  const live = snap.online && !snap.parked && snap.ending === 'idle';
-  const confirming = live && sameOffer(offer, confirmation);
-  useEffect(() => {
-    if (!confirming) setConfirmation(null);
-  }, [confirming]);
-  if (state.presence.listener !== 'absent') return null;
-  if (!state.openItems.length && !snap.sent.some((s) => s.receipt.sequence > state.cursor)) return null;
-  const local = snap.reconnect;
-  const status = local?.busy
-    ? 'pending'
-    : contact.state === 'idle' && local && sameOffer(local.offer, offer)
-      ? local.state
-      : contact.state;
-  const words: Record<string, string> = {
-    pending: 'Requesting pickup…',
-    requested: contact.delivery === 'nextTurn' ? 'Waiting for next terminal turn' : 'Pickup requested',
-    unknown: 'Could not confirm request',
-    unavailable: 'The original conversation is unavailable',
+  const readOnly = state.closed !== 'open' || state.revision !== state.head;
+  const version = (d: Draft) =>
+    d.questionId ? state.questions.find((q) => q.id === d.questionId)?.version : undefined;
+  const status = (d: Draft) => statusOf(d, version(d));
+  const reserved = new Set(snap.pending?.reserved.map((r) => `${r.key}:${r.version}`));
+  const all = Object.values(snap.drafts)
+    .map((r) => r.data)
+    .filter((d) => !reserved.has(`${d.key}:${d.version}`));
+  const queued = all.filter((d) => d.queued);
+  const ready = queued.filter((d) => d.pick && status(d) === 'queued');
+  const unfinished = all.filter((d) => !d.queued && status(d) === 'draft');
+  const files = snap.message.files ?? [];
+  const message = !readOnly && Boolean(snap.message.text.trim() || files.length);
+  const failed = Boolean(snap.pending) && snap.delivery !== 'sending';
+  const items = ready.map((d) => d.queued!.item);
+  const held = queued.length - ready.length;
+  const summary = failed
+    ? 'Not sent. Open to try again'
+    : snap.pending
+      ? 'Sending…'
+      : readyWords(items, message) ||
+        (held
+          ? `${held} ${held === 1 ? 'item needs' : 'items need'} another look`
+          : state.closed !== 'open'
+            ? 'This review has ended'
+            : readOnly
+              ? 'This revision is read-only'
+              : 'Message the agent');
+  return {
+    readOnly,
+    status,
+    queued,
+    ready,
+    unfinished,
+    files,
+    message,
+    failed,
+    items,
+    summary,
+    count: ready.length + Number(message),
+    kind: failed ? 'retry' : ready.length || message ? 'ready' : '',
   };
-  const eligible = status === 'idle' && offer && local?.offer.batchId !== offer.batchId;
+}
+type Contents = ReturnType<typeof outboxOf>;
+
+export function OutboxBar({ box, open }: { box: Contents; open: () => void }) {
   return (
-    <div className="batch">
-      <p>
-        <b>Saved on host · waiting for agent</b>
-      </p>
-      {state.closed !== 'open' && <p>The review ended. Copy the message to recover final work.</p>}
-      {contact.retryAfter && <p>Check again after {new Date(contact.retryAfter).toLocaleTimeString()}.</p>}
-      <p role="status">
-        {words[status]}{' '}
-        {(words[status] || contact.retryAfter || !live) && (
-          <button type="button" className="link" disabled={local?.busy} onClick={controller.actions.check}>
-            Check status
-          </button>
-        )}
-      </p>
+    <div className="side-f" id="sideFoot">
       <button
         type="button"
-        className="link"
-        onClick={() => void copy(resumeMessage(state.review), controller.actions.notify)}
+        id="outboxBtn"
+        data-action="outbox"
+        data-s={box.kind}
+        aria-expanded={false}
+        onClick={open}
       >
-        Copy resume message
+        <Up />
+        <span id="obLabel">Outbox</span> <span id="obSub">{box.summary}</span>
       </button>
-      {eligible && !confirming && (
-        <p>
-          <button type="button" className="btn alt" disabled={!live} onClick={() => setConfirmation(offer)}>
-            Reconnect to original source
-          </button>
-        </p>
-      )}
-      {eligible && confirming && confirmation && (
-        <div role="group" aria-label="Confirm pickup request">
-          <p>
-            Ask the original {confirmation.source} “<bdi>{confirmation.target}</bdi>” to pick up batch{' '}
-            {confirmation.batchId} by {confirmation.method}. {confirmation.usage}
-          </p>
-          <div className="ft">
-            <p />
-            <button type="button" className="btn q2" onClick={() => setConfirmation(null)}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setConfirmation(null);
-                void controller.actions.reconnect(confirmation);
-              }}
-            >
-              Send request
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
-function History({
-  controller,
-  snap,
-  followUp,
-  showContext,
-}: {
-  controller: Controller;
-  snap: Snapshot;
-  followUp: (draft: Draft) => void;
-  showContext: (block: string) => void;
-}) {
-  const state = snap.state!;
+/** What was sent but not confirmed, exactly as it will be sent again. */
+function Unconfirmed({ controller, snap }: { controller: Controller; snap: Snapshot }) {
+  const pending = snap.pending!;
+  const items = (JSON.parse(pending.body) as Batch).items.filter((i) => i.id !== pending.messageId);
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (open) void controller.actions.history();
-  }, [open, state.cursor]);
-  const items = new Map<string, Item>(
-    snap.entries.flatMap((e) =>
-      e.kind === 'batch' ? e.body.items.map((i) => [i.id, i] as [string, Item]) : [],
-    ),
-  );
-  const latest = state.revision === state.head && state.closed === 'open';
+  const problem = snap.delivery !== 'sending';
+  const original = pending.files?.find((f) => f.digest === snap.missingImage);
+  const { binding, targetLabel } = snap.state!.recontact;
+  const notifies = pending.notifyBinding && pending.notifyBinding === binding ? targetLabel : undefined;
   return (
-    <>
-      <h3>
-        <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
-          Conversation{state.unreadCount ? ` (${state.unreadCount} unread)` : ''}
-        </button>
-      </h3>
-      {open &&
-        snap.entries.map((entry) =>
-          entry.kind === 'closure' ? (
-            <p className="batch" key={entry.sequence}>
-              Review ended by the {entry.body.actor} · {new Date(entry.at).toLocaleString()}
+    <div data-pending={pending.batchId}>
+      {problem && (
+        <div className="fail" role="alert">
+          {snap.delivery === 'reconcile' ? (
+            <p>
+              Not sent, because this review has ended or closed since. Everything is saved on this device and
+              won’t be sent again by itself.
             </p>
-          ) : entry.kind === 'batch' ? (
-            <div className="batch" key={entry.sequence}>
-              <p>
-                <b>You sent</b> · R{entry.revision} · {new Date(entry.at).toLocaleString()}
-              </p>
-              {entry.body.items.map((item) => {
-                const anchor = 'anchor' in item ? item.anchor : undefined;
-                return (
-                  <div key={item.id}>
-                    <p className="said">
-                      {'question' in item && item.question ? `${item.question} · ` : ''}
-                      {itemSummary(item)}
-                    </p>
-                    {('files' in item ? item.files : undefined)?.map((digest, i) => (
-                      <Thumb
-                        key={digest}
-                        controller={controller}
-                        digest={digest}
-                        name={`Sent image ${i + 1}`}
-                      />
-                    ))}
-                    {anchor && entry.revision === state.revision && (
-                      <button
-                        type="button"
-                        className="link"
-                        onClick={() => {
-                          document.getElementById('outbox')?.hidePopover();
-                          showContext(anchor.block);
-                        }}
-                      >
-                        Show in the review
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ) : entry.kind !== 'reply' ? null : (
-            <div
-              className="batch"
-              key={entry.sequence}
-              data-unread={entry.sequence > state.readSeq || undefined}
-            >
-              <div className="said">
-                <Markdown source={entry.body.text} />
-              </div>
-              {entry.body.items.map((outcome) => {
-                const item = items.get(outcome.id);
-                return (
-                  <p key={outcome.id}>
-                    <b>{outcome.outcome}</b> · {item ? itemSummary(item) : outcome.id}
-                    {outcome.reason ? ` · ${outcome.reason}` : ''}{' '}
-                    {latest && item && (
-                      <button
-                        type="button"
-                        className="link"
-                        onClick={() =>
-                          followUp(
-                            newDraft(`n:${crypto.randomUUID()}`, state.revision, {
-                              follows: outcome.id,
-                              where: 'Follow-up',
-                              quote: itemSummary(item),
-                              ...('question' in item && item.question ? { questionId: item.question } : {}),
-                              ...('anchor' in item && item.anchor ? { anchor: item.anchor } : {}),
-                            }),
-                          )
-                        }
-                      >
-                        Follow up
-                      </button>
-                    )}{' '}
-                    {latest && (outcome.outcome === 'applied' || outcome.outcome === 'answered') && (
-                      <button
-                        type="button"
-                        className="link"
-                        onClick={() =>
-                          void controller.actions.decide({
-                            kind: 'reopenItem',
-                            version: state.version,
-                            item: outcome.id,
-                            itemVersion: outcome.version,
-                          })
-                        }
-                      >
-                        Reopen
-                      </button>
-                    )}
-                  </p>
-                );
-              })}
-            </div>
-          ),
-        )}
-      {open && state.unreadCount > 0 && snap.entries.at(-1)?.sequence === state.cursor && (
-        <button
-          type="button"
-          className="btn alt"
-          onClick={() => void controller.actions.decide({ kind: 'read', through: state.cursor })}
-        >
-          Mark as read
-        </button>
+          ) : snap.missingImage ? (
+            <label>
+              Not sent. Choose the original image again{original ? `: ${original.name}` : ''}
+              <input
+                type="file"
+                accept={ACCEPT}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void controller.actions.restoreImage(file);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          ) : (
+            <p>
+              Not sent. {snap.failure} Everything is saved on this device, and trying again won’t send
+              anything twice.
+            </p>
+          )}
+        </div>
       )}
-    </>
+      {items.length > 0 && (
+        <>
+          <div className="obi">
+            <span>{countWords(items)}</span>
+            <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? 'Hide' : 'Show'}
+            </button>
+          </div>
+          {open && (
+            <ul className="obl">
+              {items.map((item) => (
+                <li className="row" key={item.id}>
+                  <Mark item={item} />
+                  <div>
+                    <p className="v">{itemWords(item, snap)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {(pending.message || Boolean(pending.messageFiles?.length)) && (
+        <div className="dock">
+          <p className="lab">Your message</p>
+          <p className="lockm">{pending.message || imageCount(pending.messageFiles?.length)}</p>
+        </div>
+      )}
+      {Boolean(pending.files?.length) && (
+        <p className="stat2">
+          {imageCount(pending.files?.length)} {problem ? 'saved on this device' : 'being sent'}.
+        </p>
+      )}
+      {problem && notifies && (
+        <p className="stat2">
+          “<bdi>{notifies}</bdi>” will be notified if the agent isn’t listening.
+        </p>
+      )}
+      {pending.end && <p className="stat2">This also ends the review.</p>}
+    </div>
   );
 }
 
-/** End review is a separate, confirmed secondary action. */
-function Ending({ controller, snap, unsent }: { controller: Controller; snap: Snapshot; unsent: boolean }) {
-  const [confirming, setConfirming] = useState(false);
-  const busy = Boolean(snap.pending) || snap.preparing;
-  if (snap.ending !== 'idle') {
-    return (
-      <p className="stat" role="status">
-        {snap.ending === 'sending'
-          ? 'Ending the review…'
-          : snap.ending === 'received'
-            ? 'Request received · updating…'
-            : 'Could not confirm that the review ended. '}{' '}
-        {snap.ending === 'received' && (
-          <button type="button" className="link" onClick={controller.actions.check}>
-            Check status
-          </button>
-        )}
-        {snap.ending === 'unsure' && (
-          <button type="button" className="link" onClick={() => void controller.actions.end()}>
-            Retry ending
-          </button>
-        )}
-      </p>
-    );
-  }
-  if (confirming) {
-    return (
-      <div role="group" aria-label="Confirm ending the review">
-        <p className="stat">
-          End this review without sending?
-          {unsent ? ' Your unsent work stays on this device and the agent will not receive it.' : ''}
-        </p>
-        <div className="ft">
-          <p />
-          <button type="button" className="btn q2" onClick={() => setConfirming(false)}>
-            {unsent ? 'Cancel and keep drafts' : 'Cancel'}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={busy || !snap.online}
-            onClick={() => {
-              setConfirming(false);
-              void controller.actions.end();
-            }}
-          >
-            End without sending
-          </button>
-        </div>
-      </div>
-    );
-  }
+const itemWords = (item: Item, snap: Snapshot) =>
+  itemSummary(
+    item,
+    snap.state!.packet.questions.find((q) => 'question' in item && q.id === item.question),
+  );
+
+export function Mark({ item, number }: { item: { kind: string; question?: string }; number?: number }) {
   return (
-    <div className="ft">
-      <p />
-      <button
-        type="button"
-        className="link"
-        disabled={busy || !snap.online}
-        onClick={() => setConfirming(true)}
-      >
-        End review…
-      </button>
+    <span className="mk">
+      {item.question ? (
+        <span className="tag">{item.question}</span>
+      ) : (
+        <span className="pin">{number ?? '✎'}</span>
+      )}
+    </span>
+  );
+}
+
+function Ready({
+  controller,
+  snap,
+  box,
+  edit,
+}: {
+  controller: Controller;
+  snap: Snapshot;
+  box: Contents;
+  edit: (draft: Draft) => void;
+}) {
+  const state = snap.state!;
+  const notes = Object.values(snap.drafts)
+    .map((r) => r.data)
+    .filter((d) => d.key.startsWith('n:'));
+  return (
+    <ul className="obl" id="obList">
+      {box.queued.map((d) => {
+        const status = box.status(d);
+        const item = d.queued!.item;
+        const saving = snap.queueing.includes(d.key);
+        const words = d.reopen
+          ? `Reopen: ${d.quote}`
+          : itemSummary(
+              item,
+              state.packet.questions.find((q) => q.id === d.questionId),
+            );
+        const own = item.kind === 'answer' || d.reopen ? d.queued!.fields.note : '';
+        const name = d.questionId ?? (words || 'this note');
+        const about = [d.reopen ? '' : d.where, imageCount(d.queued!.fields.files?.length)];
+        return (
+          <li className="row" data-row={d.key} key={d.key}>
+            <Mark
+              item={{ kind: item.kind, question: d.questionId }}
+              number={notes.findIndex((n) => n.key === d.key) + 1}
+            />
+            <div>
+              <p className="v">{words}</p>
+              {own && <p className="m">{own}</p>}
+              {about.some(Boolean) && <p className="m">{about.filter(Boolean).join(' · ')}</p>}
+              {status === 'edited' && <p className="w">You changed this. Update it before sending.</p>}
+              {status === 'stale' && <p className="w">The question changed. Update it before sending.</p>}
+              {status === 'queued' && !d.pick && <p className="w">Left out of this send.</p>}
+            </div>
+            <div className="a">
+              <button type="button" aria-label={`Edit ${name}`} onClick={() => edit(d)}>
+                Edit
+              </button>
+              {!box.readOnly &&
+                (d.pick ? (
+                  <button
+                    type="button"
+                    aria-label={`Not now: keep ${name} as a draft`}
+                    disabled={saving}
+                    onClick={() => {
+                      // This row is about to go.
+                      document.getElementById('obClose')?.focus({ preventScroll: true });
+                      controller.actions.unqueue(d);
+                    }}
+                  >
+                    Not now
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`Include ${name}`}
+                    disabled={saving}
+                    onClick={() => controller.actions.pick(d, true)}
+                  >
+                    Include
+                  </button>
+                ))}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Older({
+  controller,
+  snap,
+  readOnly,
+}: {
+  controller: Controller;
+  snap: Snapshot;
+  readOnly: boolean;
+}) {
+  const state = snap.state!;
+  if (!snap.older.length) return null;
+  return (
+    <details className="past" data-section="older">
+      <summary>
+        <Chevron />
+        <span className="t">
+          <b>Never sent, from earlier revisions</b>
+          <span className="s">{snap.older.length}</span>
+        </span>
+      </summary>
+      <ul className="obl">
+        {snap.older.map((d) => (
+          <li className="row" key={`${d.revision}:${d.key}`}>
+            <Mark item={{ kind: '', question: d.questionId }} />
+            <div>
+              <p className="v">
+                {[d.values.join(', '), d.text, d.note, imageCount(d.files?.length)]
+                  .filter(Boolean)
+                  .join(' · ') || d.quote}
+              </p>
+              <p className="m">
+                Revision {d.revision}
+                {d.where ? ` · ${d.where}` : ''}
+              </p>
+            </div>
+            {!readOnly &&
+              d.questionId &&
+              state.packet.questions.some((q) => q.id === d.questionId) &&
+              !snap.drafts[d.key] && (
+                <div className="a">
+                  <button type="button" onClick={() => controller.actions.copyForward(d)}>
+                    Use in revision {state.revision}
+                  </button>
+                </div>
+              )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** Ending is separate from sending: the far side of the row, and confirmed. */
+function EndQuestion({
+  unsent,
+  busy,
+  cancel,
+  end,
+}: {
+  unsent: number;
+  busy: boolean;
+  cancel(): void;
+  end(): void;
+}) {
+  return (
+    <div className="dock endq" role="group" aria-label="Confirm ending the review">
+      <p>
+        <b>End this review without sending?</b>{' '}
+        {unsent > 0 &&
+          (unsent === 1
+            ? 'Your unsent item stays on this device. The agent won’t get it.'
+            : `Your ${unsent} unsent items stay on this device. The agent won’t get them.`)}
+      </p>
+      <div className="send">
+        <button type="button" className="btn q2 flush" autoFocus onClick={cancel}>
+          Cancel
+        </button>
+        <button type="button" className="btn alt" disabled={busy} onClick={end}>
+          End without sending
+        </button>
+      </div>
     </div>
   );
 }
@@ -314,423 +343,298 @@ function Ending({ controller, snap, unsent }: { controller: Controller; snap: Sn
 export function Outbox({
   controller,
   snap,
+  box,
+  tight,
+  notify,
+  setNotify,
+  close,
   edit,
-  followUp,
-  showContext,
+  onSent,
 }: {
   controller: Controller;
   snap: Snapshot;
+  box: Contents;
+  /** Little height, as with a phone keyboard open. */
+  tight: boolean;
+  notify: boolean;
+  setNotify: (on: boolean) => void;
+  close: () => void;
   edit: (draft: Draft) => void;
-  followUp: (draft: Draft) => void;
-  showContext: (block: string) => void;
+  onSent: () => void;
 }) {
   const state = snap.state!;
-  const box = useRef<HTMLDivElement>(null);
-  const readOnly = state.closed !== 'open' || state.revision !== state.head;
-  const boundTarget =
-    state.recontact.mode !== 'copy' && state.recontact.binding && state.recontact.targetLabel?.trim()
-      ? {
-          source:
-            state.recontact.mode === 'orca'
-              ? 'Orca Chat'
-              : state.recontact.mode === 'paseo'
-                ? 'Paseo chat'
-                : 'original chat',
-          label: state.recontact.targetLabel.trim(),
-        }
-      : null;
-  const [autoNotify, setAutoNotify] = useState(true);
-  const version = (d: Draft) =>
-    d.questionId ? state.questions.find((q) => q.id === d.questionId)?.version : undefined;
-  const all = Object.values(snap.drafts).map((r) => r.data);
-  const reserved = new Set(snap.pending?.reserved.map((r) => `${r.key}:${r.version}`));
-  const queued = all.filter((d) => d.queued);
-  const ready = queued.filter((d) => d.pick && statusOf(d, version(d)) === 'queued');
-  const drafts = all.filter((d) => !d.queued && statusOf(d) === 'draft');
-  const attached = snap.message.files ?? [];
-  const message = !readOnly && (snap.message.text.trim() || attached.length) ? 1 : 0;
-  const count = ready.length + message;
-  const total = queued.length + message;
-  const adding = snap.adding.some((a) => a.target === 'message' || ready.some((d) => d.key === a.target));
-  const problem =
-    selectionProblem(ready, Boolean(message)) ||
-    limitProblem(attached) ||
-    (adding ? 'Finish adding images or remove failed ones before sending.' : '');
-  const saving = snap.queueing.length > 0;
-  const blocked =
-    Boolean(snap.storageError || problem || saving || Object.keys(snap.conflicts).length) ||
-    snap.preparing ||
-    snap.ending !== 'idle';
-  const names = ready.map((d) => d.questionId || d.where || 'note');
-  if (message) names.push('your message');
-  const what = names.length <= 3 ? names.join(' and ') : count + ' items';
-  const summary = snap.pending
-    ? 'One batch at a time. Anything here waits.'
-    : Object.keys(snap.conflicts).length
-      ? 'Resolve the conflicting edit before sending.'
-      : saving
-        ? 'Saving on this device…'
-        : problem ||
-          (!total
-            ? ''
-            : !count
-              ? 'Nothing is ready to send.'
-              : `Sends ${what}.${total > count ? ` ${total - count} stay here.` : ''}`);
-
-  // The drawer rises from its button and stays inside the rail.
+  const { recontact: contact, presence } = state;
+  const { readOnly, ready, queued, unfinished, files, message } = box;
+  const header = useRef<HTMLButtonElement>(null);
+  const [confirming, setConfirming] = useState(false);
+  const endButton = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
+  useLayoutEffect(() => {
+    // Cancel is gone, so the keyboard goes back to the button that asked.
+    if (asked.current && !confirming) endButton.current?.focus();
+    asked.current = confirming;
+  }, [confirming]);
+  // The list folds as the owner types, so the reply above stays in view, unless they asked to see it.
+  const [list, setList] = useState<'auto' | 'shown' | 'hidden'>('auto');
+  const listed = list === 'shown' || (list === 'auto' && !tight && !snap.message.text);
+  // Send appears where the bar was pressed. A second press of the same tap must not send.
+  // It looks ready meanwhile, so opening the Outbox never flashes grey.
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
-    const element = box.current!;
-    const place = (e: Event) => {
-      if ((e as ToggleEvent).newState !== 'open') return;
-      const button = document.getElementById('outboxBtn')!.getBoundingClientRect();
-      const side = document.getElementById('side')!.getBoundingClientRect();
-      const phone = matchMedia('(max-width:760px)').matches;
-      Object.assign(element.style, {
-        left: `${side.left + 8}px`,
-        width: `${side.width - 16}px`,
-        bottom: `${innerHeight - button.top + 10}px`,
-        maxHeight: `${button.top - (phone ? 0 : side.top + 52) - 18}px`,
-      });
-    };
-    element.addEventListener('beforetoggle', place);
-    return () => element.removeEventListener('beforetoggle', place);
+    header.current?.focus({ preventScroll: true });
+    const timer = setTimeout(() => setSettled(true), 500);
+    return () => clearTimeout(timer);
   }, []);
+  // Follow a send started here to its receipt, then show it in Messages.
+  const mine = useRef<string>(undefined);
+  const started = useRef(false);
+  useEffect(() => {
+    if (snap.pending && started.current) mine.current = snap.pending.batchId;
+    else if (!snap.pending && mine.current) {
+      const stored = snap.sent.some((s) => s.receipt.batchId === mine.current);
+      mine.current = undefined;
+      started.current = false;
+      if (stored) onSent();
+    }
+  }, [snap.pending, snap.sent]);
+
+  const target = contact.mode !== 'copy' && contact.binding ? contact.targetLabel?.trim() : undefined;
+  const source =
+    contact.mode === 'orca' ? 'Orca Chat' : contact.mode === 'paseo' ? 'Paseo chat' : 'the original chat';
+  const adding = snap.adding.some((a) => a.target === 'message' || ready.some((d) => d.key === a.target));
+  const problem = Object.keys(snap.conflicts).length
+    ? 'Choose which version to keep before sending.'
+    : selectionProblem(ready, message) ||
+      limitProblem(files) ||
+      (adding ? 'Finish adding images or remove failed ones before sending.' : '');
+  const busy = Boolean(snap.pending) || snap.preparing || !snap.online || snap.ending === 'sending';
+  const sending = snap.preparing || Boolean(snap.pending && !box.failed);
+  const blocked = !box.count || sending || Boolean(problem || snap.storageError || snap.queueing.length);
+  const early = settled ? undefined : '';
+  const listening = snap.online && !snap.parked && presence.listener !== 'absent';
 
   return (
-    <div id="outbox" popover="auto" role="dialog" aria-label="Outbox" ref={box}>
-      <div className="o-h">
-        <h2>Outbox</h2>
-        {snap.online && !snap.parked && state.presence.listener !== 'absent' && (
-          <span className="ob-presence" data-k={state.presence.listener}>
-            <span
-              className="ob-dot"
-              data-k={state.presence.listener === 'busy' ? 'working' : 'replied'}
-              aria-hidden="true"
-            />
-            {state.presence.listener === 'busy' ? 'Agent working' : 'Agent listening'}
+    <section
+      className="ob"
+      id="outbox"
+      aria-label="Outbox"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.nativeEvent.isComposing) return;
+        e.stopPropagation();
+        if (confirming) setConfirming(false);
+        else close();
+      }}
+    >
+      <button type="button" className="obh" id="obClose" aria-expanded={true} ref={header} onClick={close}>
+        <Down />
+        <span>Outbox</span>
+        {listening && (
+          <span className="sub ob-presence" data-k={presence.listener}>
+            {presence.listener === 'busy' ? 'Agent working' : 'Agent listening'}
           </span>
         )}
-        <button
-          type="button"
-          className="x"
-          id="obClose"
-          aria-label="Close"
-          popoverTarget="outbox"
-          popoverTargetAction="hide"
-        >
-          ×
-        </button>
-      </div>
-      <div className="o-b" id="obBody">
+      </button>
+      <div className="ob-b" id="obBody">
         {snap.notice && (
-          <p className="batch" role="status">
+          <p className="stat2" role="status">
             {snap.notice}
           </p>
         )}
         {snap.storageError && (
-          <p className="batch stuck" role="alert">
+          <p className="fail" role="alert">
             {snap.storageError}
           </p>
         )}
-        {snap.pending && (
-          <div
-            className={`batch${snap.delivery === 'sending' ? '' : ' stuck'}`}
-            data-pending={snap.pending.batchId}
-          >
-            {snap.delivery === 'sending' ? (
-              <p>
-                <b>Sending batch {snap.pending.batchId.slice(0, 8)}…</b>
-              </p>
-            ) : snap.delivery === 'reconcile' ? (
-              <>
-                <p>
-                  <b>Pending on this device. Needs your review</b>
-                </p>
-                <p>
-                  The host has no receipt and this batch belongs to an ended or closed review. It will not be
-                  resent.
-                </p>
-                <button type="button" className="btn alt" onClick={() => void controller.actions.abandon()}>
-                  Return to drafts
-                </button>
-              </>
+        {snap.pending && <Unconfirmed controller={controller} snap={snap} />}
+        {queued.length > 0 && (
+          <>
+            <div className="obi">
+              <span id="obReady">{ready.length ? readyWords(box.items, false) : box.summary}</span>
+              <button
+                type="button"
+                className="link"
+                aria-expanded={listed}
+                aria-controls="obList"
+                onClick={() => setList(listed ? 'hidden' : 'shown')}
+              >
+                {listed ? 'Hide' : 'Show'}
+              </button>
+            </div>
+            {listed && <Ready controller={controller} snap={snap} box={box} edit={edit} />}
+          </>
+        )}
+        {snap.pending && (queued.length > 0 || message) && (
+          <p className="stat2">Anything new waits for your next send.</p>
+        )}
+        {unfinished.length > 0 && (
+          <p className="left">
+            {unfinished.length === 1
+              ? `1 unfinished ${unfinished[0]!.key.startsWith('n:') ? 'note' : 'answer'} isn’t included. `
+              : `${unfinished.length} unfinished items aren’t included. `}
+            <button type="button" className="link" onClick={() => edit(unfinished[0]!)}>
+              {unfinished.length === 1 ? 'See it' : 'See the first'}
+            </button>
+          </p>
+        )}
+        <Older controller={controller} snap={snap} readOnly={readOnly} />
+        {readOnly && !snap.pending && (
+          <p className="stat2">
+            {state.closed !== 'open'
+              ? 'This review has ended, so nothing more can be sent.'
+              : 'Only the latest revision can be answered.'}
+          </p>
+        )}
+        {!readOnly && !snap.pending && !confirming && (
+          <div className="dock" id="obCompose" {...imageTarget(controller, undefined, snap.preparing)}>
+            <Conflict controller={controller} snap={snap} id="message" />
+            <div className="lab">
+              <label htmlFor="obMsg">Message to the agent</label>
+              {!snap.preparing && <AttachButton controller={controller} />}
+            </div>
+            <textarea
+              id="obMsg"
+              rows={2}
+              readOnly={snap.preparing}
+              placeholder="Write to the agent"
+              value={snap.message.text}
+              onChange={(e) => {
+                if (list === 'shown' && !snap.message.text) setList('auto');
+                controller.actions.message({
+                  text: e.target.value,
+                  from: e.target.selectionStart,
+                  to: e.target.selectionEnd,
+                });
+              }}
+            />
+            <Attachments
+              controller={controller}
+              snap={snap}
+              files={files}
+              readOnly={snap.preparing}
+              buttonElsewhere
+            />
+            {target ? (
+              <label className="ob-notify">
+                <input
+                  type="checkbox"
+                  checked={notify}
+                  disabled={snap.preparing}
+                  onChange={(e) => setNotify(e.target.checked)}
+                />
+                <span>
+                  Notify “<bdi>{target}</bdi>” in {source}{' '}
+                  {contact.delivery === 'nextTurn'
+                    ? 'on its next turn if the agent isn’t listening.'
+                    : 'if the agent isn’t listening. This may use model credit.'}
+                </span>
+              </label>
             ) : (
-              <>
-                <div className="b-h">
-                  <b>Pending on this device</b>
+              <p className="ob-unlinked">
+                No chat is linked to this review. If the agent isn’t listening, ask it to resume after you
+                send.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      {confirming ? (
+        <EndQuestion
+          unsent={box.queued.length + unfinished.length + Number(message)}
+          busy={busy}
+          cancel={() => setConfirming(false)}
+          end={() => {
+            setConfirming(false);
+            void controller.actions.end();
+          }}
+        />
+      ) : (
+        <div className="ob-s">
+          {problem && !snap.pending && (
+            <p className="warn-line" id="obSum">
+              {problem}
+            </p>
+          )}
+          {snap.ending !== 'idle' ? (
+            <p className="stat2" role="status">
+              {snap.ending === 'sending'
+                ? 'Ending the review…'
+                : snap.ending === 'received'
+                  ? 'The review is ending. '
+                  : 'Could not confirm that the review ended. '}
+              {snap.ending === 'received' && (
+                <button type="button" className="link" onClick={controller.actions.check}>
+                  Check again
+                </button>
+              )}
+              {snap.ending === 'unsure' && (
+                <button type="button" className="link" onClick={() => void controller.actions.end()}>
+                  Try ending again
+                </button>
+              )}
+            </p>
+          ) : (
+            (!readOnly || snap.pending) && (
+              <div className="send">
+                {readOnly ? (
+                  <span />
+                ) : (
+                  <button
+                    type="button"
+                    className="link endr"
+                    ref={endButton}
+                    disabled={busy}
+                    onClick={() => setConfirming(true)}
+                  >
+                    End review…
+                  </button>
+                )}
+                {box.failed && snap.delivery === 'reconcile' ? (
+                  <button
+                    type="button"
+                    className="btn"
+                    data-early={early}
+                    disabled={!settled}
+                    onClick={() => void controller.actions.abandon()}
+                  >
+                    Return to drafts
+                  </button>
+                ) : box.failed ? (
                   <button
                     type="button"
                     className="btn"
                     data-action="retry"
-                    onClick={controller.actions.retry}
+                    data-early={early}
+                    disabled={!settled}
+                    onClick={() => {
+                      started.current = true;
+                      mine.current = snap.pending!.batchId;
+                      controller.actions.retry();
+                    }}
                   >
-                    Retry
+                    Try again
                   </button>
-                </div>
-                {snap.missingImage ? (
-                  <label>
-                    Attach the original image again ·{' '}
-                    {snap.pending.files?.find((f) => f.digest === snap.missingImage)?.name}
-                    <input
-                      type="file"
-                      accept={ACCEPT}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) void controller.actions.restoreImage(file);
-                        e.target.value = '';
-                      }}
-                    />
-                  </label>
                 ) : (
-                  <p>The host didn’t answer. Retrying uses the same ID, so nothing is stored twice.</p>
+                  <button
+                    type="button"
+                    className="btn"
+                    id="obSend"
+                    data-action="send"
+                    aria-describedby={problem ? 'obSum' : undefined}
+                    data-early={blocked ? undefined : early}
+                    disabled={!settled || blocked}
+                    onClick={() => {
+                      started.current = true;
+                      void controller.actions.send(false, target && notify ? contact.binding : undefined);
+                    }}
+                  >
+                    {sending ? 'Sending…' : sendWords(ready.length, message)}
+                  </button>
                 )}
-              </>
-            )}
-            {snap.pending.message && <p className="said">{snap.pending.message}</p>}
-            {Boolean(snap.pending.files?.length) && (
-              <p>
-                {imageCount(snap.pending.files?.length)}{' '}
-                {snap.delivery === 'sending' ? 'uploading with this batch' : 'kept on this device'}.
-              </p>
-            )}
-            {snap.pending.end && <p>This batch also ends the review.</p>}
-          </div>
-        )}
-        {!queued.length && !snap.pending && (
-          <p>
-            {readOnly
-              ? 'This revision is read-only.'
-              : 'Queued answers and notes wait here until you send them.'}
-          </p>
-        )}
-        {queued.map((d) => {
-          const status = statusOf(d, version(d));
-          const sending = reserved.has(`${d.key}:${d.version}`);
-          const name = d.questionId ?? 'Note';
-          return (
-            <div className="row" data-row={d.key} key={d.key}>
-              <input
-                type="checkbox"
-                aria-label={`Send ${name}`}
-                disabled={status !== 'queued' || sending || readOnly}
-                checked={d.pick && status === 'queued'}
-                onChange={(e) => controller.actions.pick(d, e.target.checked)}
-              />
-              {d.questionId ? <span className="tag">{d.questionId}</span> : <span className="pin">✎</span>}
-              <div>
-                <p className="v">
-                  {itemSummary(
-                    d.queued!.item,
-                    state.packet.questions.find((q) => q.id === d.questionId),
-                  )}
-                </p>
-                {d.queued!.item.kind === 'answer' && d.queued!.fields.note && (
-                  <p className="m">{d.queued!.fields.note}</p>
-                )}
-                <p className="m">
-                  {[d.where, imageCount(d.queued!.fields.files?.length)].filter(Boolean).join(' · ')}
-                </p>
-                {status === 'edited' && <p className="w">You changed this. Update it before sending.</p>}
-                {status === 'stale' && <p className="w">The question changed. Update it before sending.</p>}
               </div>
-              <div className="a">
-                <button type="button" onClick={() => edit(d)}>
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Take ${name} out and keep the draft`}
-                  disabled={sending || readOnly || snap.queueing.includes(d.key)}
-                  onClick={() => controller.actions.unqueue(d)}
-                >
-                  ×
-                </button>
-              </div>
-            </div>
-          );
-        })}
-        {drafts.length > 0 && (
-          <p className="not-queued">Not queued: {drafts.map((d) => d.questionId ?? 'note').join(', ')}.</p>
-        )}
-        {snap.older.length > 0 && (
-          <details className="ob-fold">
-            <summary>
-              Unsent from earlier revisions <span className="ob-cnt">{snap.older.length}</span>
-            </summary>
-            <div className="ob-fold-body">
-              {snap.older.map((d) => (
-                <div className="batch" key={`${d.revision}:${d.key}`}>
-                  <p>
-                    <b>R{d.revision}</b> · {d.where}
-                  </p>
-                  <p className="said">
-                    {[d.values.join(', '), d.text, d.note, imageCount(d.files?.length)]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                  {!readOnly &&
-                    d.questionId &&
-                    state.packet.questions.some((q) => q.id === d.questionId) &&
-                    !snap.drafts[d.key] && (
-                      <button
-                        type="button"
-                        className="link"
-                        onClick={() => controller.actions.copyForward(d)}
-                      >
-                        Copy to R{state.revision}
-                      </button>
-                    )}
-                </div>
-              ))}
-            </div>
-          </details>
-        )}
-        <Pickup controller={controller} snap={snap} />
-        {snap.sent.length > 0 &&
-          (() => {
-            const activeSent = snap.sent.filter(
-              ({ receipt }) =>
-                receipt.sequence > state.cursor || state.openItems.some((i) => i.batchId === receipt.batchId),
-            );
-            const settledSent = snap.sent.filter(
-              ({ receipt }) =>
-                receipt.sequence <= state.cursor &&
-                !state.openItems.some((i) => i.batchId === receipt.batchId),
-            );
-            const renderBatch = ({ receipt, message: said }: (typeof snap.sent)[number]) => {
-              const open = state.openItems.filter((i) => i.batchId === receipt.batchId);
-              return (
-                <div className="batch" data-batch={receipt.batchId} key={receipt.batchId}>
-                  <b>Batch {receipt.batchId.slice(0, 8)}</b>
-                  <span className="ids">
-                    {' '}
-                    · {receipt.items.length} {receipt.items.length === 1 ? 'item' : 'items'}
-                  </span>
-                  {said && <p className="said">{said}</p>}
-                  <ul className="steps">
-                    <li className="did" data-receipt="host">
-                      Saved on host {new Date(receipt.storedAt).toLocaleTimeString()}
-                    </li>
-                    <li
-                      data-receipt="agent"
-                      className={
-                        receipt.sequence > state.cursor || open.some((i) => i.status === 'received')
-                          ? undefined
-                          : 'did'
-                      }
-                    >
-                      {receipt.sequence > state.cursor
-                        ? 'Updating delivery status…'
-                        : open.some((i) => i.status === 'received')
-                          ? 'Waiting for the agent'
-                          : open.length
-                            ? `${open.length} still open: ${[...new Set(open.map((i) => i.status))].join(', ')}`
-                            : 'No items outstanding'}
-                    </li>
-                  </ul>
-                </div>
-              );
-            };
-            return (
-              <>
-                {activeSent.length > 0 && (
-                  <>
-                    <h3>In flight</h3>
-                    {activeSent.map(renderBatch)}
-                  </>
-                )}
-                {settledSent.length > 0 && (
-                  <details className="ob-fold" data-section="sent-history">
-                    <summary>
-                      Previous sent{' '}
-                      <span className="ob-cnt">
-                        {settledSent.length} {settledSent.length === 1 ? 'batch' : 'batches'}
-                      </span>
-                    </summary>
-                    <div className="ob-fold-body">{settledSent.map(renderBatch)}</div>
-                  </details>
-                )}
-              </>
-            );
-          })()}
-        <History controller={controller} snap={snap} followUp={followUp} showContext={showContext} />
-      </div>
-      {!readOnly && (
-        <div className="o-c" id="obCompose" {...imageTarget(controller, undefined, snap.preparing)}>
-          <Conflict controller={controller} snap={snap} id="message" />
-          <label className="fl" htmlFor="obMsg">
-            Message to the agent (optional)
-          </label>
-          <textarea
-            id="obMsg"
-            rows={2}
-            readOnly={snap.preparing}
-            placeholder="Anything beyond your answers and notes"
-            value={snap.message.text}
-            onChange={(e) =>
-              controller.actions.message({
-                text: e.target.value,
-                from: e.target.selectionStart,
-                to: e.target.selectionEnd,
-              })
-            }
-          />
-          <Attachments controller={controller} snap={snap} files={attached} readOnly={snap.preparing} />
-          {boundTarget && (
-            <label className="ob-notify">
-              <input
-                type="checkbox"
-                checked={autoNotify}
-                disabled={snap.preparing}
-                onChange={(e) => setAutoNotify(e.target.checked)}
-              />
-              <span>
-                Notify “<bdi>{boundTarget.label}</bdi>” in {boundTarget.source} if agent isn’t listening.
-                {state.recontact.delivery === 'nextTurn'
-                  ? ' Reserve pickup for the next turn.'
-                  : ` Send by ${state.recontact.delivery === 'queue' ? 'queue' : 'mailbox'}. This may use model credit.`}
-              </span>
-            </label>
+            )
           )}
-          {!boundTarget && !readOnly && (
-            <p className="ob-unlinked">
-              No chat is linked to this review. If the agent isn’t listening, ask it to resume after you send.
-            </p>
-          )}
-          <div className="o-s">
-            <p id="obSum">{summary}</p>
-            <button
-              type="button"
-              className="btn"
-              id="obSend"
-              data-action="send"
-              aria-describedby="obSum"
-              disabled={!count || Boolean(snap.pending) || blocked}
-              onClick={() =>
-                void controller.actions.send(
-                  false,
-                  boundTarget && autoNotify ? state.recontact.binding : undefined,
-                )
-              }
-            >
-              {snap.preparing
-                ? 'Sending…'
-                : !count
-                  ? 'Send'
-                  : !ready.length
-                    ? 'Send message'
-                    : count === total
-                      ? `Send ${count}`
-                      : `Send ${count} of ${total}`}
-            </button>
-          </div>
-          <Ending
-            controller={controller}
-            snap={snap}
-            unsent={total + drafts.length + snap.adding.length > 0}
-          />
         </div>
       )}
-    </div>
+    </section>
   );
 }

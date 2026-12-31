@@ -9,6 +9,7 @@ import type {
 } from '../../../contracts/src/index.ts';
 import { type Database, type Head, checkCursor, fail, iso } from './database.ts';
 import { active } from './access.ts';
+import { original } from './questions.ts';
 
 type QuestionState = State['questions'][number];
 type AnswerState = Extract<QuestionState, { state: 'answered' }>['answer'];
@@ -213,7 +214,8 @@ export function resume(db: Database, h: Head, after = 0, poll = false) {
   const items = rows.slice(0, 100).map((row) => {
     const { id, version, status, delivery, revision, batchId, question } = row;
     const body = JSON.parse(row.payload) as Item | ApprovalItem;
-    const block = 'anchor' in body ? body.anchor?.block : undefined;
+    const about = body.kind === 'reopen' ? original(db, h.review, id) : body;
+    const block = 'anchor' in about ? about.anchor?.block : undefined;
     return {
       id,
       version,
@@ -224,6 +226,8 @@ export function resume(db: Database, h: Head, after = 0, poll = false) {
       body,
       receipt: JSON.parse(row.receipt) as Receipt,
       ...(row.reason !== null ? { reason: row.reason } : {}),
+      // The agent may not have the earlier text at hand, so a reopened item brings it along.
+      ...(body.kind === 'reopen' ? { original: about } : {}),
       context: { revision, ...(question ? { question } : {}), ...(block ? { block } : {}) },
     };
   });

@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { openOutbox } from './panel.ts';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -118,10 +119,9 @@ test('Annotate lights up, marks and anchors exactly the element under the pointe
     await composer.locator('textarea').press('Escape');
     expect(await page.evaluate(() => CSS.highlights.has('picked'))).toBe(false);
 
-    if (phone) await page.locator('#sheetBar').click();
-    await page.locator('#outboxBtn').click();
+    await openOutbox(page);
     await page.locator('#obSend').click();
-    await expect(page.locator('[data-receipt="host"]')).toBeVisible();
+    await expect(page.locator('[data-batch]')).toBeVisible();
     const items = (await host.invoke('resume', { review })).items;
     const anchors = items.map((i: any) => i.body.anchor);
     expect(anchors.map((a: any) => [a.block, a.kind, a.quote])).toEqual([

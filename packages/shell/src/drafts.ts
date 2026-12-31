@@ -20,6 +20,8 @@ export type Draft = Fields & {
   board?: { block: string; scene: string; image: string; summary: string };
   anchor?: Anchor;
   follows?: string;
+  /** Sends the finished item it follows back to the agent. */
+  reopen?: boolean;
   where: string;
   quote: string;
   version: number;
@@ -76,6 +78,7 @@ export function hasDecisionEdit(d: Draft): boolean {
 
 export function isEmpty(d: Draft): boolean {
   return (
+    !d.reopen &&
     !filled(d.note) &&
     !d.files?.length &&
     !filled(d.text) &&
@@ -103,6 +106,7 @@ export function buildItem(
   const files = attached.length ? { files: attached.map((f) => f.digest) } : {};
   const content = filled(d.note) || attached.length > 0;
   const made = (item: unknown): Built => ({ item: item as Item });
+  if (d.reopen) return made({ id, kind: 'reopen', ...note, ...files, ...follows });
   if (d.issues) return made({ id, kind: 'issues', issues: d.issues, ...note, ...files, ...follows });
   if (d.board) {
     if (!attached.some((f) => f.digest === d.board!.image))
@@ -194,11 +198,12 @@ export type Target = { review: string; epoch: number; revision: number; digest: 
 
 export function selectionProblem(chosen: Draft[], hasMessage: boolean): string {
   const messages = chosen.filter((d) => d.queued?.item.kind === 'message').length + Number(hasMessage);
-  if (messages > 1) return 'Send one message at a time. Uncheck a follow-up or clear the Outbox message.';
+  if (messages > 1)
+    return 'Send one message at a time. Choose Not now on a follow-up, or clear your message.';
   const answers = chosen.flatMap((d) => (d.queued?.item.kind === 'answer' ? [d.queued.item.question] : []));
   if (new Set(answers).size !== answers.length) return 'Select only one answer per question.';
   if (chosen.length + Number(hasMessage) > 256)
-    return 'Select at most 256 items per batch, including the message.';
+    return 'Send at most 256 items at once, including the message.';
   return '';
 }
 
@@ -247,6 +252,11 @@ export function freeze(input: {
 export function settle(d: Draft, reserved: Reserved): Draft | null {
   if (d.key !== reserved.key) return d;
   if (d.version === reserved.version && d.queued?.item.id === reserved.itemId) return null;
+  // The reopen itself was sent. Words typed since then follow it as an ordinary note.
+  if (d.reopen) {
+    const { reopen: _reopen, queued: _queued, ...rest } = d;
+    return isEmpty(rest) ? null : { ...rest, follows: reserved.itemId };
+  }
   const next: Draft = { ...d, follows: reserved.itemId };
   if (d.queued) {
     if (d.queued.item.id === reserved.itemId) delete next.queued;

@@ -1,0 +1,632 @@
+/* The side panel: tab badges, the Messages thread, the Outbox and the phone's bottom buttons.
+   Grey is settled and white needs the owner. The agent's words use the document's serif. */
+#tab-notes .n {
+  border-radius: 10px;
+  background: var(--mark);
+}
+#tab-messages .n,
+#phoneMessages .n {
+  background: var(--ok);
+}
+.pane.flush {
+  padding: 0;
+}
+.said,
+.said-m {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Messages */
+.thread {
+  overflow-wrap: anywhere;
+}
+.thread > .msg {
+  padding: 14px 16px;
+}
+.past {
+  border-bottom: 1px solid var(--rule);
+}
+.past summary {
+  display: flex;
+  gap: 7px;
+  padding: 8px 16px 8px 13px;
+  cursor: pointer;
+  list-style: none;
+}
+.past summary::-webkit-details-marker {
+  display: none;
+}
+.past summary:hover {
+  background: #e2e7ee;
+}
+.past summary:focus-visible {
+  outline-offset: -3px;
+}
+.past .t {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.past summary b {
+  font-weight: 600;
+}
+.past .s {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.chev {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ink-3);
+  transition: transform 0.18s var(--ease);
+}
+.past[open] > summary .chev {
+  transform: rotate(90deg);
+}
+.nest {
+  padding-left: 12px;
+  border-top: 1px solid var(--rule);
+}
+.nest > :last-child {
+  border-bottom: 0;
+}
+.turn {
+  padding: 13px 16px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.fresh,
+.turn.unread {
+  background: var(--sheet);
+}
+.turn header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.turn h3 {
+  font: 650 14px/1.4 var(--sans);
+}
+.turn .new {
+  margin: 0;
+  vertical-align: 0;
+  line-height: 1.3;
+}
+.turn time {
+  flex: none;
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.newbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--rule);
+}
+.newbar b {
+  font-weight: 650;
+  color: var(--ok);
+}
+.voice {
+  font: 15.5px/1.48 var(--serif);
+  color: #1a2133;
+  overflow-wrap: anywhere;
+}
+.voice > * + *,
+.voice + .voice {
+  margin-top: 8px;
+}
+.voice h2,
+.voice h3 {
+  margin: 12px 0 0;
+  font: 650 15px/1.4 var(--sans);
+}
+.voice .md-list {
+  padding-left: 20px;
+}
+.voice .md-table-wrap,
+.voice pre {
+  max-width: 100%;
+  overflow: auto;
+}
+.voice pre {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--side);
+  font: 12.5px/1.45 var(--mono);
+}
+.old-voice {
+  padding: 2px 16px 14px 36px;
+}
+.now {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.now b {
+  font-weight: 600;
+}
+.turn .steps {
+  font-size: 13px;
+}
+.plain-l,
+.stat2 {
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.plain-l {
+  border-bottom: 1px solid var(--rule);
+}
+.reach {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 10px;
+}
+.acts.r {
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* One sent item, with its result beneath */
+.ex {
+  padding: 0 16px 4px;
+}
+.turn .ex {
+  margin-top: 8px;
+  padding: 0;
+}
+.note {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 0 9px;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+}
+.mk {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  min-height: 20px;
+}
+.note .v {
+  font-weight: 550;
+}
+.note .m,
+.ob .row .m {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.note .thumb {
+  display: block;
+  margin-top: 8px;
+}
+.out {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  align-items: flex-start;
+  margin-top: 6px;
+}
+.out .voice {
+  flex: 1 1 60%;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.fu {
+  display: block;
+  min-height: 28px;
+  margin-top: 3px;
+  font-size: 13.5px;
+}
+.again {
+  margin: 10px 0 2px -41px;
+}
+.again .opt {
+  background: #fff;
+}
+.again .opt:has(:checked) {
+  background: var(--wash);
+}
+.undo {
+  margin-top: 6px;
+  font-size: 13.5px;
+  font-weight: 550;
+}
+.undo .link {
+  margin-left: 4px;
+  min-height: 24px;
+}
+
+/* Outbox bar */
+.side-f {
+  flex: none;
+  padding: 9px 14px;
+  border-top: 1px solid var(--rule-2);
+}
+#outboxBtn,
+#sheetBar button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  border: 1px solid var(--rule-2);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+#outboxBtn {
+  width: 100%;
+  padding: 0 14px;
+}
+#outboxBtn:hover {
+  border-color: var(--navy);
+}
+#obSub {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+#outboxBtn[data-s='ready'],
+#phoneOutbox[data-s='ready'] {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+#outboxBtn[data-s='retry'],
+#phoneOutbox[data-s='retry'] {
+  background: var(--ask);
+  border-color: var(--ask);
+  color: #fff;
+}
+#outboxBtn[data-s='ready'] #obSub {
+  color: #d3daf0;
+}
+#outboxBtn[data-s='retry'] #obSub {
+  color: #fbe6da;
+}
+
+/* Outbox panel: the middle scrolls, and the row with Send never does. */
+.ob {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  background: var(--sheet);
+}
+.side.sending .pane {
+  min-height: 112px;
+}
+.obh {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: var(--navy);
+  color: #fff;
+  font-weight: 600;
+  text-align: left;
+}
+.obh:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
+.ob-presence {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 400;
+  color: #d3daf0;
+}
+.ob-b {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ob-b > * {
+  flex: none;
+}
+.obi {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 550;
+}
+.obl {
+  padding: 0 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.ob-b > #obList {
+  flex: 0 1 auto;
+  min-height: 84px;
+  /* A long list scrolls here, so the tab above keeps its room. */
+  max-height: 32vh;
+  max-height: 32dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.obl .row {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+}
+.obl .row:first-child {
+  border-top: 0;
+}
+.obl .row .v,
+.obl .row .m {
+  display: block;
+  overflow: visible;
+}
+.obl .row .a {
+  margin: -4px -7px 0 0;
+}
+.left {
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--ask-d);
+  background: var(--ask-w);
+}
+.left .link {
+  min-height: 24px;
+  color: inherit;
+}
+.fail {
+  padding: 9px 16px;
+  font-size: 13.5px;
+  color: var(--ask-d);
+  background: var(--ask-w);
+}
+.fail input {
+  display: block;
+  margin-top: 6px;
+}
+.dock {
+  padding: 10px 16px 0;
+}
+.lab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.lab .link {
+  flex: none;
+  font-weight: 400;
+  min-height: 24px;
+}
+.dock textarea {
+  min-height: calc(1lh + 18px);
+  max-height: 124px;
+  resize: none;
+}
+.lockm {
+  max-height: 124px;
+  overflow: auto;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: var(--side);
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ob-s {
+  flex: none;
+  padding: 0 16px 12px;
+}
+.ob-s .stat2 {
+  padding-inline: 0;
+}
+.send {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 10px;
+}
+.obi .link,
+.newbar .link {
+  min-height: 24px;
+}
+.endr {
+  min-height: 34px;
+  font-size: 13.5px;
+}
+.endr:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+.endq {
+  padding-bottom: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 13.5px;
+}
+.endq b {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+}
+.btn.flush {
+  margin-left: -9px;
+}
+
+/* Where a link in the panel led */
+[data-flash] {
+  position: relative;
+}
+[data-flash]::after {
+  content: '';
+  position: absolute;
+  inset: -8px calc(-8px - var(--flash-past, 0px));
+  z-index: 3;
+  border: 2px solid var(--mark);
+  border-radius: 8px;
+  background: rgba(43, 64, 207, 0.14);
+  pointer-events: none;
+  animation: ps-flash 2.4s var(--ease) both;
+}
+.frame[data-flash]::after {
+  inset: 0;
+}
+@keyframes ps-flash {
+  0%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-flash]::after {
+    animation: none;
+  }
+}
+
+@media (max-width: 1140px) {
+  .side-f {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 760px) {
+  #sheetBar {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--side);
+  }
+  #sheetBar button {
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 10px;
+  }
+  #sheetBar button:not(#phoneOutbox) {
+    flex: 1;
+  }
+  #sheetBar .n {
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 650;
+  }
+  #sheetBar .n:empty {
+    display: none;
+  }
+  #sheetBar #phoneMessages .n {
+    background: var(--ok);
+  }
+  .side.up #sheetBar,
+  .side:not(.up) .side-f,
+  .side:not(.up) .ob {
+    display: none;
+  }
+  .side.up:is(.sending, :has(.flush)) {
+    height: min(86dvh, 760px);
+  }
+  .past summary {
+    min-height: 44px;
+    align-items: center;
+  }
+  .chev {
+    margin-top: 0;
+  }
+  .obi,
+  .newbar,
+  .lab {
+    min-height: 44px;
+  }
+  .lab {
+    margin: 0;
+  }
+  .dock {
+    padding-top: 2px;
+  }
+  .ob .link,
+  .thread .link,
+  .fu {
+    min-height: 44px;
+  }
+  .btn,
+  .obl .row .a button {
+    height: 44px;
+  }
+  .obl .row .a {
+    margin-top: -12px;
+  }
+  .endr {
+    min-height: 44px;
+  }
+  .send {
+    margin-top: 6px;
+  }
+  .ob-notify {
+    align-items: center;
+    min-height: 44px;
+    margin-top: 2px;
+  }
+  .ob-notify input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+  }
+  /* A keyboard is open: use all of what is left, and keep the last lines of the reply above the Outbox. */
+  .tight .side.up {
+    position: fixed;
+    inset: var(--seen-top) 0 auto;
+    z-index: 30;
+    height: var(--seen);
+    padding-bottom: 0;
+  }
+  .tight .side.up.sending .side-t {
+    display: none;
+  }
+  .tight .side.up.sending .pane {
+    min-height: 72px;
+  }
+  .tight .side.up.sending .newbar {
+    position: static;
+  }
+  .tight .dock textarea {
+    max-height: 84px;
+  }
+}

@@ -1991,7 +1991,10 @@
                 "maximum": 9007199254740991
               },
               "kind": {
-                "const": "comment"
+                "enum": [
+                  "comment",
+                  "reopen"
+                ]
               },
               "question": {
                 "$ref": "#/components/schemas/Id"

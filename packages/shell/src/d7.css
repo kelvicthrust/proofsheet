@@ -172,20 +172,8 @@ button.float:hover{background:#2a3563}
 .side-t [role=tab]:hover,.side-t [aria-selected=true]{color:var(--ink)}
 .side-t [role=tab]:focus-visible{outline-offset:-4px}
 .side-t .n{min-width:20px;height:20px;padding:0 6px;border-radius:5px;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--ink);color:#fff}
-#tab-notes .n{border-radius:10px;background:var(--mark)}
 .side-t .n:empty{display:none}
 .side-t [role=tab]{white-space:nowrap}
-.side-f{flex:none;padding:10px 14px;border-top:1px solid var(--rule-2)}
-.side-f #outboxBtn{display:flex;align-items:center;gap:9px;width:100%;height:44px;padding:0 14px;border:1px solid var(--rule-2);border-radius:10px;background:#fff;color:var(--ink);font-weight:600;white-space:nowrap}
-.side-f #outboxBtn:hover{border-color:var(--navy)}
-.side-f #outboxBtn .n{min-width:20px;height:20px;padding:0 5px;border-radius:10px;display:grid;place-items:center;background:#fff;color:var(--navy);font-size:12px;font-weight:700}
-.side-f #outboxBtn .i{transition:transform .18s var(--ease)}
-.side-f #obSub{flex:1;min-width:0;text-align:left;font-size:13px;font-weight:400;color:var(--ink-3)}
-.side-f #outboxBtn[data-s=ready]{background:var(--navy);border-color:var(--navy);color:#fff}
-.side-f #outboxBtn[data-s=retry]{background:var(--ask);border-color:var(--ask);color:#fff}
-.side-f #outboxBtn[data-s=ready] #obSub{color:#d3daf0}
-.side-f #outboxBtn[data-s=retry] #obSub{color:#fbe6da}
-#side:has(#outbox:popover-open) .side-f .i{transform:rotate(180deg)}
 #fold,#sheetBar{display:none}
 .pane{flex:1;min-height:0;overflow:auto;padding:12px 14px 28px;overscroll-behavior:contain}
 .msg{padding:6px 2px 10px;color:var(--ink-2)}
@@ -246,7 +234,7 @@ textarea:read-only{background:var(--side);color:var(--ink-2)}
 .ft p.warn{color:var(--ask)}
 .btn{height:34px;padding:0 13px;border-radius:8px;border:0;background:var(--mark);color:#fff;font-size:13.5px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .btn:hover{background:var(--mark-d)}
-.btn:disabled{background:#e4e8ef;color:#5a6478;cursor:default}
+.btn:disabled:not([data-early]){background:#e4e8ef;color:#5a6478;cursor:default}
 .btn.q2{background:none;color:var(--ink-2);padding:0 9px;font-weight:500}
 .btn.q2:hover{background:var(--side)}
 .btn.alt{background:#fff;color:var(--ink);border:1px solid var(--rule-2)}
@@ -267,22 +255,7 @@ textarea:read-only{background:var(--side);color:var(--ink-2)}
 .cp-h span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .x{width:28px;height:28px;margin-right:-4px;border:0;border-radius:7px;background:none;display:grid;place-items:center;color:var(--ink-2)}
 .x:hover{background:var(--side)}
-/* A drawer that rises from its own button. The list scrolls and the message stays put. When there is no room for both, the whole drawer scrolls. */
-#outbox{overflow:auto;overscroll-behavior:contain}
-#outbox:popover-open{display:flex;flex-direction:column;transition:translate .2s var(--ease)}
-@starting-style{#outbox:popover-open{translate:0 10px}}
-.o-h,.o-c{flex:none}
-.o-h{display:flex;align-items:center;gap:8px;padding:11px 10px 9px 16px}
-.o-h h2{font:650 16px var(--sans);flex:1}
-.o-b{overflow:auto;padding:0 16px 14px;min-height:0}
-.o-b:has(.row,.batch){min-height:104px}
-.o-b:has(.stuck){min-height:150px}
-.o-c{padding:0 16px 12px;border-top:1px solid var(--rule)}
-.o-c textarea{min-height:calc(2lh + 18px);max-height:124px}
 .said{margin:6px 0;padding:6px 9px;border-radius:8px;background:var(--side);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
-.stuck .said{margin-bottom:0;background:#fff}
-.o-b h3{font:600 13px/1.4 var(--sans);color:var(--ink-3);padding:10px 0 4px}
-.o-b>p{color:var(--ink-2)}
 .row{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:0 9px;align-items:start;padding:8px 0;border-top:1px solid var(--rule)}
 .row input{width:16px;height:16px;margin:2px 0 0;accent-color:var(--mark)}
 .row .pin{width:20px;height:20px}
@@ -292,21 +265,11 @@ textarea:read-only{background:var(--side);color:var(--ink-2)}
 .row .a{display:flex;margin:-4px -6px 0 0}
 .row .a button{height:28px;min-width:28px;border:0;background:none;color:var(--ink-2);border-radius:6px;padding:0 7px;font-size:13px;display:grid;place-items:center}
 .row .a button:hover{background:var(--side);color:var(--ink)}
-.o-s{display:flex;align-items:center;gap:12px;min-height:46px;padding-top:10px}
-.o-s p{flex:1;font-size:13px;line-height:1.4;color:var(--ink-2)}
-.batch{padding:9px 0;border-top:1px solid var(--rule);font-size:13.5px}
-.batch.stuck{margin:4px 0 8px;padding:11px 12px;border:0;border-radius:10px;background:var(--ask-w)}
-.b-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
-.batch b{font-weight:600}
-.batch .ids{color:var(--ink-3)}
 .steps{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:4px;color:var(--ink-3)}
 .steps li{display:flex;align-items:center;gap:5px}
 .steps li::before{content:"";width:9px;height:9px;border-radius:50%;border:1.5px solid #8f99ab}
 .steps .did{color:var(--ink)}
 .steps .did::before{background:var(--ok);border-color:var(--ok)}
-.demo{flex:none;padding:10px 16px 12px;background:var(--side);font-size:13px;color:var(--ink-2)}
-.demo label{display:flex;gap:8px;margin-top:7px;cursor:pointer;color:var(--ink)}
-.demo input{margin:2px 0 0;width:15px;height:15px;accent-color:var(--mark)}
 #pick{position:fixed;z-index:20;height:34px;box-shadow:0 6px 16px -6px rgba(20,26,43,.6)}
 
 @media (max-width:1279px){
@@ -317,7 +280,7 @@ textarea:read-only{background:var(--side);color:var(--ink-2)}
   .doc{padding:28px 34px 34vh 64px}
   .fig.wide{width:auto;margin-left:0;transform:none}
   #example{max-width:250px}
-  .pane,.side-f{padding-inline:10px}
+  .pane{padding-inline:10px}
   .side-t{padding:0 6px}.side-t [role=tab]{padding:0 8px;gap:5px}.side-t [role=tab]::after{left:8px;right:8px}
 }
 @media (max-width:760px){
@@ -334,26 +297,17 @@ textarea:read-only{background:var(--side);color:var(--ink-2)}
   #tocBtn{width:38px;height:38px;padding:0;justify-content:center;background:none;box-shadow:none}
   #toc button{padding-block:11px}
   .stage{flex:1}
-  .side:not(.up){flex-direction:row;align-items:center;background:#fff}
-  .side:not(.up) .side-f{padding:0 10px 0 0;border:0}
-  .side:not(.up) .side-f #outboxBtn{height:40px;padding:0 12px}
-  .side:not(.up) .side-f :is(#obSub,.i){display:none}
   .doc{padding:22px 18px 24vh}
   .doc h1{font-size:1.75rem}.doc .lede{font-size:18px}
   .canvas.zoomed{min-height:300px}
   .zoom button{height:38px;min-width:42px}
-  #sheetBar .mine{padding:3px 9px;border-radius:11px;background:var(--mark);color:#fff;font-size:12.5px}
   thead{display:none}tbody tr{display:block;padding:9px 0;border-bottom:1px solid var(--rule)}
   tbody th,td{display:block;border:0;padding:1px 0;width:auto}
   td[data-l]::before{content:attr(data-l) ": ";font-weight:600;color:var(--ink-3)}
   .more-b{padding:12px 12px 16px}
   .side{border:0;border-top:1px solid var(--rule-2);flex:none;padding-bottom:env(safe-area-inset-bottom)}
-  #sheetBar{display:flex;align-items:center;gap:10px;width:100%;min-width:0;min-height:56px;padding:8px 14px;border:0;background:#fff;text-align:left;font-weight:600}
-  #sheetBar .t{flex:1;min-width:0}
-  #sheetBar small{display:block;font-size:13px;font-weight:400;color:var(--ink-3)}
   .side:not(.up) .side-t,.side:not(.up) .pane{display:none}
   .side.up{height:min(68dvh,600px)}
-  .side.up #sheetBar{display:none}
   #fold{display:grid;flex:none;margin:7px 0 0 auto;width:38px;height:38px}
   textarea{font-size:16px}
   .btn{height:40px}.btn.long{height:auto;min-height:40px}.opt{padding-block:10px}
@@ -365,7 +319,7 @@ textarea:read-only{background:var(--side);color:var(--ink-2)}
   #pick{height:42px}
 }
 @media (max-width:350px){
-  .top{padding:0 8px}#sheetBar .tag,.your{display:none}.nt{display:inline-block}.nt::first-letter{text-transform:uppercase}
+  .top{padding:0 8px}
   .side-t [role=tab]{padding:0 6px;font-size:13px}.side-t [role=tab]::after{left:6px;right:6px}.side-t .n{min-width:18px;height:18px;padding:0 4px}
   figcaption{flex-wrap:wrap}figcaption>span:first-child{flex:1 1 100%}.zoom{order:-1;margin-left:auto}
   .proto .seg button{padding:0 8px;font-size:13px}.tabs button{padding:0 6px}

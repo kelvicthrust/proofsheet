@@ -58,7 +58,7 @@ const playbooks: Record<string, string> = {
 const DESIGN_GUIDE = [
   '# Proofsheet Design & Authoring Guide (D7 / S5)',
   '- Author V1 JSON packets (`schemaVersion: 1`) with ordered `documents`, typed `blocks`, declared relative `assets`, and separate `questions`.',
-  '- Proofsheet owns the approved D7 shell: floating Contents popover, docked speech-bubble Annotate button, Questions & Your notes right rail, and bottom Outbox with optional two-line message.',
+  '- Proofsheet owns the approved D7 shell: floating Contents popover, docked speech-bubble Annotate button, Questions, Notes & Messages right rail, and bottom Outbox with optional two-line message.',
   '- Never style the shell or embed author scripts in structured blocks; use a `preview` block with declared local `resources` for interactive HTML/UI demos.',
   '- Validate every candidate with `proofsheet validate -- <source>` before `open` or `revise --base N`.',
   '- Combine playbooks when a review spans multiple formats (e.g., `plan` + `comparison` + `diagram` + `input`). Run `proofsheet playbook <id>` for each.',

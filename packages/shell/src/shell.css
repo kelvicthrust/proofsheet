@@ -411,14 +411,6 @@
 .g-h[data-g='now']:disabled {
   color: var(--ask);
 }
-.not-queued {
-  padding-top: 8px;
-  font-size: 13px;
-}
-.batch[data-unread] {
-  border-left: 3px solid var(--mark);
-  padding-left: 8px;
-}
 #pick {
   left: 40%;
   bottom: 72px;
@@ -460,9 +452,6 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-.batch {
-  overflow-wrap: anywhere;
-}
 .thumb {
   width: 44px;
   height: 44px;
@@ -474,9 +463,6 @@
   background: #fff;
 }
 @media (max-width: 760px) {
-  .side.up .side-f {
-    display: block;
-  }
   .preview-h {
     font-size: 13px;
   }
@@ -672,90 +658,10 @@ body.rail-collapsed #moreMenu {
     animation: none;
   }
 }
-.side-f #outboxBtn[data-s='working'] {
-  background: var(--wash);
-  border-color: #9eabef;
-  color: var(--mark-d);
-}
-.side-f #outboxBtn[data-s='working'] #obSub {
-  color: #36479e;
-}
-.side-f #outboxBtn[data-s='waiting'] {
-  background: var(--new-w);
-  border-color: #dfc18a;
-  color: #5c3704;
-}
-.side-f #outboxBtn[data-s='waiting'] #obSub {
-  color: var(--new);
-}
-.side-f #outboxBtn[data-s='replied'] {
-  background: #e6f4ec;
-  border-color: #9fd0b4;
-  color: var(--ok);
-}
-.side-f #outboxBtn[data-s='replied'] #obSub {
-  color: #21593c;
-}
 @media (max-width: 760px) {
   .live-pill {
     display: none;
   }
-}
-.ob-presence {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font: 600 12px/1 var(--sans);
-  background: #e6f4ec;
-  color: var(--ok);
-}
-.ob-presence[data-k='busy'] {
-  background: var(--wash);
-  color: var(--mark-d);
-}
-.ob-fold {
-  margin-top: 8px;
-  border-top: 1px solid var(--rule);
-  padding-top: 6px;
-}
-.ob-fold > summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  list-style: none;
-  padding: 5px 2px;
-  font: 600 13px/1.35 var(--sans);
-  color: var(--ink-2);
-  user-select: none;
-}
-.ob-fold > summary::-webkit-details-marker {
-  display: none;
-}
-.ob-fold > summary::before {
-  content: '▸';
-  font-size: 11px;
-  color: var(--ink-3);
-  transition: transform 0.14s var(--ease);
-}
-.ob-fold[open] > summary::before {
-  transform: rotate(90deg);
-}
-.ob-fold > summary:hover {
-  color: var(--ink);
-}
-.ob-cnt {
-  margin-left: auto;
-  font: 500 12px/1 var(--sans);
-  color: var(--ink-3);
-}
-.ob-fold-body {
-  padding-top: 4px;
-}
-.ob-fold-body .batch:first-child {
-  border-top: 0;
 }
 .ob-notify {
   display: flex;

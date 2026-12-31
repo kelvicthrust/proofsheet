@@ -1,6 +1,7 @@
 // M3 browser parity tests: D7 Contents label, wide diagrams/figures, safe Markdown replies,
 // rail collapse, overflow DOM outline, preview pixel region fallback, and approval flow.
 import { test, expect } from '@playwright/test';
+import { openOutbox, openTab } from './panel.ts';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -141,9 +142,9 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
       await expect(page.locator('#side')).toBeHidden();
       await page.setViewportSize({ width: 390, height: 800 });
       await expect(page.locator('#sheetBar')).toBeVisible();
-      await page.locator('#sheetBar').click();
+      await page.locator('#phoneQuestions').click();
       await page.locator('#fold').click();
-      await expect(page.locator('#sheetBar')).toBeFocused();
+      await expect(page.locator('#phoneQuestions')).toBeFocused();
       await page.locator('#moreBtn').click();
       await expect(page.locator('#moreMenu')).toBeInViewport();
       await page.keyboard.press('Escape');
@@ -170,7 +171,7 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
     await page.getByRole('button', { name: 'Document', exact: true }).click();
 
     // 6. Answer Q1, send, reply with safe Markdown + unsafe HTML/link (F2.04), and approve AP1!
-    if (phone) await page.locator('#sheetBar').click();
+    await openTab(page, 'questions');
     const q1 = page.locator('[data-question="Q1"]');
     if (!(await q1.locator('textarea').isVisible())) await q1.locator('.q-h').click();
     // An approval stays out of the list and the counts until its answers are on the host.
@@ -188,9 +189,10 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
     await expect(count).toHaveText('1');
     await expect(ap1).toHaveCount(0);
     await expect(next).toHaveText('Approval opens after you send Q1.');
-    await page.locator('#outboxBtn').click();
+    await openOutbox(page);
     await page.locator('#obSend').click();
-    await expect(page.locator('#outbox')).toContainText(/Saved on host/i, { timeout: 6000 });
+    await expect(page.locator('.turn[data-batch]')).toContainText(/Saved \d/, { timeout: 6000 });
+    await openTab(page, 'questions');
     await expect(next).toHaveText('Approval opens once the agent has worked through what you sent.');
     await expect(count).toHaveText('1');
     await expect(ap1).toHaveCount(0);
@@ -230,10 +232,9 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
     await expect(ap1).toHaveCount(1);
 
     // Inspect agent reply Markdown rendering (F2.04).
-    const convBtn = page.locator('#outbox').getByRole('button', { name: /Conversation/ });
-    await expect(convBtn).toContainText('2 unread', { timeout: 6000 });
-    await convBtn.click();
-    const replyBox = page.locator('#outbox .batch[data-unread] .said').first();
+    await expect(page.locator('#tab-messages .n')).toHaveText('2', { timeout: 6000 });
+    await openTab(page, 'messages');
+    const replyBox = page.locator('[data-unread] .voice').first();
     await expect(replyBox.locator('b')).toHaveText('wide');
     await expect(replyBox.locator('code')).toHaveText('fig.wide');
     await expect(replyBox.locator('a[href="https://example.com"]')).toHaveText('docs');
@@ -243,10 +244,9 @@ test('D7 Contents label, wide figure breakout, change summary, safe Markdown rep
     const table = replyBox.locator('.md-table-wrap');
     await expect(table).toBeVisible();
     expect(await table.evaluate((el) => el.clientWidth <= el.parentElement!.clientWidth)).toBe(true);
-    await page.locator('#obClose').click();
 
     // Approve AP1 explicitly!
-    if (phone && (await page.locator('#sheetBar').isVisible())) await page.locator('#sheetBar').click();
+    await openTab(page, 'questions');
     const laterBtn = page.locator('[data-g="later"]');
     if ((await laterBtn.isVisible()) && (await laterBtn.getAttribute('aria-expanded')) === 'false')
       await laterBtn.click();

@@ -1,7 +1,9 @@
 import {
   canonical,
   type Answer,
+  type ApprovalItem,
   type Decision,
+  type Item,
   type Packet,
   type Question,
 } from '../../../contracts/src/index.ts';
@@ -27,14 +29,30 @@ function records(db: Database, review: string, revision: number) {
   return new Map(rows.map((r) => [r.id, r]));
 }
 
+/** What an item is about. A reopened item stands for the finished one it follows, however many times. */
+export function original(db: Database, review: string, id: string): Item | ApprovalItem {
+  const item = JSON.parse(
+    db.one<{ payload: string }>('SELECT payload FROM items WHERE review=? AND id=?', review, id)!.payload,
+  ) as Item | ApprovalItem;
+  return item.kind === 'reopen' ? original(db, review, item.follows) : item;
+}
+
 function requests(db: Database, review: string, revision: number) {
-  return db.all<{ question: string; id: string }>(
-    `SELECT i.id,i.question FROM items i JOIN batches b
+  return db
+    .all<{ question: string; id: string; kind: string; status: string }>(
+      `SELECT i.id,i.question,i.kind,i.status FROM items i JOIN batches b
     ON b.review=i.review AND b.batchId=i.batchId WHERE i.review=? AND b.revision=?
-    AND i.kind IN ('clarify','defer') AND i.status NOT IN ('applied','answered')`,
-    review,
-    revision,
-  );
+    AND i.question IS NOT NULL AND i.kind IN ('clarify','defer','reopen')
+    AND i.status NOT IN ('applied','answered')`,
+      review,
+      revision,
+    )
+    .filter(
+      (row) =>
+        row.kind !== 'reopen' ||
+        ['clarify', 'deferred'].includes(row.status) ||
+        ['clarify', 'defer'].includes(original(db, review, row.id).kind),
+    );
 }
 
 export function publishQuestions(

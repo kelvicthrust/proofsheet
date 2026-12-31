@@ -587,3 +587,90 @@ test('poll cannot return terminal feedback under a displaced lease', async (t) =
   assert.equal(result.status, 'replaced');
   assert.equal(result.work, undefined);
 });
+
+test('a reopened item waits for Send, arrives once with its original and holds what the original held', (t) => {
+  const { store: s, review: r, batch, guard, pair } = fixture(t);
+  const g = pair();
+  s.submit(r, {
+    ...batch,
+    items: [answer, { kind: 'clarify', question: 'Q7', id: 'C', note: 'Why?' }, message],
+  });
+  const l = s.claim(r, 'owner');
+  const reopen = (id: string, follows: string, note?: string): Item => ({
+    id,
+    kind: 'reopen',
+    follows,
+    ...(note ? { note } : {}),
+  });
+  const send = (batchId: string, items: Item[]) => s.submit(r, { ...batch, batchId, items });
+  // Unfinished work cannot be reopened, and one bad item saves nothing.
+  const before = s.state(r);
+  assert.throws(() => send('early', [{ ...message, id: 'M2' }, reopen('R0', 'C')]), { status: 409 });
+  assert.throws(() => send('unknown', [reopen('R0', 'nope')]), { status: 422 });
+  assert.deepEqual(s.state(r), before);
+
+  s.ack(r, l, 'ack', [
+    { id: 'C', version: 1 },
+    { id: 'M', version: 1 },
+  ]);
+  s.reply(r, l, 'done', {
+    text: 'Done',
+    items: [
+      { id: 'C', version: 2, outcome: 'answered' },
+      { id: 'M', version: 2, outcome: 'answered' },
+    ],
+  });
+  assert.throws(() => send('twice', [reopen('R0', 'M'), reopen('R1', 'M')]), { status: 422 });
+
+  // A reopen can be the whole send. A repeated send returns the same receipt.
+  const receipt = send('again', [reopen('R1', 'C', 'Still unclear')]);
+  assert.deepEqual(send('again', [reopen('R1', 'C', 'Still unclear')]), receipt);
+  const work = s.resume(r).items.filter((i) => i.id === 'R1');
+  assert.equal(work.length, 1);
+  assert.equal(work[0]!.status, 'received');
+  assert.deepEqual(work[0]!.original, { kind: 'clarify', question: 'Q7', id: 'C', note: 'Why?' });
+  assert.deepEqual(work[0]!.context, { revision: 1, question: 'Q7' });
+  assert.deepEqual(
+    s
+      .state(r)
+      .openItems.filter((i) => i.kind === 'reopen')
+      .map((i) => 'question' in i && i.question),
+    ['Q7'],
+  );
+  assert.throws(() => send('other-tab', [reopen('R2', 'C')]), { status: 409 });
+
+  const accept = {
+    ...guard,
+    kind: 'accept' as const,
+    scope: 'policy',
+    question: 'ok',
+    operationId: 'approve',
+    version: s.state(r).version,
+  };
+  assert.throws(() => s.decide(r, accept, g), { status: 409, blockers: { questions: [], items: ['R1'] } });
+  s.ack(r, l, 'ack2', [{ id: 'R1', version: 1 }]);
+  s.reply(r, l, 'done2', { text: 'Clear now', items: [{ id: 'R1', version: 2, outcome: 'answered' }] });
+
+  // The next round reopens the latest item and still carries the first text.
+  send('third', [reopen('R3', 'R1')]);
+  assert.equal(s.resume(r).items.find((i) => i.id === 'R3')!.original!.id, 'C');
+  s.ack(r, l, 'ack3', [{ id: 'R3', version: 1 }]);
+  s.reply(r, l, 'done3', { text: 'Clear', items: [{ id: 'R3', version: 2, outcome: 'answered' }] });
+  s.decide(r, { ...accept, version: s.state(r).version }, g);
+  const approval = s.resume(r).items.find((i) => i.body.kind === 'approval')!;
+  s.ack(r, l, 'ack4', [{ id: approval.id, version: 1 }]);
+  s.reply(r, l, 'done4', { text: 'Started', items: [{ id: approval.id, version: 2, outcome: 'answered' }] });
+  assert.throws(() => send('approval', [reopen('R4', approval.id)]), { status: 422 });
+});
+
+test('a reopened answer keeps its answer in the next revision', (t) => {
+  const { store: s, review: r, batch, guard } = fixture(t);
+  s.submit(r, { ...batch, items: [answer] });
+  const l = s.claim(r, 'owner');
+  s.ack(r, l, 'ack', [{ id: 'A', version: 1 }]);
+  s.reply(r, l, 'done', { text: 'Done', items: [{ id: 'A', version: 2, outcome: 'answered' }] });
+  s.submit(r, { ...batch, batchId: 'again', items: [{ id: 'R', kind: 'reopen', follows: 'A' }] });
+  s.open({ ...source({ ...packet, title: 'Next' }), base: guard.revision, lease: l });
+  assert.equal(s.state(r).questions[0]!.state, 'answered');
+  assert.equal(s.resume(r).items[0]!.id, 'R');
+});
