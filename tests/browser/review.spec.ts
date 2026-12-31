@@ -581,6 +581,86 @@ test('multi-prototype tab shows count badge, dropdown selector, expanded frame, 
   }
 });
 
+test('Contents marks one current entry across documents, headings and jumps', async ({ context }) => {
+  const root = mkdtempSync(join(tmpdir(), 'ps-toc-'));
+  const { startHost } = await import('../../packages/host/src/index.ts');
+  const { mkdirSync } = await import('node:fs');
+  const home = join(root, 'state');
+  mkdirSync(home, { mode: 0o700 });
+  const host = await startHost({ root: home, port: 0 });
+  const page = await context.newPage();
+  try {
+    const packet = JSON.parse(readFileSync('docs/tech/packet.example.json', 'utf8'));
+    const long = Array.from({ length: 60 }, (_, i) => `Paragraph ${i + 1}.`).join('\n\n');
+    const prose = (id: string, markdown: string) => ({ id, kind: 'prose', markdown });
+    const preview = packet.documents[0].blocks[1];
+    writeFileSync(join(root, 'modal.html'), '<p>Prototype</p>');
+    packet.questions = [];
+    packet.documents = [
+      { id: 'one', title: 'One', sources: [], blocks: [preview, prose('one-text', long)] },
+      {
+        id: 'two',
+        title: 'Two',
+        sources: [],
+        blocks: [
+          prose('two-text', long),
+          { id: 'two-detail', kind: 'heading', level: 2, title: 'Two detail' },
+          prose('two-more', long),
+        ],
+      },
+      // Too short to reach the top of the reading area.
+      { id: 'three', title: 'Three', sources: [], blocks: [prose('three-text', 'Short.')] },
+      { id: 'four', title: 'Four', sources: [], blocks: [prose('four-text', 'Short.')] },
+    ];
+    const path = join(root, 'test.json');
+    writeFileSync(path, JSON.stringify(packet));
+    const { url } = await host.invoke('open', { path, workspace: root, watch: false });
+    await page.goto(url);
+
+    const button = page.locator('#tocBtn');
+    const current = page.locator('#toc button[aria-current]');
+    await button.click();
+    await expect(current).toHaveText(['One']);
+    for (const name of ['Two', 'Two detail', 'Three', 'Four', 'One']) {
+      await page.locator('#toc').getByRole('button', { name, exact: true }).click();
+      await expect(page.locator('#toc')).toBeHidden();
+      await button.click();
+      await expect(current).toHaveText([name]);
+    }
+
+    // Reading on without a jump follows the page, and the end of the page is the last entry.
+    const scroll = (top: number) =>
+      page.locator('#view-document').evaluate((el, y) => el.scrollTo(0, y), top);
+    await scroll(200);
+    await expect(current).toHaveText(['One']);
+    await scroll(1_000_000);
+    await expect(current).toHaveText(['Four']);
+
+    // A single document has no separate title above its first heading.
+    packet.key = 'heading-first';
+    packet.assets = [];
+    packet.documents = [packet.documents[1]];
+    packet.documents[0].blocks.shift();
+    const single = join(root, 'single.json');
+    writeFileSync(single, JSON.stringify(packet));
+    await page.goto((await host.invoke('open', { path: single, workspace: root, watch: false })).url);
+    await button.click();
+    await expect(current).toHaveText(['Two']);
+    await page.locator('#toc').getByText('Two detail').click();
+    await button.click();
+    await expect(current).toHaveText(['Two detail']);
+    await page.locator('#toc').getByText('Two', { exact: true }).click();
+    await button.click();
+    await expect(current).toHaveText(['Two']);
+    await scroll(300);
+    await expect(current).toHaveText(['Two detail']);
+  } finally {
+    await page.close();
+    await host.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('Markdown tables and nested lists survive re-renders without duplication, and Queue answer auto-advances', async ({
   context,
 }) => {
