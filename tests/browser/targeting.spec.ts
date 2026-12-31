@@ -223,6 +223,20 @@ test('a note keeps its buttons on screen as the text grows', async ({ page }) =>
     await page.getByRole('button', { name: 'Note on whole preview' }).click();
     await growsOnScreen();
 
+    if (!phone) {
+      // A persisted wide rail can leave less than the usual composer width after resizing.
+      const original = page.viewportSize()!;
+      await page.evaluate(() => document.body.style.setProperty('--rail', '560px'));
+      await page.setViewportSize({ width: 800, height: 860 });
+      const stage = (await page.locator('#stage').boundingBox())!;
+      await expect
+        .poll(() => composer.evaluate((el) => el.getBoundingClientRect().right))
+        .toBeLessThanOrEqual(stage.x + stage.width);
+      await expect(queue).toBeInViewport({ ratio: 1 });
+      await page.evaluate(() => document.body.style.removeProperty('--rail'));
+      await page.setViewportSize(original);
+    }
+
     // Too short for the whole note: it stays inside the window and scrolls to its buttons.
     await page.setViewportSize({ width: page.viewportSize()!.width, height: 300 });
     await expect.poll(() => bottom(composer)).toBeLessThanOrEqual(300);
