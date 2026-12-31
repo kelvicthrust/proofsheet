@@ -10,7 +10,7 @@ Proofsheet supports interactive diagram editing and automated layout diagnostics
 Declare a `diagram` block in `proofsheet.json` with Mermaid source, an accessible `alt` description, and a static `fallback` image asset for offline exports:
 
 - **Crisp Mermaid SVG by default, editable Excalidraw on demand:** `diagram` blocks render as crisp, non-clipped Mermaid SVG immediately and load an editable Excalidraw scene when you click **Edit board** (with automatic container fitting for Excalifont metrics, or directly when a saved edited board already exists).
-- **Fullscreen & wide breakout:** Open any diagram or board fullscreen for detailed inspection or sketching. On screens `>= 1141px`, wide figures automatically expand beyond the `46rem` reading measure without pushing prose off-grid.
+- **Fullscreen & wide breakout:** Open any diagram or board fullscreen for detailed inspection or sketching. On screens `>= 1141px`, wide figures automatically expand beyond the reading column without pushing prose off-grid.
 
 ### Local `.excalidrawlib` icon libraries
 

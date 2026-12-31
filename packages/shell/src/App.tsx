@@ -144,23 +144,41 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   };
   useEffect(() => {
     const element = document.getElementById('composer')!;
-    if (!composing) return hide('composer');
+    if (!composing) {
+      hide('composer');
+      return;
+    }
     element.showPopover();
-    element.style.left = element.style.top = '';
-    if (matchMedia('(max-width:760px)').matches) return;
+    element.style.left = element.style.top = element.style.maxHeight = '';
+    const stage = document.getElementById('stage')!;
     // Beside the target when it is on screen, else in the stage's lower corner.
-    const stage = document.getElementById('stage')!.getBoundingClientRect();
+    const start = stage.getBoundingClientRect();
     const target =
       surface === 'document' && composing.anchor
         ? locate(composing.anchor)?.getBoundingClientRect()
         : undefined;
-    const width = element.offsetWidth;
-    const height = element.offsetHeight;
-    const left = target ? target.left : stage.right - width - 16;
-    const below = target ? target.bottom + 12 : stage.bottom - height - 16;
-    const top = target && below + height > stage.bottom - 8 ? target.top - height - 12 : below;
-    element.style.left = `${Math.max(stage.left + 10, Math.min(left, stage.right - width - 10))}px`;
-    element.style.top = `${Math.max(stage.top + 8, Math.min(top, stage.bottom - height - 8))}px`;
+    const under = target && target.bottom + 12 + element.offsetHeight <= start.bottom - 8;
+    // The note grows as it is typed. Fit it again each time so its buttons stay on screen.
+    const fit = () => {
+      if (matchMedia('(max-width:760px)').matches) {
+        element.style.left = element.style.top = element.style.maxHeight = '';
+        return;
+      }
+      const room = stage.getBoundingClientRect();
+      element.style.maxHeight = `${room.height - 16}px`;
+      const width = element.offsetWidth;
+      const height = element.offsetHeight;
+      const left = target ? target.left : room.right - width - 16;
+      // Under its target it grows down. Above it, or in the corner, it grows up.
+      const top = under ? target.bottom + 12 : (target ? target.top - 12 : room.bottom - 16) - height;
+      element.style.left = `${Math.max(room.left + 10, Math.min(left, room.right - width - 10))}px`;
+      element.style.top = `${Math.max(room.top + 8, Math.min(top, room.bottom - height - 8))}px`;
+    };
+    fit();
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(element, { box: 'border-box' });
+    sizes.observe(stage);
+    return () => sizes.disconnect();
   }, [composing?.key]);
   // Keep the exact target marked while its note is open.
   useEffect(() => {
