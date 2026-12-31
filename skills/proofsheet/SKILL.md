@@ -70,8 +70,9 @@ Check `npx -y proofsheet-cli@0.1.12 design` and
 `npx -y proofsheet-cli@0.1.12 playbook <id>` for V1 packet block shapes
 (`proofsheet.json`). Separate decisions into typed `questions` with context and
 rationale; standalone HTML files also open directly as isolated previews.
-Validate changes (`validate -- <source>`) and keep the same canonical source
-path across revisions. Use a `preview` block for interactive HTML demos.
+Validate changes (`validate -- <source>`) and keep one review across revisions.
+If the source moves to a new path, update it with `revise --review ID --base N`.
+Use a `preview` block for interactive HTML demos.
 
 After an interactive handoff, wait once with `poll`. When the listener returns
 `idle` or disconnected, the review stays available on the host. For a late
