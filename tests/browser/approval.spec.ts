@@ -56,6 +56,7 @@ else if (args[1] === 'send') {
     const packet = JSON.parse(readFileSync('docs/tech/packet.example.json', 'utf8'));
     packet.documents[0].blocks = [packet.documents[0].blocks[0]];
     packet.assets = [];
+    packet.questions.push({ ...packet.questions[1], id: 'second', scope: 'second' });
     const file = join(work, 'test.json');
     writeFileSync(file, JSON.stringify(packet));
     const { url, review } = await host.invoke('open', {
@@ -82,7 +83,7 @@ else if (args[1] === 'send') {
 
     // Stored answers are not enough. The agent has to finish first.
     await expect(page.locator('.approval-next')).toHaveText(
-      'Approval opens once the agent has worked through what you sent.',
+      'Approvals open once the agent has worked through what you sent.',
     );
     await expect(approval).toHaveCount(0);
     const { lease } = await host.invoke('claim', { review, owner: 'agent' });
@@ -105,6 +106,9 @@ else if (args[1] === 'send') {
 
     // Approve shares a row with Queue comment.
     const approve = approval.getByRole('button', { name: 'Approve…' });
+    await approval.locator('textarea').fill('Hold off');
+    await expect(approve).toBeDisabled();
+    await approval.locator('textarea').clear();
     await expect(approve).toBeEnabled();
     const beside = (await approval.locator('[data-action=queue]').boundingBox())!;
     const box = (await approve.boundingBox())!;
@@ -124,6 +128,15 @@ else if (args[1] === 'send') {
     const [item] = (await host.invoke('resume', { review })).items;
     expect(item.body).toMatchObject({ kind: 'approval', question: 'approve', revision: 1 });
     expect(requests).toBe(0);
+    // A refused second approval must leave the first confirmed notification intact.
+    const second = page.locator('[data-question="second"]');
+    await second.locator('.q-h').click();
+    await second.getByRole('button', { name: 'Approve…' }).click();
+    await page.route('**/decisions', (route) =>
+      route.fulfill({ status: 409, json: { code: 'version', message: 'Refresh and confirm again.' } }),
+    );
+    await second.getByRole('button', { name: 'Confirm approval' }).click();
+    await expect(page.locator('#live')).toHaveText('Refresh and confirm again.');
     await host.invoke('release', { review, lease });
     await expect.poll(messages, { timeout: 12_000 }).toHaveLength(1);
     expect(messages()[0]).toContain(`Resume Proofsheet review ${review}`);

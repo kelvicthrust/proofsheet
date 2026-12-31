@@ -121,6 +121,13 @@ test('optional covered decisions block confirmation without hiding the approval'
   assert.equal(isWaiting(q, view), false);
 });
 
+test('an unsent comment on the approval itself keeps it visible but blocks confirmation', () => {
+  const view = base();
+  view.drafts = draft('AP', { note: 'Hold off' });
+  assert.equal(isWaiting(q, view), false);
+  assert.equal(blockers(q, view).scopeDirty, true);
+});
+
 test('a queued approval comment remains accessible for Revert after clearing the editor', () => {
   const view = base({ questions: [] });
   const comment = draft('AP', { note: 'Check the caption' })['q:AP']!.data;
@@ -165,6 +172,16 @@ test('the chat is told of an approval once its listener and the rate limit allow
   assert.equal(typeof ready === 'object' && ready.batchId, 'B');
   const live = { presence: { listener: 'busy' } };
   assert.equal(approvalNotice(state({ eligibleBatchId: undefined }, {}, live), want), 'wait');
+  const superseded = state({ eligibleBatchId: undefined }, {}, live);
+  superseded.openItems.push({
+    id: 'later',
+    batchId: 'later',
+    kind: 'message',
+    revision: 2,
+    status: 'received',
+    version: 1,
+  });
+  assert.equal(approvalNotice(superseded, want), 'done');
   assert.equal(
     approvalNotice(state({ eligibleBatchId: undefined, retryAfter: '2026-01-01T00:00:00Z' }), want),
     'wait',
@@ -175,6 +192,7 @@ test('the chat is told of an approval once its listener and the rate limit allow
     state({}, { revision: 1 }),
     state({ state: 'requested', eligibleBatchId: undefined }),
     state({ eligibleBatchId: 'later' }),
+    state({ eligibleBatchId: undefined }),
     state({ binding: 'b2' }),
     state({}, {}, { closed: 'owner' }),
     state({}, {}, { epoch: 2 }),

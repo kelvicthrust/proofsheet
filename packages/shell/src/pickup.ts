@@ -78,12 +78,14 @@ export function approvalNotice(
   state: Parameters<typeof pickupOffer>[0],
   want: ApprovalNotice,
 ): Offer | 'wait' | 'done' {
-  const item = state.openItems.find(
-    (i) => i.kind === 'approval' && i.question === want.question && i.revision === want.revision,
-  );
+  // The host orders outstanding items by delivery, even when it hides eligibility during a wait.
+  const item = state.openItems.at(-1);
   const { binding, state: status, eligibleBatchId } = state.recontact;
   if (
-    item?.status !== 'received' ||
+    item?.kind !== 'approval' ||
+    item.question !== want.question ||
+    item.revision !== want.revision ||
+    item.status !== 'received' ||
     state.closed !== 'open' ||
     state.epoch !== want.epoch ||
     binding !== want.binding ||
@@ -91,5 +93,6 @@ export function approvalNotice(
     (eligibleBatchId && eligibleBatchId !== item.batchId)
   )
     return 'done';
-  return pickupOffer(state) ?? 'wait';
+  if (state.presence.listener !== 'absent' || state.recontact.retryAfter) return 'wait';
+  return pickupOffer(state) ?? 'done';
 }

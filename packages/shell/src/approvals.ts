@@ -22,7 +22,8 @@ export function blockers(q: Approval, { state, drafts, conflicts }: View) {
   const blocks = new Set(
     state.packet.documents.filter((d) => q.covers.includes(d.id)).flatMap((d) => d.blocks.map((b) => b.id)),
   );
-  let scopeDirty = false;
+  const key = questionKey(q.id);
+  let scopeDirty = Boolean(conflicts[key]) || statusOf(drafts[key]?.data) !== 'open';
   const missing: string[] = [];
   const held: string[] = [];
   const unsent: string[] = [];

@@ -1041,6 +1041,8 @@ export function createController(review: string, grant: string | null) {
         });
       } catch (error) {
         set({ notice: error instanceof Error ? error.message : 'The decision was not saved.' });
+        // A refused decision must not replace an earlier approval still waiting for pickup.
+        if (error instanceof api.ApiError && error.status >= 400 && error.status < 500) return refresh();
       }
       if (command.kind === 'accept' && notifyBinding)
         approved = {

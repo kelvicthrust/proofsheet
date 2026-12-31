@@ -370,7 +370,7 @@ function Approval({
       </p>
       {missing.length > 0 && <p className="warn-line">Still needs: {missing.join(', ')}</p>}
       {held.length > 0 && <p className="warn-line">Request still open: {held.join(', ')}</p>}
-      {dirty && <p className="warn-line">Send or remove unsent decisions first.</p>}
+      {dirty && <p className="warn-line">Send or remove your unsent answers and comments first.</p>}
       {waiting && !dirty && <p className="warn-line">The agent is still working through what you sent.</p>}
       <Editor
         {...editor}
