@@ -80,26 +80,29 @@ button.pin:focus-visible{outline:2px solid var(--mark);outline-offset:2px;border
 #view-document{container-type:inline-size}
 #view-prototype{background:var(--stage)}
 
-/* document */
-.doc{max-width:46rem;margin:0 auto;padding:36px 48px 34vh;font:17px/1.6 var(--serif);color:#1a2133;overflow-wrap:break-word}
-.doc h1{font:700 2.1rem/1.13 var(--serif);letter-spacing:-.018em;color:var(--ink);text-wrap:balance}
+/* document: the column follows the space beside the rail, and the type steps up with it so lines stay readable. */
+.doc{max-width:clamp(46rem,80cqw,60rem);margin:0 auto;padding:36px 48px 34vh;font:17px/1.6 var(--serif);color:#1a2133;overflow-wrap:break-word}
+.doc h1{font:700 1.976em/1.13 var(--serif);letter-spacing:-.018em;color:var(--ink);text-wrap:balance}
 .by{font:13px/1.5 var(--sans);color:var(--ink-3);margin:8px 0 20px}
 .old{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 22px;padding:10px 12px;border-radius:10px;background:var(--new-w);color:#563403;font:14px/1.45 var(--sans)}
 .old p{flex:1;min-width:12rem}
-.doc h2{font:700 1.36rem/1.25 var(--serif);letter-spacing:-.008em;margin:42px 0 10px;color:var(--ink);text-wrap:balance}
+.doc h2{font:700 1.28em/1.25 var(--serif);letter-spacing:-.008em;margin:42px 0 10px;color:var(--ink);text-wrap:balance}
 .new{display:inline-block;margin-left:9px;padding:2px 7px;border-radius:5px;background:var(--new-w);color:var(--new);font:600 12px/1.4 var(--sans);letter-spacing:0;vertical-align:3px;white-space:nowrap}
 .doc p+p{margin-top:13px}
-.doc .lede{font-size:19px;line-height:1.52}
+.doc .lede{font-size:1.118em;line-height:1.52}
 .doc code,.ask code,.q-r code,.opts code,.stat code{font:500 .85em var(--mono);background:#e9edf3;border-radius:4px;padding:.08em .28em;overflow-wrap:anywhere}
 .doc .tag,.doc .pin{margin:0 1px 0 5px;vertical-align:2px}
 .doc .tag+.tag{margin-left:2px}
 .points{margin:20px 0 0;border-top:1px solid var(--rule)}
-.points li{position:relative;padding:11px 0;border-bottom:1px solid var(--rule);font-size:16px;line-height:1.54}
+.points li{position:relative;padding:11px 0;border-bottom:1px solid var(--rule);font-size:.941em;line-height:1.54}
+@container (min-width:1040px){.doc{font-size:18px}}
+@container (min-width:1180px){.doc{font-size:19px}}
+@container (min-width:1500px){.doc{max-width:64rem;font-size:20px}}
 .points li:has(.jump){padding-right:44px}
 .points b,.doc p>b{font:600 .93em/1.4 var(--sans)}
 .points .jump{position:absolute;right:0;top:9px;width:32px;height:32px;display:grid;place-items:center;border:0;background:none;padding:0;border-radius:8px;color:var(--mark)}
 .points .jump:hover{background:var(--wash)}
-.pts-h{font:650 15px/1.4 var(--sans)!important;letter-spacing:0!important;margin:28px 0 -10px!important}
+.pts-h{font:650 .882em/1.4 var(--sans)!important;letter-spacing:0!important;margin:28px 0 -10px!important}
 mark{color:inherit;border-radius:2px;padding:1px 0;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 mark.n{background:var(--hl);cursor:pointer}
 mark.n.on{box-shadow:0 1.5px 0 var(--mark)}
@@ -248,6 +251,8 @@ textarea:read-only{background:var(--side);color:var(--ink-2)}
 .btn.q2:hover{background:var(--side)}
 .btn.alt{background:#fff;color:var(--ink);border:1px solid var(--rule-2)}
 .btn.alt:hover{border-color:var(--mark);color:var(--mark-d)}
+/* An author's title can be any length, so this button grows instead of running off the page. */
+.btn.long{height:auto;min-height:34px;max-width:100%;padding-block:6px;white-space:normal;text-align:left;line-height:1.45;overflow-wrap:anywhere}
 .quote{font:15px/1.48 var(--serif);color:var(--ink-2);background:var(--wash);border:solid var(--wash);border-width:7px 10px;border-radius:9px;margin-bottom:10px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 #lead{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:5}
 #lead path{fill:none;stroke:var(--ask);stroke-width:1.5}
@@ -257,7 +262,7 @@ textarea:read-only{background:var(--side);color:var(--ink-2)}
 /* popovers */
 [popover]{margin:0;position:fixed;inset:auto;border:0;border-radius:13px;padding:0;background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(20,26,43,.22),0 20px 44px -16px rgba(20,26,43,.55)}
 #toc[popover]{width:300px;max-height:calc(100dvh - 120px);overflow:auto;padding:8px}
-#composer{width:330px;padding:10px 12px 12px}
+#composer{width:330px;max-height:calc(100dvh - 16px);overflow:auto;padding:10px 12px 12px}
 .cp-h{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:600}
 .cp-h span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .x{width:28px;height:28px;margin-right:-4px;border:0;border-radius:7px;background:none;display:grid;place-items:center;color:var(--ink-2)}
@@ -351,7 +356,7 @@ textarea:read-only{background:var(--side);color:var(--ink-2)}
   .side.up #sheetBar{display:none}
   #fold{display:grid;flex:none;margin:7px 0 0 auto;width:38px;height:38px}
   textarea{font-size:16px}
-  .btn{height:40px}.opt{padding-block:10px}
+  .btn{height:40px}.btn.long{height:auto;min-height:40px}.opt{padding-block:10px}
   .proto{padding:10px 10px 14px;min-height:400px}
   #composer{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto}
   .row .a button{height:36px;min-width:36px}

@@ -26,7 +26,7 @@ npx -y proofsheet-cli validate -- path/to/proofsheet.json
 
 ## Typed blocks & reading ergonomics
 
-Proofsheet owns typography, reading width (`46rem` centered measure), contrast, and responsive rail-to-sheet layout so authors cannot accidentally break readability:
+Proofsheet owns typography, reading width (a centered column that widens from `46rem` to `64rem`, with larger text, as space allows), contrast, and responsive rail-to-sheet layout so authors cannot accidentally break readability:
 
 - **Prose & structure:** `heading`, `prose` (safe GFM Markdown including pipe tables, nested lists, code spans, blockquotes, and HTTP(S) links), `steps`, `decision`, `comparison`, and `table` (rectangular rows with stable row IDs for per-cell annotations).
 - **Code & diffs:** `code` and `diff` blocks with explicit `language`; long lines scroll inside the block without creating horizontal page overflow.

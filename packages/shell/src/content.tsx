@@ -742,7 +742,7 @@ export function BlockView({
     case 'preview':
       body = (
         <p>
-          <button type="button" className="btn alt" onClick={() => openPreview(block.id)}>
+          <button type="button" className="btn alt long" onClick={() => openPreview(block.id)}>
             Open prototype: {block.title}
           </button>
           {mark}
