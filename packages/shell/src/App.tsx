@@ -66,6 +66,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   const [annotating, setAnnotating] = useState(false);
   const [atTop, setAtTop] = useState(true);
   const [activeSection, setActiveSection] = useState<string | null>(null);
+  const jumpTop = useRef<number | null>(null);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem('proofsheet:rail-collapsed') === '1';
@@ -197,10 +198,12 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     if (!annot) aimAt(null);
   }, [annot]);
 
-  const reveal = (block: string) => {
+  // Contents passes the entry to bring to the top; other links center their block.
+  const reveal = (block: string, entry?: string) => {
     setUp(false);
     setBack(view.current?.scrollTop ?? 0);
-    if (previews.some((p) => p.id === block)) {
+    jumpTop.current = null;
+    if (!entry && previews.some((p) => p.id === block)) {
       setPreview(block);
       setSurface('prototype');
       return;
@@ -208,7 +211,11 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     setSurface('document');
     requestAnimationFrame(() => {
       const element = document.getElementById(`block-${block}`);
-      element?.scrollIntoView({ block: 'center' });
+      if (entry && view.current) {
+        document.getElementById(entry)?.scrollIntoView({ block: 'start' });
+        jumpTop.current = view.current.scrollTop;
+        setActiveSection(entry);
+      } else element?.scrollIntoView({ block: 'center' });
       element?.focus({ preventScroll: true });
     });
   };
@@ -256,6 +263,7 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   // A new revision or review view starts where the address points, else where this tab left off.
   const place = `proofsheet:view:${state.serviceId}:${state.review}:${state.epoch}:${state.revision}`;
   useEffect(() => {
+    jumpTop.current = null;
     const block = params.get('block');
     if (block) document.getElementById(`block-${block}`)?.scrollIntoView();
     else if (view.current) view.current.scrollTop = Number(sessionStorage.getItem(place) ?? 0);
@@ -266,14 +274,32 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
   const updateScroll = (scroller: HTMLElement) => {
     sessionStorage.setItem(place, String(Math.round(scroller.scrollTop)));
     setAtTop(scroller.scrollTop < 8);
+    markCurrent(scroller);
+  };
+
+  // Contents marks one entry: the last document or heading to reach the top of the reading area.
+  const markCurrent = (scroller: HTMLElement) => {
+    // Nearby headings and short final entries can share a destination. Keep the pick until movement.
+    if (jumpTop.current === scroller.scrollTop) return;
+    jumpTop.current = null;
+    const entries = packet.documents.flatMap((d) => [
+      `document-${d.id}`,
+      ...d.blocks.filter((b) => b.kind === 'heading').map((b) => `block-${b.id}`),
+    ]);
     const cutoff = scroller.getBoundingClientRect().top + 60;
-    const headings = blocks.filter((b) => b.kind === 'heading');
-    let cur: string | null = null;
-    for (const h of headings) {
-      const el = document.getElementById(`block-${h.id}`);
-      if (el && el.getBoundingClientRect().top <= cutoff) cur = h.id;
-    }
-    setActiveSection(cur);
+    const reached = entries.filter((id) => {
+      const el = document.getElementById(id);
+      return el && el.getBoundingClientRect().top <= cutoff;
+    });
+    let current = reached.at(-1) ?? entries[0]!;
+    if (scroller.scrollTop > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1)
+      current = entries.at(-1)!;
+    setActiveSection(current);
+  };
+
+  const jump = (entry: string, block: string) => {
+    hide('toc');
+    reveal(block, entry);
   };
 
   useEffect(() => {
@@ -447,7 +473,14 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     <>
       {surface === 'document' && (
         <nav className="nav" id="nav" aria-label="Contents" data-top={atTop ? '' : undefined}>
-          <button type="button" className="tool" id="tocBtn" aria-label="Contents" popoverTarget="toc">
+          <button
+            type="button"
+            className="tool"
+            id="tocBtn"
+            aria-label="Contents"
+            popoverTarget="toc"
+            onClick={() => view.current && markCurrent(view.current)}
+          >
             <svg className="i" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
             </svg>
@@ -458,11 +491,10 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
               <div key={d.id}>
                 <button
                   type="button"
-                  aria-current={activeSection === null ? 'location' : undefined}
+                  aria-current={activeSection === `document-${d.id}` ? 'location' : undefined}
                   onClick={() => {
-                    hide('toc');
                     setParams({ revision: String(state.revision), document: d.id }, { replace: true });
-                    reveal(d.blocks[0]!.id);
+                    jump(`document-${d.id}`, d.blocks[0]!.id);
                   }}
                 >
                   {d.title}
@@ -473,14 +505,13 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
                       <button
                         type="button"
                         key={b.id}
-                        aria-current={activeSection === b.id ? 'location' : undefined}
+                        aria-current={activeSection === `block-${b.id}` ? 'location' : undefined}
                         onClick={() => {
-                          hide('toc');
                           setParams(
                             { revision: String(state.revision), document: d.id, block: b.id },
                             { replace: true },
                           );
-                          reveal(b.id);
+                          jump(`block-${b.id}`, b.id);
                         }}
                       >
                         {b.title}
@@ -697,7 +728,9 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
                 </button>
               </p>
             )}
-            <h1>{packet.title}</h1>
+            <h1 id={packet.documents.length === 1 ? `document-${packet.documents[0]!.id}` : undefined}>
+              {packet.title}
+            </h1>
             <p className="by">
               {packet.project} · revision {state.revision}
             </p>
@@ -726,7 +759,11 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
               </div>
             )}
             {packet.documents.map((d) => (
-              <section key={d.id} aria-label={d.title}>
+              <section
+                key={d.id}
+                id={packet.documents.length > 1 ? `document-${d.id}` : undefined}
+                aria-label={d.title}
+              >
                 {packet.documents.length > 1 && <h2 className="doc-title">{d.title}</h2>}
                 {d.blocks.map((b) => (
                   <BlockView
