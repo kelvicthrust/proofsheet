@@ -47,11 +47,19 @@ export function remember(session: Session) {
   });
 }
 
-/** Forgets this sign-in only. Another tab may have saved a newer one since. */
+/** A refusal can arrive after expiry, so compare bearers even for an unusable entry. */
 export function forget(session: Session) {
-  attempt((storage) => {
-    if (read(storage, session.review)?.bearer === session.bearer) storage.removeItem(slot(session.review));
-  });
+  const key = slot(session.review);
+  const remove = (storage: Storage) => {
+    try {
+      const saved = JSON.parse(storage.getItem(key) ?? 'null') as Partial<Session> | null;
+      if (saved?.bearer === session.bearer) storage.removeItem(key);
+    } catch {
+      // Unreadable entries cannot be matched. Continue with the other store.
+    }
+  };
+  remove(sessionStorage);
+  attempt(remove);
 }
 
 /** Clears sign-ins that have expired, for every review at this address. */

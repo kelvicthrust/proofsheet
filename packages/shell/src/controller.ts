@@ -14,7 +14,7 @@ import type {
 } from '../../contracts/src/index.ts';
 import { approvalNotice, pickupOffer, sameOffer, type ApprovalNotice, type Offer } from './pickup.ts';
 import * as api from './api.ts';
-import { remember } from './remembered.ts';
+import { forget, remember } from './remembered.ts';
 import { digestOf, limitProblem, MAX_FILES, prepare, uniqueFiles, type FileRef } from './attachments.ts';
 import * as db from './db.ts';
 import { keyOf, type FileBytes, type Message, type Pending, type Put, type Sent, type Stored } from './db.ts';
@@ -138,7 +138,7 @@ export function createController(review: string, grant: string | null) {
 
   function pair(problem = 'Sign-in has expired or was revoked.') {
     park();
-    api.dropSession(review);
+    if (session) forget(session);
     session = null;
     generation++;
     held.clear();

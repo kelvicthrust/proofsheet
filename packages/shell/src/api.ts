@@ -14,7 +14,8 @@ export class ApiError extends Error {
 
 const base = (review: string) => `/v1/reviews/${encodeURIComponent(review)}`;
 
-async function failure(response: Response): Promise<ApiError> {
+async function failure(response: Response, session?: Session): Promise<ApiError> {
+  if (response.status === 401 && session) forget(session);
   const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
   return new ApiError(
     response.status,
@@ -23,12 +24,6 @@ async function failure(response: Response): Promise<ApiError> {
   );
 }
 
-/** The host refused this sign-in, so neither this tab nor the browser should try it again. */
-export function dropSession(review: string) {
-  const session = read(sessionStorage, review);
-  if (session) forget(session);
-  sessionStorage.removeItem(slot(review));
-}
 const saveSession = (review: string, session: Session) =>
   sessionStorage.setItem(slot(review), JSON.stringify(session));
 
@@ -98,7 +93,7 @@ export async function call(
     cache: 'no-store',
     referrerPolicy: 'no-referrer',
   });
-  if (!response.ok && response.status !== 304) throw await failure(response);
+  if (!response.ok && response.status !== 304) throw await failure(response, session);
   return response;
 }
 
@@ -122,7 +117,7 @@ export async function putBlob(
     cache: 'no-store',
     referrerPolicy: 'no-referrer',
   });
-  if (!response.ok) throw await failure(response);
+  if (!response.ok) throw await failure(response, session);
   return (await response.json()) as StagedBlob;
 }
 

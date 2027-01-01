@@ -163,6 +163,35 @@ test('an expired or refused sign-in is forgotten, and a newer one is not', async
   }
 });
 
+test('a sign-in expiring during State verification is removed from both stores', async ({
+  page,
+  context,
+}) => {
+  const { open, close } = await setup();
+  try {
+    const { url } = await open('one');
+    await page.goto(url);
+    await expect(title(page)).toHaveText('History policy');
+    expect(await stored(page, 'localStorage')).not.toBeNull();
+
+    const tab = await context.newPage();
+    const address = page.url();
+    await page.close();
+    await tab.route('**/state*', async (route) => {
+      // The browser selected the remembered sign-in before the host checked its expiry.
+      await tab.clock.setFixedTime(new Date(Date.now() + 13 * 60 * 60_000));
+      await route.fulfill({ status: 401 });
+    });
+    await tab.goto(address);
+    await expect(stamp(tab)).toHaveText('Link Expired');
+    expect(await stored(tab)).toBeNull();
+    expect(await stored(tab, 'localStorage')).toBeNull();
+  } finally {
+    await context.close();
+    await close();
+  }
+});
+
 test('a browser that blocks storage still opens the review', async ({ page, context }) => {
   const { open, close } = await setup();
   try {
