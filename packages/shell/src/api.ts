@@ -1,6 +1,6 @@
-// Owner HTTP API. Relative URLs only; credentials live in this tab's sessionStorage.
+// Owner HTTP API. Relative URLs only. Each tab keeps its sign-in, and remembered.ts keeps the verified one.
 import type { Blob as StagedBlob, Session } from '../../contracts/src/index.ts';
-import { borrowSession, usable } from './tab-session.ts';
+import { forget, prune, read, remembered, slot } from './remembered.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -13,7 +13,6 @@ export class ApiError extends Error {
 }
 
 const base = (review: string) => `/v1/reviews/${encodeURIComponent(review)}`;
-const slot = (review: string) => `proofsheet:${location.origin}:${review}`;
 
 async function failure(response: Response): Promise<ApiError> {
   const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
@@ -24,16 +23,12 @@ async function failure(response: Response): Promise<ApiError> {
   );
 }
 
-export function loadSession(review: string): Session | null {
-  try {
-    const session: unknown = JSON.parse(sessionStorage.getItem(slot(review)) ?? 'null');
-    if (usable(session, review)) return session;
-  } catch {
-    // An unreadable entry means pairing again.
-  }
-  return null;
+/** The host refused this sign-in, so neither this tab nor the browser should try it again. */
+export function dropSession(review: string) {
+  const session = read(sessionStorage, review);
+  if (session) forget(session);
+  sessionStorage.removeItem(slot(review));
 }
-export const dropSession = (review: string) => sessionStorage.removeItem(slot(review));
 const saveSession = (review: string, session: Session) =>
   sessionStorage.setItem(slot(review), JSON.stringify(session));
 
@@ -63,9 +58,10 @@ export function exchange(review: string, grant: string): Promise<Session> {
   return pending;
 }
 
-/** Redeems the link, or continues this tab's sign-in, or borrows one from another open tab. */
+/** Redeems the link, or continues this tab's sign-in, or the one this browser remembers. */
 export async function signIn(review: string, grant: string | null): Promise<Session> {
-  let refused = new ApiError(401, 'none', 'This tab is not signed in.');
+  prune();
+  let refused = new ApiError(401, 'none', 'This browser is not signed in.');
   if (grant) {
     try {
       return await exchange(review, grant);
@@ -74,12 +70,12 @@ export async function signIn(review: string, grant: string | null): Promise<Sess
       refused = error;
     }
   }
-  const own = loadSession(review);
+  const own = read(sessionStorage, review);
   if (own) return own;
-  const borrowed = await borrowSession(review);
-  if (!borrowed) throw refused;
-  saveSession(review, borrowed);
-  return borrowed;
+  const kept = remembered(review);
+  if (!kept) throw refused;
+  saveSession(review, kept);
+  return kept;
 }
 
 export async function call(

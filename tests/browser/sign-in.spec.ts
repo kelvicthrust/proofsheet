@@ -28,19 +28,23 @@ async function setup() {
 
 const title = (page: Page) => page.locator('#doc h1');
 const stamp = (page: Page) => page.locator('.gate-stamp');
-const stored = (page: Page) =>
-  page.evaluate(async () => {
-    const key = Object.keys(sessionStorage).find((k) => sessionStorage[k].includes('"bearer"'));
+const stored = (page: Page, where: 'sessionStorage' | 'localStorage' = 'sessionStorage') =>
+  page.evaluate(async (where) => {
+    const storage = window[where];
+    const key = Object.keys(storage).find((k) => storage[k].includes('"bearer"'));
     if (!key) return null;
     // Keep credentials out of assertion output even on failure.
-    const bytes = new TextEncoder().encode(sessionStorage[key]);
+    const bytes = new TextEncoder().encode(storage[key]);
     return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))).join('.');
-  });
+  }, where);
+/** Changes the sign-in this browser remembers, without returning it. */
+const alter = (page: Page, patch: Record<string, string>) =>
+  page.evaluate((patch) => {
+    for (const key of Object.keys(localStorage))
+      localStorage[key] = JSON.stringify({ ...JSON.parse(localStorage[key]), ...patch });
+  }, patch);
 
-test('a used link or bare address continues the review while a tab is signed in', async ({
-  page,
-  context,
-}) => {
+test('a used link or bare address continues the review in another tab', async ({ page, context }) => {
   const { open, close } = await setup();
   try {
     const { url, address } = await open('one');
@@ -82,22 +86,27 @@ test('a used link or bare address continues the review while a tab is signed in'
   }
 });
 
-test('a used link says so when no tab is signed in or the browser differs', async ({ page, context }) => {
+test('closing every tab keeps the sign-in, and only in that browser', async ({ page, context }) => {
   const { open, close } = await setup();
   const elsewhere = await context.browser()!.newContext();
   try {
-    const { url } = await open('one');
+    const { url, address } = await open('one');
     await page.goto(url);
     await expect(title(page)).toHaveText('History policy');
+    const session = await stored(page);
     const foreign = await elsewhere.newPage();
     await foreign.goto(url);
     await expect(stamp(foreign)).toHaveText('Link Already Used');
-
-    const tab = await context.newPage();
     await page.close();
-    await tab.goto(url);
-    await expect(stamp(tab)).toHaveText('Link Already Used');
-    expect(await stored(tab)).toBeNull();
+
+    for (const target of [address, url]) {
+      const tab = await context.newPage();
+      await tab.goto(target);
+      await expect(title(tab)).toHaveText('History policy');
+      expect(tab.url()).not.toContain('grant=');
+      expect(await stored(tab)).toBe(session);
+      await tab.close();
+    }
   } finally {
     await elsewhere.close();
     await context.close();
@@ -105,7 +114,76 @@ test('a used link says so when no tab is signed in or the browser differs', asyn
   }
 });
 
-test('sharing requires verified State and a failed exchange only falls back on 401', async ({
+test('an expired or refused sign-in is forgotten, and a newer one is not', async ({ page, context }) => {
+  const { open, close } = await setup();
+  try {
+    const { url, address } = await open('one');
+    const other = await open('two');
+    await page.goto(url);
+    await expect(title(page)).toHaveText('History policy');
+
+    // The host refuses this one. Only the tab that used it is signed out.
+    await alter(page, { bearer: 'A'.repeat(43) });
+    const bad = await stored(page, 'localStorage');
+    const refused = await context.newPage();
+    await refused.goto(address);
+    await expect(stamp(refused)).toHaveText('Link Expired');
+    expect(await stored(refused)).toBeNull();
+    // The open tab may have saved its own again by now.
+    expect(await stored(refused, 'localStorage')).not.toBe(bad);
+    await page.reload();
+    await expect(title(page)).toHaveText('History policy');
+    expect(await stored(page, 'localStorage')).toBe(await stored(page));
+
+    // A tab whose own sign-in is refused leaves the newer one that another tab saved.
+    await refused.evaluate(
+      ([key, value]) => sessionStorage.setItem(key!, value!),
+      await page.evaluate(() => {
+        const key = Object.keys(sessionStorage).find((k) => sessionStorage[k].includes('"bearer"'))!;
+        return [key, JSON.stringify({ ...JSON.parse(sessionStorage[key]!), bearer: 'B'.repeat(43) })];
+      }),
+    );
+    await refused.goto('about:blank');
+    await refused.goto(address);
+    await expect(stamp(refused)).toHaveText('Link Expired');
+    expect(await stored(refused, 'localStorage')).toBe(await stored(page));
+
+    // Opening any review clears expired sign-ins for all of them.
+    await page.close();
+    await alter(refused, { expiresAt: new Date(Date.now() - 1000).toISOString() });
+    const late = await context.newPage();
+    await late.goto(other.address);
+    await expect(stamp(late)).toHaveText('Sign-In Needed');
+    expect(await stored(late, 'localStorage')).toBeNull();
+    await late.goto(address);
+    await expect(stamp(late)).toHaveText('Sign-In Needed');
+  } finally {
+    await context.close();
+    await close();
+  }
+});
+
+test('a browser that blocks storage still opens the review', async ({ page, context }) => {
+  const { open, close } = await setup();
+  try {
+    await page.addInitScript(() =>
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('Blocked', 'SecurityError');
+        },
+      }),
+    );
+    await page.goto((await open('one')).url);
+    await expect(title(page)).toHaveText('History policy');
+    await page.reload();
+    await expect(title(page)).toHaveText('History policy');
+  } finally {
+    await context.close();
+    await close();
+  }
+});
+
+test('only a verified sign-in is remembered, and a failed exchange only falls back on 401', async ({
   page,
   context,
 }) => {
@@ -116,6 +194,7 @@ test('sharing requires verified State and a failed exchange only falls back on 4
     await page.goto(url);
     await expect(stamp(page)).toHaveText('Host Offline');
     expect(await stored(page)).not.toBeNull();
+    expect(await stored(page, 'localStorage')).toBeNull();
 
     const tab = await context.newPage();
     await tab.goto(address);
@@ -140,10 +219,10 @@ test('sharing requires verified State and a failed exchange only falls back on 4
   }
 });
 
-test('sandboxed content cannot ask for the sign-in', async ({ page, context }) => {
+test('sandboxed content cannot read the sign-in', async ({ page, context }) => {
   const { open, close } = await setup();
   try {
-    const { url, address } = await open('one');
+    const { url } = await open('one');
     await page.goto(url);
     await expect(title(page)).toHaveText('History policy');
     const probe = await context.newPage();
@@ -152,11 +231,9 @@ test('sandboxed content cannot ask for the sign-in', async ({ page, context }) =
         contentType: 'text/html',
         body: route.request().url().endsWith('frame')
           ? `<script>
-              const id = 'a'.repeat(32), name = 'proofsheet:${address.split('/').pop()}:sign-in';
-              const reply = new BroadcastChannel(name + ':' + id);
-              reply.onmessage = () => parent.postMessage('answered', '*');
-              new BroadcastChannel(name).postMessage(id);
-              setTimeout(() => parent.postMessage('silent', '*'), 1000);
+              let found = 'refused';
+              try { found = Object.values(localStorage).some((v) => v.includes('"bearer"')) ? 'found' : 'empty'; } catch {}
+              parent.postMessage(found, '*');
             </script>`
           : '<p>probe</p>',
       }),
@@ -175,8 +252,8 @@ test('sandboxed content cannot ask for the sign-in', async ({ page, context }) =
         sandbox,
       );
     // The first ask proves the probe itself works.
-    expect(await ask('allow-scripts allow-same-origin')).toBe('answered');
-    expect(await ask('allow-scripts')).toBe('silent');
+    expect(await ask('allow-scripts allow-same-origin')).toBe('found');
+    expect(await ask('allow-scripts')).toBe('refused');
   } finally {
     await context.close();
     await close();

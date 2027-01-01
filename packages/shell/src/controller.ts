@@ -14,7 +14,7 @@ import type {
 } from '../../contracts/src/index.ts';
 import { approvalNotice, pickupOffer, sameOffer, type ApprovalNotice, type Offer } from './pickup.ts';
 import * as api from './api.ts';
-import { shareSession } from './tab-session.ts';
+import { remember } from './remembered.ts';
 import { digestOf, limitProblem, MAX_FILES, prepare, uniqueFiles, type FileRef } from './attachments.ts';
 import * as db from './db.ts';
 import { keyOf, type FileBytes, type Message, type Pending, type Put, type Sent, type Stored } from './db.ts';
@@ -268,6 +268,7 @@ export function createController(review: string, grant: string | null) {
           'The host store or review changed. Earlier drafts stay on this device and were not sent.',
         );
       }
+      remember(session);
       etag = response.headers.get('ETag');
       viewing = state.revision;
       const switched = snap.state && snap.state.revision !== state.revision;
@@ -1141,7 +1142,6 @@ export function createController(review: string, grant: string | null) {
     document.addEventListener('visibilitychange', visibility);
     addEventListener('pagehide', park);
     if (channel) channel.onmessage = () => void loadLocal();
-    const stopSharing = shareSession(review, () => (snap.phase === 'ready' ? session : null));
     void (async () => {
       try {
         session = await api.signIn(review, grant);
@@ -1156,7 +1156,6 @@ export function createController(review: string, grant: string | null) {
       document.removeEventListener('visibilitychange', visibility);
       removeEventListener('pagehide', park);
       if (channel) channel.onmessage = null;
-      stopSharing();
       park();
     };
   }
