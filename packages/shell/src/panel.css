@@ -19,10 +19,13 @@
 
 /* Messages */
 .thread {
+  padding: 0 16px 18px;
   overflow-wrap: anywhere;
 }
-.thread > .msg {
-  padding: 14px 16px;
+.thread .empty,
+.thread .notice {
+  padding-top: 14px;
+  color: var(--ink-2);
 }
 .past {
   border-bottom: 1px solid var(--rule);
@@ -64,43 +67,8 @@
   color: var(--ink-3);
   transition: transform 0.18s var(--ease);
 }
-.past[open] > summary .chev {
+[open] > summary .chev {
   transform: rotate(90deg);
-}
-.nest {
-  padding-left: 12px;
-  border-top: 1px solid var(--rule);
-}
-.nest > :last-child {
-  border-bottom: 0;
-}
-.turn {
-  padding: 13px 16px 14px;
-  border-bottom: 1px solid var(--rule);
-}
-.fresh,
-.turn.unread {
-  background: var(--sheet);
-}
-.turn header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 5px;
-}
-.turn h3 {
-  font: 650 14px/1.4 var(--sans);
-}
-.turn .new {
-  margin: 0;
-  vertical-align: 0;
-  line-height: 1.3;
-}
-.turn time {
-  flex: none;
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--ink-3);
 }
 .newbar {
   position: sticky;
@@ -110,9 +78,13 @@
   justify-content: space-between;
   align-items: center;
   min-height: 40px;
+  margin: 18px -16px 0;
   padding: 0 16px;
-  background: var(--sheet);
-  border-bottom: 1px solid var(--rule);
+  background: var(--side);
+  border-bottom: 1px solid var(--ok);
+}
+.newbar + .turn {
+  margin-top: 12px;
 }
 .newbar b {
   font-weight: 650;
@@ -146,30 +118,195 @@
   background: var(--side);
   font: 12.5px/1.45 var(--mono);
 }
-.old-voice {
-  padding: 2px 16px 14px 36px;
-}
-.now {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.now b {
-  font-weight: 600;
-}
-.turn .steps {
-  font-size: 13px;
-}
-.plain-l,
 .stat2 {
   padding: 8px 16px;
   font-size: 13px;
   color: var(--ink-2);
 }
-.plain-l {
+
+/* The owner's messages are blue and on the right. The agent's run the full width. */
+.turn {
+  display: flex;
+  flex-direction: column;
+  margin-top: 20px;
+}
+.mine {
+  align-items: flex-end;
+}
+.bub {
+  max-width: 86%;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: var(--hl);
+}
+.it {
+  display: flex;
+  gap: 8px;
+}
+.it + .it {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #b9c5f6;
+}
+.it > div {
+  min-width: 0;
+}
+.it .pin {
+  width: 20px;
+  height: 20px;
+  box-shadow: none;
+}
+.it .v {
+  font-weight: 600;
+}
+.it .q-l {
+  font-size: 13px;
+  color: #37415c;
+}
+.it .link {
+  min-height: 24px;
+  font-size: 13px;
+}
+.it .thumb {
+  display: block;
+  margin: 6px 0;
+}
+.now {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.now b {
+  font-weight: 600;
+}
+.when,
+.ended {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.ended {
+  margin-top: 18px;
+  text-align: center;
+}
+.theirs h3 {
+  margin-bottom: 4px;
+  font: 650 13px/1.45 var(--sans);
+}
+.theirs time {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.theirs > .voice {
+  font-size: 16px;
+}
+
+/* What the agent did with each item */
+.results,
+.all {
+  margin-bottom: 10px;
   border-bottom: 1px solid var(--rule);
 }
+.all .results {
+  margin: 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 0;
+}
+.all summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  font-size: 13.5px;
+  cursor: pointer;
+  list-style: none;
+}
+.all summary b {
+  font-weight: 600;
+}
+.all .chev {
+  margin: 0;
+}
+.res {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 0 8px;
+  padding: 6px 0;
+  font-size: 13.5px;
+}
+.res + .res {
+  border-top: 1px solid var(--rule);
+}
+.res > .i,
+.all summary > .i:first-child {
+  margin-top: 2px;
+  color: var(--ink-3);
+}
+.res > .i:has([d^='M3 8.5']),
+.all summary > .i:first-child {
+  color: var(--ok);
+}
+.res .what,
+.res .why {
+  color: var(--ink-2);
+}
+.res .what {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.res b {
+  font-weight: 600;
+}
+.needs > .i,
+.needs .what b {
+  color: var(--ask);
+}
+.why > * + * {
+  margin-top: 6px;
+}
+.fu {
+  align-self: start;
+  min-height: 20px;
+  font-size: 13px;
+}
+.res .again {
+  grid-column: 1 / -1;
+}
+.res .undo {
+  grid-column: 2 / -1;
+  margin-top: 2px;
+}
+
+.earlier summary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  font-size: 13px;
+  color: var(--mark-d);
+  cursor: pointer;
+  list-style: none;
+}
+.all summary::-webkit-details-marker,
+.earlier summary::-webkit-details-marker {
+  display: none;
+}
+.earlier .chev {
+  margin: 0;
+}
+.earlier[open] {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--rule-2);
+}
 .reach {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule-2);
   font-size: 13.5px;
   color: var(--ink-2);
 }
@@ -185,59 +322,40 @@
   gap: 6px;
 }
 
-/* One sent item, with its result beneath */
-.ex {
-  padding: 0 16px 4px;
-}
-.turn .ex {
-  margin-top: 8px;
-  padding: 0;
-}
-.note {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: 0 9px;
-  padding: 9px 0;
-  border-top: 1px solid var(--rule);
-}
 .mk {
   display: grid;
   place-items: center;
   align-self: start;
   min-height: 20px;
 }
-.note .v {
-  font-weight: 550;
-}
-.note .m,
 .ob .row .m {
   font-size: 13px;
   color: var(--ink-2);
 }
-.note .thumb {
-  display: block;
-  margin-top: 8px;
+.obl .row:has(> .long) {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
-.out {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 9px;
-  align-items: flex-start;
-  margin-top: 6px;
+.mk.long {
+  grid-column: 1 / -1;
+  justify-items: start;
+  margin-bottom: 4px;
 }
-.out .voice {
-  flex: 1 1 60%;
-  font-size: 15px;
-  line-height: 1.4;
+.mk.long .tag.id {
+  max-width: 100%;
 }
-.fu {
-  display: block;
-  min-height: 28px;
-  margin-top: 3px;
-  font-size: 13.5px;
+/* Agents choose question IDs. However long one is, it takes one line and leaves room for the question. */
+.tag.id {
+  display: inline-block;
+  max-width: 96px;
+  overflow: hidden;
+  line-height: 17.5px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
 .again {
-  margin: 10px 0 2px -41px;
+  margin: 10px 0 4px;
 }
 .again .opt {
   background: #fff;
@@ -563,7 +681,9 @@
   .side.up:is(.sending, :has(.flush)) {
     height: min(86dvh, 760px);
   }
-  .past summary {
+  .past summary,
+  .all summary,
+  .earlier summary {
     min-height: 44px;
     align-items: center;
   }
@@ -585,6 +705,9 @@
   .thread .link,
   .fu {
     min-height: 44px;
+  }
+  .res > .fu {
+    margin-block: -12px;
   }
   .btn,
   .obl .row .a button {

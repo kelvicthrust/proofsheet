@@ -3,9 +3,9 @@ import type { Entry, Item, State } from '../../contracts/src/index.ts';
 import { newDraft, type Draft } from './drafts.ts';
 
 type BatchEntry = Extract<Entry, { kind: 'batch' }>;
-export type ReplyEntry = Extract<Entry, { kind: 'reply' }>;
+type ReplyEntry = Extract<Entry, { kind: 'reply' }>;
 export type SentItem = BatchEntry['body']['items'][number];
-export type Result = ReplyEntry['body']['items'][number] & { at: string };
+export type Result = ReplyEntry['body']['items'][number] & { sequence: number };
 
 export type SentLine = {
   item: SentItem;
@@ -13,9 +13,15 @@ export type SentLine = {
   about: SentItem;
   originalRevision?: number;
   result?: Result;
+  /** What a follow-up adds to. */
+  follows?: { about: SentItem; originalRevision: number };
   /** Sent back to the agent since, as a new item. */
   reopened: boolean;
+  /** The owner has added to it since. */
+  followed: boolean;
 };
+/** What one reply said about one sent item. Only the newest word on an item can be acted on. */
+export type Outcome = { line: SentLine; result: Result; current: boolean };
 export type Sent = {
   kind: 'sent';
   sequence: number;
@@ -23,43 +29,50 @@ export type Sent = {
   revision: number;
   batchId: string;
   lines: SentLine[];
-  /** When the agent had picked up everything here, and when it finished everything. */
+  /** When the agent had picked up everything here. */
   pickedUp?: string;
-  finished?: string;
   /** Anything the agent has not dealt with yet. */
   active: boolean;
 };
 export type Turn =
   | Sent
-  | { kind: 'reply'; sequence: number; at: string; entry: ReplyEntry }
-  | { kind: 'replies'; sequence: number; entries: ReplyEntry[] }
+  | { kind: 'reply'; sequence: number; at: string; text: string; outcomes: Outcome[]; unread: boolean }
   | { kind: 'closure'; sequence: number; at: string; actor: 'agent' | 'owner' };
 
-export type Thread = { earlier: Turn[]; turns: Turn[]; unread: ReplyEntry[] };
+export type Thread = { earlier: Turn[]; turns: Turn[]; unread: number[] };
 
-const done = (line: SentLine) => line.result?.outcome === 'applied' || line.result?.outcome === 'answered';
+const done = (line: Pick<SentLine, 'result'>) =>
+  line.result?.outcome === 'applied' || line.result?.outcome === 'answered';
+
+/** What a follow-up adds to. A reopen is the same item again, so it does not count. */
+const followsOf = (item: SentItem) =>
+  item.kind !== 'reopen' && 'follows' in item ? item.follows : undefined;
 
 export function thread(entries: Entry[], state: Pick<State, 'openItems' | 'readSeq'>): Thread {
   const origins = new Map<string, { about: SentItem; originalRevision: number }>();
   const results = new Map<string, Result>();
   const picked = new Map<string, string>();
   const reopened = new Set<string>();
+  const followed = new Set<string>();
   for (const entry of entries) {
     if (entry.kind === 'batch')
       for (const item of entry.body.items) {
         const origin = item.kind === 'reopen' ? origins.get(item.follows) : undefined;
         origins.set(item.id, origin ?? { about: item, originalRevision: entry.revision });
         if (item.kind === 'reopen') reopened.add(item.follows);
+        else if (followsOf(item)) followed.add(followsOf(item)!);
       }
     else if (entry.kind === 'ack') for (const { id } of entry.body.items) picked.set(id, entry.at);
     else if (entry.kind === 'reply')
-      for (const outcome of entry.body.items) results.set(outcome.id, { ...outcome, at: entry.at });
+      for (const outcome of entry.body.items)
+        results.set(outcome.id, { ...outcome, sequence: entry.sequence });
   }
   const waiting = new Set(
     state.openItems.filter((i) => i.status === 'received' || i.status === 'acknowledged').map((i) => i.id),
   );
   const turns: Turn[] = [];
-  const unread: ReplyEntry[] = [];
+  const unread: number[] = [];
+  const sent = new Map<string, SentLine>();
   for (const entry of entries) {
     const { sequence, at } = entry;
     if (entry.kind === 'closure') turns.push({ kind: 'closure', sequence, at, actor: entry.body.actor });
@@ -67,10 +80,13 @@ export function thread(entries: Entry[], state: Pick<State, 'openItems' | 'readS
       const lines = entry.body.items.map((item): SentLine => ({
         item,
         ...origins.get(item.id)!,
+        follows: origins.get(followsOf(item) ?? ''),
         // Work that went back to the agent has no result again until the next reply.
         result: waiting.has(item.id) ? undefined : results.get(item.id),
         reopened: reopened.has(item.id),
+        followed: followed.has(item.id),
       }));
+      for (const line of lines) sent.set(line.item.id, line);
       const ids = entry.body.items.map((i) => i.id);
       turns.push({
         kind: 'sent',
@@ -81,20 +97,21 @@ export function thread(entries: Entry[], state: Pick<State, 'openItems' | 'readS
         lines,
         active: ids.some((id) => waiting.has(id)),
         ...(ids.every((id) => picked.has(id)) ? { pickedUp: latest(ids.map((id) => picked.get(id)!)) } : {}),
-        ...(lines.every((l) => l.result) ? { finished: latest(lines.map((l) => l.result!.at)) } : {}),
       });
     } else if (entry.kind === 'reply') {
-      const last = turns.at(-1);
-      if (sequence > state.readSeq) {
-        unread.push(entry);
-        turns.push({ kind: 'reply', sequence, at, entry });
-      } else if (last?.kind === 'replies') last.entries.push(entry);
-      else turns.push({ kind: 'replies', sequence, entries: [entry] });
+      const fresh = sequence > state.readSeq;
+      if (fresh) unread.push(sequence);
+      const outcomes = entry.body.items.flatMap((outcome): Outcome[] => {
+        const line = sent.get(outcome.id);
+        const result = { ...outcome, sequence };
+        return line ? [{ line, result, current: line.result?.sequence === sequence }] : [];
+      });
+      turns.push({ kind: 'reply', sequence, at, text: entry.body.text, outcomes, unread: fresh });
     }
   }
   // Fold everything before the latest finished exchange, up to the first thing that still needs someone.
   const settled = (turn: Turn) =>
-    turn.kind === 'closure' || turn.kind === 'replies' || (turn.kind === 'sent' && turn.lines.every(done));
+    turn.kind === 'reply' ? !turn.unread : turn.kind === 'closure' || turn.lines.every(done);
   const lastDone = turns.findLastIndex((turn) => turn.kind === 'sent' && settled(turn));
   const firstOpen = turns.findIndex((turn) => !settled(turn));
   const cut = Math.max(0, Math.min(lastDone, firstOpen < 0 ? lastDone : firstOpen));
@@ -148,8 +165,8 @@ export const outcomeWords = {
   deferred: 'Deferred',
 } as const;
 
-/** One short phrase for a folded exchange. */
-export function resultWords(lines: SentLine[]): string {
+/** One short phrase for a folded list of results. */
+export function resultWords(lines: Pick<SentLine, 'result'>[]): string {
   const open = lines.filter((l) => !done(l));
   if (open.length) {
     const kinds = (outcome: string) => open.filter((l) => l.result?.outcome === outcome).length;
@@ -162,7 +179,7 @@ export function resultWords(lines: SentLine[]): string {
     ]);
   }
   if (lines.length === 1) return outcomeWords[lines[0]!.result!.outcome];
-  return lines.length === 2 ? 'Both done' : 'All done';
+  return lines.length === 2 ? 'Both done' : `All ${lines.length} done`;
 }
 
 export function timeWords(at: string, now = new Date()): string {

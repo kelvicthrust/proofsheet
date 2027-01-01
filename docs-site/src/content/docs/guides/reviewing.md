@@ -42,8 +42,8 @@ When you are ready, open the **Outbox**. It stays at the bottom of every tab and
 - Durability starts at **Send**: the host commits the entire batch to local SQLite before returning a receipt.
 - If the network drops mid-send, the browser looks up the receipt using the saved `batchId`. If it needs to resend, it reuses the same ID and unchanged batch to avoid duplicate items.
 - Your coding agent does not need to stay running while you review. You can review or send from your phone over a private Tailscale Serve route.
-- After you send, the **Messages** tab shows progress (**Saved** → **Picked up** → **Done**) and the agent's replies. New replies show in full until you mark them as read, and older exchanges fold to one line each.
-- If something is not finished, choose **Follow up or reopen…** on it in Messages. It waits in the Outbox and reaches the agent when you send.
+- After you send, the **Messages** tab reads like a chat: what you sent is on the right, and the agent's replies are on the left. Progress shows under what you sent, and results show above each reply. New replies stay marked until you mark them as read, and older finished exchanges fold away at the top.
+- If something is not finished, choose **Follow up** beside its result in Messages, then follow up or reopen it. It waits in the Outbox and reaches the agent when you send.
 
 **Show in the review** scrolls to the section an item is about and highlights it for about two seconds.
 

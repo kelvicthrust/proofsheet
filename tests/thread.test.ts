@@ -50,31 +50,59 @@ test('older finished exchanges fold away while anything new or unfinished stays 
   const view = thread(entries, state({ readSeq: 6, openItems: [open] }));
   assert.deepEqual(
     view.earlier.map((t) => t.kind),
-    ['sent', 'replies'],
+    ['sent', 'reply'],
   );
   assert.deepEqual(
     view.turns.map((t) => t.kind),
-    ['sent', 'replies', 'sent', 'reply'],
+    ['sent', 'reply', 'reply', 'sent', 'reply'],
   );
-  const [second, replies, third] = view.turns as [
-    Sent,
-    Extract<(typeof view.turns)[number], { kind: 'replies' }>,
-    Sent,
-  ];
-  assert.equal(replies.entries.length, 2);
-  assert.equal(second.lines[1]!.result!.reason, 'Folded now.');
-  assert.equal(second.pickedUp, at(4));
-  assert.equal(second.finished, at(5));
-  assert.equal(resultWords(second.lines), 'Both done');
-  assert.equal(third.active, true);
-  assert.equal(third.finished, undefined);
+  const replies = view.turns.flatMap((t) => (t.kind === 'reply' ? [t] : []));
+  const [second, third] = view.turns.filter((t) => t.kind === 'sent') as [Sent, Sent];
+  // Each reply carries what it said about each item.
   assert.deepEqual(
-    view.unread.map((r) => r.body.text),
-    ['four'],
+    replies.map((r) => [r.text, r.outcomes.map((o) => [o.line.item.id, o.result.reason, o.current])]),
+    [
+      [
+        'two',
+        [
+          ['b', 'Folded now.', true],
+          ['c', 'Folded now.', true],
+        ],
+      ],
+      ['three', []],
+      ['four', []],
+    ],
   );
+  assert.equal(second.pickedUp, at(4));
+  assert.equal(resultWords(replies[0]!.outcomes), 'Both done');
+  assert.equal(third.active, true);
+  assert.deepEqual(view.unread, [8]);
   // An older exchange that still needs someone is never folded into Earlier.
   const early = thread(entries, state({ readSeq: 8, openItems: [{ ...open, id: 'a' }] }));
   assert.equal(early.earlier.length, 0);
+});
+
+test('only the newest word on an item can be answered, and a follow-up names what it adds to', () => {
+  sequence = 0;
+  const entries = [
+    sent(note('a')),
+    reply('which?', { a: 'clarify' }, 'Which one?'),
+    sent({ ...note('b'), follows: 'a' }),
+    reply('done', { a: 'applied', b: 'answered' }),
+  ];
+  const { earlier, turns } = thread(entries, state({ readSeq: 4 }));
+  const all = [...earlier, ...turns];
+  const outcomes = all.flatMap((t) => (t.kind === 'reply' ? t.outcomes : []));
+  assert.deepEqual(
+    outcomes.map((o) => [o.line.item.id, o.result.outcome, o.current]),
+    [
+      ['a', 'clarify', false],
+      ['a', 'applied', true],
+      ['b', 'answered', true],
+    ],
+  );
+  assert.equal(outcomes[0]!.line.followed, true);
+  assert.equal(outcomes[2]!.line.follows!.about.id, 'a');
 });
 
 test('a reopened item points at the first text and clears the old link', () => {

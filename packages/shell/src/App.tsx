@@ -497,39 +497,6 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
     setTab(next);
     document.getElementById(`tab-${next}`)?.focus();
   };
-  // What was just above the Outbox stays just above it as the panel opens and grows.
-  const pane = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = pane.current!;
-    if (tab !== 'messages') return;
-    // Where the bottom edge was in the content. Only the owner's own scrolling moves it.
-    let bottom = element.scrollTop + element.clientHeight;
-    let own = element.scrollTop;
-    let resized = 0;
-    const hold = () => {
-      element.scrollTop = bottom - element.clientHeight;
-      own = element.scrollTop;
-    };
-    const scrolled = () => {
-      if (element.scrollTop === own) return;
-      // Safari starts from the top again when the panel changes shape for the keyboard.
-      if (performance.now() - resized < 150) hold();
-      else bottom = element.scrollTop + element.clientHeight;
-    };
-    const sizes = new ResizeObserver(() => {
-      resized = performance.now();
-      // A closed phone panel has no height, so its first real size starts from the top.
-      bottom = Math.max(bottom, element.clientHeight);
-      hold();
-    });
-    element.addEventListener('scroll', scrolled);
-    sizes.observe(element);
-    return () => {
-      element.removeEventListener('scroll', scrolled);
-      sizes.disconnect();
-    };
-  }, [tab]);
-
   const copyText = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -852,7 +819,8 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
                         {activeContext?.context === b.id && (
                           <button
                             type="button"
-                            className="tag"
+                            className="tag id"
+                            title={activeContext.id}
                             data-u={activeContext.required ? 'now' : undefined}
                             aria-current="true"
                             onClick={() => {
@@ -1036,7 +1004,6 @@ function Shell({ controller, snap }: { controller: Controller; snap: Snapshot })
         <div
           className={`pane${tab === 'messages' ? ' flush' : ''}`}
           id="pane"
-          ref={pane}
           role="tabpanel"
           tabIndex={-1}
           aria-labelledby={`tab-${tab}`}

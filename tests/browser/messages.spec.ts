@@ -162,7 +162,7 @@ test('replies show in full in Messages and stay new until they are marked as rea
     await expect(page.locator('.thread .turn').first()).toContainText('Waiting for the agent');
     await s.agent.pickUp();
     await expect(page.locator('.thread .turn').first()).toContainText('The agent is working on it');
-    await expect(page.locator('.steps')).toContainText(/Picked up \d/);
+    await expect(page.locator('.mine .when')).toContainText(/picked up \d/);
     await s.agent.reply('One short reply.', 'Noted.');
     const fresh = page.locator('.turn.unread');
     await expect(fresh).toHaveCount(1);
@@ -187,9 +187,8 @@ test('replies show in full in Messages and stay new until they are marked as rea
     await page.locator('.newbar button').click();
     await expect(fresh).toHaveCount(0);
     await expect(page.locator('#tab-messages .n')).toHaveText('');
-    await expect(page.locator('.past').last()).toContainText('Agent replied 4 times');
-    await page.locator('.past').last().locator('summary').click();
-    await expect(page.locator('.old-voice .voice')).toHaveCount(4);
+    // Read replies stay in the conversation.
+    await expect(page.locator('.theirs > .voice')).toHaveCount(4);
     expect(s.errors).toEqual([]);
   } finally {
     await s.close();
@@ -326,7 +325,7 @@ test('the Outbox and Messages keep the reason for a clarification request', asyn
     await s.ui.outbox();
     await expect(page.locator('#obList')).toContainText(reason);
     await page.locator('#obSend').click();
-    await expect(page.locator('.thread .note')).toContainText(reason);
+    await expect(page.locator('.thread .it')).toContainText(reason);
   } finally {
     await s.close();
   }
@@ -345,7 +344,7 @@ test('a sent answer keeps its wording in a newer revision only while the questio
     await question.locator('[data-action=queue]').click();
     await s.ui.outbox();
     await page.locator('#obSend').click();
-    const line = page.locator('.thread .note').first();
+    const line = page.locator('.thread .it').first();
     await expect(line).toContainText(option.label);
 
     await s.publish(1, (packet) => (packet.summary = 'Only the summary changed.'));
@@ -367,6 +366,140 @@ test('a sent answer keeps its wording in a newer revision only while the questio
   }
 });
 
+test('the owner is on the right, the agent on the left, and each result sits with its reply', async ({
+  page,
+}) => {
+  const s = await setup(page, 1);
+  try {
+    await s.ui.say('And keep it short.');
+    await s.agent.pickUp();
+    await s.agent.reply('Which one do you mean?', 'There are two sections.', 'clarify');
+    const pane = (await page.locator('#pane').boundingBox())!;
+    const mine = (await page.locator('.mine .bub').boundingBox())!;
+    const theirs = (await page.locator('.theirs').boundingBox())!;
+    expect(pane.x + pane.width - mine.x - mine.width).toBeLessThan(32);
+    expect(mine.x - pane.x).toBeGreaterThan(50);
+    expect(theirs.x - pane.x).toBeLessThan(20);
+    expect(theirs.width).toBeGreaterThan(pane.width - 50);
+    await expect(page.locator('.mine')).not.toContainText('Needs more from you');
+    const needs = page.locator('.theirs .needs');
+    await expect(needs).toHaveCount(2);
+    await expect(needs.first()).toContainText('There are two sections.');
+    await shot(page, 'chat');
+
+    await page.locator('.newbar button').click();
+    await needs.first().locator('.fu').click();
+    await page.locator('.again textarea').fill('The first one.');
+    await page.locator('.again').getByRole('button', { name: 'Add to Outbox' }).click();
+    await expect(needs.first()).toContainText('Your follow-up goes with your next send.');
+    await s.ui.outbox();
+    await page.locator('#obSend').click();
+    await expect(page.locator('.mine')).toHaveCount(2);
+    await expect(page.locator('.mine').last()).toContainText('Follow-up to “Note number 1”');
+    // It has been answered, so only the other one still asks.
+    await expect(needs).toHaveCount(1);
+    await expect(page.locator('.mine').last()).toBeInViewport();
+    expect(s.errors).toEqual([]);
+  } finally {
+    await s.close();
+  }
+});
+
+test('Messages opens at the first new reply, follows from the end, and never moves a reader', async ({
+  page,
+}) => {
+  const s = await setup(page);
+  try {
+    const gap = () =>
+      page.evaluate(() => {
+        const pane = document.getElementById('pane')!;
+        const top = document.querySelector('.fresh')?.getBoundingClientRect().top;
+        return {
+          end: Math.round(pane.scrollHeight - pane.scrollTop - pane.clientHeight),
+          fresh: top === undefined ? null : Math.round(top - pane.getBoundingClientRect().top),
+          at: Math.round(pane.scrollTop),
+        };
+      });
+    await s.ui.say('First message');
+    await s.agent.pickUp();
+    await s.agent.reply(`${long}\n\n${long}`, 'Noted.');
+    await page.locator('.newbar button').click();
+    await expect(page.locator('.fresh')).toHaveCount(0);
+    await page.reload();
+    await s.ui.tab('messages');
+    await expect(page.locator('.theirs')).toHaveCount(1);
+    await expect.poll(async () => (await gap()).end).toBeLessThan(2);
+
+    await s.agent.reply(`${long}\n\n${long}\n\n${long}`);
+    await expect(page.locator('.theirs')).toHaveCount(2);
+    await expect.poll(async () => Math.abs((await gap()).fresh!)).toBeLessThan(2);
+    await page.reload();
+    await s.ui.tab('messages');
+    await expect.poll(async () => Math.abs((await gap()).fresh ?? 99)).toBeLessThan(2);
+
+    // A scroll right after the panel changes size belongs to the browser, not to a reader.
+    await page.waitForTimeout(300);
+    await page.locator('#pane').evaluate((e) => (e.scrollTop = 30));
+    await page.waitForTimeout(200);
+    await s.agent.reply('Another.');
+    await expect(page.locator('.theirs')).toHaveCount(3);
+    expect((await gap()).at).toBe(30);
+    await s.ui.say('Thanks');
+    await expect.poll(async () => (await gap()).end).toBeLessThan(2);
+    expect(s.errors).toEqual([]);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a long question ID stays on one line wherever it shows', async ({ page }) => {
+  const s = await setup(page);
+  try {
+    const id = 'retention-policy-for-old-exports-and-archived-history';
+    await s.publish(1, (packet) => {
+      packet.questions[0].id = id;
+      packet.questions[1].id = 's2-old';
+      packet.questions.at(-1).requires &&= undefined;
+    });
+    await page.reload();
+    const tidy = async (where: string) => {
+      const tags = page.locator(`${where} .tag:visible`).filter({ hasText: /-/ });
+      await expect(tags.first()).toBeVisible();
+      for (const tag of await tags.all()) {
+        const box = (await tag.boundingBox())!;
+        expect(box.height).toBeLessThan(24);
+        expect(await tag.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThan(2);
+      }
+      expect(await page.locator('#pane').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+    };
+    await s.ui.tab('questions');
+    await shot(page, 'long-id-questions');
+    await tidy('#pane');
+    await tidy('#doc');
+    // The question keeps most of the row.
+    const [row, words] = await Promise.all(
+      ['.q-h', '.q-h .t'].map(async (x) => (await page.locator(`.q.on ${x}`).boundingBox())!.width),
+    );
+    expect(words!).toBeGreaterThan(row! / 2);
+    const question = page.locator(`[data-question="${id}"]`);
+    await question.locator('input[type=radio]').first().check();
+    await question.locator('[data-action=queue]').click();
+    await s.ui.outbox();
+    await shot(page, 'long-id-outbox');
+    await tidy('#obList');
+    await page.locator('#obSend').click();
+    await expect(page.locator('.mine .it')).toContainText('Keep revision history?');
+    await expect(page.locator('.mine')).not.toContainText(id);
+    await s.publish(2, (packet) => (packet.questions[0].prompt = 'A different question?'));
+    await page.reload();
+    await s.ui.tab('messages');
+    await expect(page.locator('.mine .q-l')).toHaveText(`Question ${id}`);
+    await shot(page, 'long-id-messages');
+  } finally {
+    await s.close();
+  }
+});
+
 test('Reopen reaches the agent only when a send succeeds, and only once', async ({ page }) => {
   const s = await setup(page, 2);
   try {
@@ -378,12 +511,13 @@ test('Reopen reaches the agent only when a send succeeds, and only once', async 
     await s.agent.reply('Both are in.', 'The section is highlighted, then fades.', 'answered');
     await page.locator('.newbar button').click();
     await expect(page.locator('#tab-messages')).toBeFocused();
-    const sent = page.locator('.past[data-batch]').first();
+    const sent = page.locator('.all').first();
     await expect(sent).toContainText('Both done');
+    await expect(sent).not.toHaveAttribute('open', '');
     await sent.locator('summary').click();
-    const note = sent.locator('.note').nth(1);
+    const note = sent.locator('.res').nth(1);
     const reopen = async () => {
-      await note.getByRole('button', { name: 'Follow up or reopen…' }).click();
+      await note.getByRole('button', { name: 'Follow up on “Note number 2”' }).click();
       await note.getByLabel('What still needs work? (optional)').fill('Too quick to notice.');
       await shot(page, 'again');
       await note.getByRole('button', { name: 'Add to Outbox' }).click();
@@ -391,7 +525,7 @@ test('Reopen reaches the agent only when a send succeeds, and only once', async 
       await expect(page.locator('#obSub')).toHaveText('1 reopened note ready');
     };
     // Escape closes the form, and the keyboard stays on the note.
-    await note.getByRole('button', { name: 'Follow up or reopen…' }).click();
+    await note.getByRole('button', { name: 'Follow up on “Note number 2”' }).click();
     await page.keyboard.press('Escape');
     await expect(note.locator('.again')).toHaveCount(0);
     await expect(note).toBeFocused();
@@ -440,8 +574,10 @@ test('Reopen reaches the agent only when a send succeeds, and only once', async 
     expect(items[0].original.note).toBe('Note number 2');
     if (await page.locator('#obClose').isVisible()) await page.locator('#obClose').click();
     await s.ui.tab('messages');
-    await expect(page.locator('.turn h3')).toHaveText('You sent 1 item and a message');
-    await expect(page.locator('.turn .note').first()).toContainText('Reopened: Note number 2');
+    await expect(page.locator('.mine h3').last()).toHaveText('You sent 1 item and a message');
+    await expect(page.locator('.mine').last().locator('.it').first()).toContainText(
+      'Reopened: Note number 2',
+    );
     if (!(await note.isVisible())) await sent.locator('summary').click();
     await expect(note).toContainText('You reopened this.');
     expect(s.errors).toEqual([]);
