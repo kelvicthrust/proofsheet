@@ -413,8 +413,8 @@ test('Press-Room Proof Stamp gate avoids duplicate copy and typing in Outbox mes
     await host.invoke('release', { review, lease: nextLease });
     await expect(page.locator('#tab-messages .n')).toHaveText('1', { timeout: 5000 });
     await expect(page.locator('#activityPill')).toContainText(/Agent replied/i);
-    await expect(page.locator('details[data-batch]')).toBeVisible();
-    await expect(page.locator('details[data-batch]')).not.toHaveAttribute('open', '');
+    await expect(now).toHaveCount(0);
+    await expect(page.locator('[data-batch] .when')).toHaveText(/^Sent \d/);
 
     // 2. Open the already-spent single-use link in another browser and verify the Press-Room Proof Stamp gate.
     const elsewhere = await context.browser()!.newContext({ viewport: page.viewportSize() });

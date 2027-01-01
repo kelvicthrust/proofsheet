@@ -599,7 +599,8 @@ export function QuestionsPane({
                         onClick={() => setActive(on ? null : q.id)}
                       >
                         <span
-                          className="tag"
+                          className="tag id"
+                          title={q.id}
                           data-u={group === 'settled' ? 'done' : group === 'now' ? 'now' : ''}
                         >
                           {q.id}

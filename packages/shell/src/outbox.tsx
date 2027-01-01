@@ -163,11 +163,12 @@ const itemWords = (item: Item, snap: Snapshot) =>
     snap.state!.packet.questions.find((q) => 'question' in item && q.id === item.question),
   );
 
-export function Mark({ item, number }: { item: { kind: string; question?: string }; number?: number }) {
+function Mark({ item, number }: { item: { kind: string; question?: string }; number?: number }) {
+  // Agents choose question IDs, so one can be long. Then it takes a line of its own.
   return (
-    <span className="mk">
+    <span className={(item.question?.length ?? 0) > 4 ? 'mk long' : 'mk'}>
       {item.question ? (
-        <span className="tag">{item.question}</span>
+        <span className="tag id">{item.question}</span>
       ) : (
         <span className="pin">{number ?? '✎'}</span>
       )}
