@@ -433,7 +433,8 @@ test('Messages opens at the first new reply, follows from the end, and never mov
     await expect(page.locator('.theirs')).toHaveCount(1);
     await expect.poll(async () => (await gap()).end).toBeLessThan(2);
 
-    await s.agent.reply(`${long}\n\n${long}\n\n${long}`);
+    // Long enough to fill the panel in any font, so its start can reach the top.
+    await s.agent.reply(Array(6).fill(long).join('\n\n'));
     await expect(page.locator('.theirs')).toHaveCount(2);
     await expect.poll(async () => Math.abs((await gap()).fresh!)).toBeLessThan(2);
     await page.reload();
@@ -463,7 +464,7 @@ test('Messages opens at the first new reply, follows from the end, and never mov
     await page.locator('.newbar button').click();
     await expect(page.locator('.fresh')).toHaveCount(0);
     await s.ui.tab('questions');
-    await s.agent.reply(`${long}\n\n${long}\n\n${long}`);
+    await s.agent.reply(Array(6).fill(long).join('\n\n'));
     await s.agent.reply('One last update.');
     await expect(page.locator('#tab-messages .n')).toHaveText('2');
     await s.ui.tab('messages');
@@ -482,7 +483,7 @@ test('a phone panel reopens where it was, or at a reply that came while it was c
     const pane = page.locator('#pane');
     const at = () => pane.evaluate((e) => Math.round(e.scrollTop));
     await s.ui.say('First message');
-    await s.agent.reply(`${long}\n\n${long}\n\n${long}`);
+    await s.agent.reply(Array(6).fill(long).join('\n\n'));
     await page.locator('.newbar button').click();
     await expect(page.locator('.fresh')).toHaveCount(0);
     // A scroll right after the panel changes size belongs to the browser, not to a reader.
@@ -497,7 +498,7 @@ test('a phone panel reopens where it was, or at a reply that came while it was c
     await page.waitForTimeout(300);
     await page.locator('#fold').click();
     await expect(pane).toBeHidden();
-    await s.agent.reply(`${long}\n\n${long}\n\n${long}`);
+    await s.agent.reply(Array(6).fill(long).join('\n\n'));
     await expect(page.locator('#phoneMessages .n')).toHaveText('1');
     await page.locator('#phoneMessages').click();
     await expect
