@@ -560,9 +560,16 @@ function useThreadScroll(ready: boolean, last: number, ownLast: boolean, unread:
 export function MessagesPane(shared: Shared) {
   const { controller, snap } = shared;
   const state = snap.state!;
-  const [loaded, setLoaded] = useState(snap.entries.length > 0);
+  // On tab return, stale history must not consume the initial scroll placement.
+  const [loaded, setLoaded] = useState(snap.entries.at(-1)?.sequence === state.cursor);
   useEffect(() => {
-    void controller.actions.history().then(() => setLoaded(true));
+    let current = true;
+    void controller.actions.history().then(() => {
+      if (current) setLoaded(true);
+    });
+    return () => {
+      current = false;
+    };
   }, [state.cursor]);
   const { earlier, turns, unread } = thread(snap.entries, state);
   const sent = earlier.filter((t) => t.kind === 'sent').length;

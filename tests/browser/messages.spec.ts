@@ -458,6 +458,17 @@ test('Messages opens at the first new reply, follows from the end, and never mov
     await page.reload();
     await s.ui.tab('messages');
     await expect.poll(async () => Math.abs((await gap()).fresh ?? 99)).toBeLessThan(2);
+
+    // Returning from another tab can show cached history before both new replies load.
+    await page.locator('.newbar button').click();
+    await expect(page.locator('.fresh')).toHaveCount(0);
+    await s.ui.tab('questions');
+    await s.agent.reply(`${long}\n\n${long}\n\n${long}`);
+    await s.agent.reply('One last update.');
+    await expect(page.locator('#tab-messages .n')).toHaveText('2');
+    await s.ui.tab('messages');
+    await expect(page.locator('.theirs.unread')).toHaveCount(2);
+    await expect.poll(async () => Math.abs((await gap()).fresh ?? 99)).toBeLessThan(2);
     expect(s.errors).toEqual([]);
   } finally {
     await s.close();
