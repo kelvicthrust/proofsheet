@@ -104,7 +104,7 @@ Key agent operating rules:
 See [SECURITY.md](SECURITY.md) for the full trust model and reporting process.
 
 - **Loopback by default:** The local server binds exclusively to `127.0.0.1`. Remote access requires a separately verified private HTTPS route (such as tailnet-only Tailscale Serve) configured via `PROOFSHEET_PUBLIC_URL` and optional exact-host `PROOFSHEET_ALLOWED_HOSTS` (wildcards are rejected). Never expose the listener publicly.
-- **Single-use 30-minute sign-in links:** Every link expires after 30 minutes and works once. Opening it again in the same browser continues the review while a signed-in tab is still open; otherwise use `link --review ID` without losing drafts or receipts.
+- **Single-use 30-minute sign-in links:** Every link expires after 30 minutes and works once. After that, the same browser can reopen the review for 12 hours from the old link or the plain address, even with every tab closed. Later, or in another browser, use `link --review ID` without losing drafts or receipts.
 - **Owner-only state:** All local databases, blobs, sockets, and share credential handles (`PROOFSHEET_HOME/share-credentials/`) are written with `0700`/`0600` permissions (`umask 0o077`).
 - **Fail-closed optional capabilities:** Live confirmed pickup (`pickup`), external hosted sharing (`share`, requires explicit `PROOFSHEET_SHARE_API_URL`), and managed self-updates (`update`) stay disabled by default.
 

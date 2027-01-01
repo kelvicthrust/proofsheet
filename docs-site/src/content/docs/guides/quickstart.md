@@ -26,7 +26,7 @@ Try this in Claude Code. In Codex, replace the first word with `$proofsheet`.
 Your agent validates the packet (or standalone HTML file), starts the local host service on `127.0.0.1` if needed, and gives you a private single-use link with a `#grant=...` fragment.
 
 :::caution[30-minute sign-in links, 12-hour live sessions]
-Each sign-in link (`#grant=...`) works once and expires 30 minutes after issuance. Opening it exchanges the grant for a **12-hour live browser session**, so you have plenty of time to read and annotate. Never log or paste the sign-in URL into shared transcripts. Clicking a used link again in the same browser reopens the review while a signed-in tab is still open; if you return later or switch devices, ask your agent for a fresh link (`link --review ID`). Submitted receipts and revisions stay on the host across devices, while unsent drafts stay in the browser where you wrote them.
+Each sign-in link (`#grant=...`) works once and expires 30 minutes after issuance. Opening it exchanges the grant for a **12-hour browser sign-in**, so you have plenty of time to read and annotate. Never log or paste the sign-in URL into shared transcripts. The same browser can reopen the review during that time from the old link or the plain address, even if you closed every tab. After 12 hours, or on another device, ask your agent for a fresh link (`link --review ID`). Submitted receipts and revisions stay on the host across devices, while unsent drafts stay in the browser where you wrote them.
 :::
 
 ## 3. Review in your browser

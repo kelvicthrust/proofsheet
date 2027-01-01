@@ -79,7 +79,7 @@ export function Gate({
             ? 'This link was already opened — your sheet is still waiting.'
             : 'This sign-in link timed out — your sheet is still waiting.';
   const detail = used
-    ? 'Links work once. If the review is still open in another browser or tab, continue there. Otherwise, ask your agent for a fresh link.'
+    ? 'Links work once. After that, a browser stays signed in for up to 12 hours, and this one isn’t. Ask your agent for a fresh link.'
     : isPair
       ? 'Sign-in links work once and expire after 30 minutes. Ask your agent for a fresh link to pick up right where you left off.'
       : 'The local service may have stopped or your private connection paused. Retry here, or ask your agent to bring the host back up.';
