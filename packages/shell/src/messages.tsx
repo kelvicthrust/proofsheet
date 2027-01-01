@@ -246,6 +246,7 @@ function wordsOf(line: SentLine, turnRevision: number, state: State) {
   const id = 'question' in line.about ? line.about.question : undefined;
   return {
     sameRevision,
+    fallback: !question && Boolean(id),
     asked: question?.prompt ?? (id && `Question ${id}`),
     words: itemSummary(line.about, question),
   };
@@ -255,7 +256,7 @@ function wordsOf(line: SentLine, turnRevision: number, state: State) {
 function Said({ line, turn, number, ...shared }: Shared & { line: SentLine; turn: Sent; number: number }) {
   const { controller, snap, where, showContext } = shared;
   const { item, about, follows } = line;
-  const { sameRevision, asked, words } = wordsOf(line, turn.revision, snap.state!);
+  const { sameRevision, asked, words, fallback } = wordsOf(line, turn.revision, snap.state!);
   const here = 'anchor' in about && sameRevision ? about.anchor?.block : undefined;
   const files = 'files' in item ? (item.files ?? []) : [];
   // Its question may have changed since, even if this follow-up is from the current revision.
@@ -264,7 +265,11 @@ function Said({ line, turn, number, ...shared }: Shared & { line: SentLine; turn
     <li className="it" data-item={item.id}>
       {number > 0 && <span className="pin">{number}</span>}
       <div>
-        {asked && <p className="q-l">{asked}</p>}
+        {asked && (
+          <p className="q-l" title={fallback ? asked : undefined}>
+            {asked}
+          </p>
+        )}
         {before && <p className="q-l">Follow-up to “{before}”</p>}
         <p className={asked ? 'said-m v' : 'said-m'}>
           {item.kind === 'reopen' ? `Reopened: ${words}` : words}
@@ -294,7 +299,10 @@ function SentTurn({ turn, ...shared }: Shared & { turn: Sent }) {
   let notes = 0;
   const lines = turn.lines.map((line) => ({
     line,
-    number: line.item.kind === 'message' || ('question' in line.about && line.about.question) ? 0 : ++notes,
+    number:
+      line.item.kind === 'message' || line.follows || ('question' in line.about && line.about.question)
+        ? 0
+        : ++notes,
   }));
   return (
     <article className="turn mine" data-batch={turn.batchId}>
@@ -341,7 +349,7 @@ function Result({
   const { item, about } = line;
   // A batch and its items share one revision, which the line keeps.
   const revision = line.originalRevision ?? state.revision;
-  const { asked, words } = wordsOf(line, revision, state);
+  const { asked, words, fallback } = wordsOf(line, revision, state);
   const finished = result.outcome === 'applied' || result.outcome === 'answered';
   const needs = result.outcome === 'clarify' && current && !line.followed && !line.reopened;
   const waiting: Draft | undefined = Object.values(snap.drafts).find(
@@ -351,12 +359,18 @@ function Result({
   const open = state.revision === state.head && state.closed === 'open';
   const can = current && open && about.kind !== 'approval' && !line.reopened && !waiting && !again;
   const subject = asked ?? words;
+  const label =
+    result.outcome !== 'clarify' || needs
+      ? outcomeWords[result.outcome]
+      : line.followed
+        ? 'You followed up'
+        : 'Asked for clarification';
   return (
     <li className={needs ? 'res needs' : 'res'} tabIndex={-1} ref={row}>
       {finished ? <Tick /> : <Ask />}
       <div>
         <p className="what">
-          <b>{outcomeWords[result.outcome]}:</b> {subject}
+          <b>{label}:</b> {fallback ? <span title={subject}>{subject}</span> : subject}
         </p>
         {result.reason && (
           <div className="why">
@@ -461,15 +475,33 @@ function TurnView({ turn, ...shared }: Shared & { turn: Turn }) {
   );
 }
 
+type Place = { bottom: number; own: number; height: number; placed: boolean; last: number; resized: number };
+
+/** Puts what was at the bottom back there. */
+function hold(pane: HTMLElement, now: Place) {
+  pane.scrollTop = now.bottom - pane.clientHeight;
+  now.own = pane.scrollTop;
+}
+
+/** Notes where the reader has scrolled to. */
+function noteScroll(pane: HTMLElement, now: Place) {
+  if (pane.scrollTop === now.own) return;
+  // Safari starts from the top again when the panel changes shape for the keyboard.
+  if (performance.now() - now.resized < 150) return hold(pane, now);
+  now.own = pane.scrollTop;
+  now.bottom = pane.scrollTop + pane.clientHeight;
+}
+
 /**
  * Opens at the first new reply, or at the end. After that only the owner scrolls, except that a new
  * turn is followed from the end, and what sat above the Outbox stays there as the Outbox grows.
  */
-function useThreadScroll(ready: boolean, last: number, ownLast: boolean) {
-  const at = useRef({ bottom: 0, own: 0, height: 0, placed: false, last: 0 });
+function useThreadScroll(ready: boolean, last: number, ownLast: boolean, unread: number) {
+  const at = useRef<Place>({ bottom: 0, own: 0, height: 0, placed: false, last: 0, resized: 0 });
   const place = (pane: HTMLElement) => {
     const now = at.current;
-    const fresh = ownLast ? null : pane.querySelector('.fresh');
+    // On later arrivals, don't jump back to a new-replies bar the reader has passed.
+    const fresh = !now.placed || (!ownLast && unread === 1) ? pane.querySelector('.fresh') : null;
     pane.scrollTop = fresh
       ? fresh.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop
       : pane.scrollHeight;
@@ -482,8 +514,14 @@ function useThreadScroll(ready: boolean, last: number, ownLast: boolean) {
   useLayoutEffect(() => {
     const pane = document.getElementById('pane')!;
     const now = at.current;
-    // A closed phone panel has no height. It is placed when it opens.
-    if (!ready || !pane.clientHeight) return;
+    if (!ready) return;
+    // A closed phone panel has no height. It reopens where it was, unless something came meanwhile.
+    if (!pane.clientHeight) {
+      if (last !== now.last) now.placed = false;
+      return;
+    }
+    // A reply can arrive before the browser reports the last scroll.
+    noteScroll(pane, now);
     const followed = now.bottom >= now.height - 40;
     if (!now.placed || (last !== now.last && (ownLast || followed))) place(pane);
     now.last = last;
@@ -492,34 +530,29 @@ function useThreadScroll(ready: boolean, last: number, ownLast: boolean) {
   useEffect(() => {
     const pane = document.getElementById('pane')!;
     const now = at.current;
-    let resized = 0;
-    const hold = () => {
-      pane.scrollTop = now.bottom - pane.clientHeight;
-      now.own = pane.scrollTop;
-    };
-    const scrolled = () => {
-      if (pane.scrollTop === now.own) return;
-      // Safari starts from the top again when the panel changes shape for the keyboard.
-      if (performance.now() - resized < 150) return hold();
-      now.own = pane.scrollTop;
-      now.bottom = pane.scrollTop + pane.clientHeight;
-    };
+    const scrolled = () => noteScroll(pane, now);
     const sizes = new ResizeObserver(() => {
-      resized = performance.now();
+      now.resized = performance.now();
       if (!pane.clientHeight || !ready) return;
       if (!now.placed) placing.current(pane);
       else {
         now.bottom = Math.max(now.bottom, pane.clientHeight);
-        hold();
+        hold(pane, now);
       }
       now.last ||= last;
       now.height = pane.scrollHeight;
     });
+    // Expanding older exchanges or marking replies read changes the content without resizing the pane.
+    const content = new ResizeObserver(() => {
+      if (pane.clientHeight) now.height = pane.scrollHeight;
+    });
+    content.observe(pane.querySelector('.thread')!);
     pane.addEventListener('scroll', scrolled);
     sizes.observe(pane);
     return () => {
       pane.removeEventListener('scroll', scrolled);
       sizes.disconnect();
+      content.disconnect();
     };
   }, [ready]);
 }
@@ -536,7 +569,7 @@ export function MessagesPane(shared: Shared) {
   const first = turns.findIndex((t) => t.kind === 'reply' && t.unread);
   const n = unread.length;
   const end = turns.at(-1);
-  useThreadScroll(loaded, end?.sequence ?? 0, end?.kind === 'sent');
+  useThreadScroll(loaded, end?.sequence ?? 0, end?.kind === 'sent', n);
   // Contents load images, so they mount only once opened.
   const [older, setOlder] = useState(false);
   const view = (list: Turn[]) => list.map((turn) => <TurnView key={turn.sequence} turn={turn} {...shared} />);

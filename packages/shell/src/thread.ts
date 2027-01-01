@@ -64,8 +64,11 @@ export function thread(entries: Entry[], state: Pick<State, 'openItems' | 'readS
       }
     else if (entry.kind === 'ack') for (const { id } of entry.body.items) picked.set(id, entry.at);
     else if (entry.kind === 'reply')
-      for (const outcome of entry.body.items)
+      for (const outcome of entry.body.items) {
+        // A new request needs its own answer, even if the owner answered an earlier one.
+        if (outcome.outcome === 'clarify') followed.delete(outcome.id);
         results.set(outcome.id, { ...outcome, sequence: entry.sequence });
+      }
   }
   const waiting = new Set(
     state.openItems.filter((i) => i.status === 'received' || i.status === 'acknowledged').map((i) => i.id),

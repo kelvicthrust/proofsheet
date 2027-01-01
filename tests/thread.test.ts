@@ -105,6 +105,19 @@ test('only the newest word on an item can be answered, and a follow-up names wha
   assert.equal(outcomes[2]!.line.follows!.about.id, 'a');
 });
 
+test('a previous follow-up does not answer a later clarification on the same item', () => {
+  sequence = 0;
+  const entries = [
+    sent(note('a')),
+    reply('which?', { a: 'clarify' }, 'Which one?'),
+    sent({ ...note('b'), follows: 'a' }),
+  ];
+  const original = () => (thread(entries, state()).turns[0] as Sent).lines[0]!;
+  assert.equal(original().followed, true);
+  entries.push(reply('when?', { a: 'clarify' }, 'When should it change?'));
+  assert.equal(original().followed, false);
+});
+
 test('a reopened item points at the first text and clears the old link', () => {
   sequence = 0;
   const entries = [

@@ -396,8 +396,11 @@ test('the owner is on the right, the agent on the left, and each result sits wit
     await page.locator('#obSend').click();
     await expect(page.locator('.mine')).toHaveCount(2);
     await expect(page.locator('.mine').last()).toContainText('Follow-up to “Note number 1”');
+    await expect(page.locator('.mine').last().locator('.pin')).toHaveCount(0);
     // It has been answered, so only the other one still asks.
     await expect(needs).toHaveCount(1);
+    await expect(page.locator('.theirs')).toContainText('You followed up');
+    await expect(page.getByText('Needs more from you:', { exact: true })).toHaveCount(1);
     await expect(page.locator('.mine').last()).toBeInViewport();
     expect(s.errors).toEqual([]);
   } finally {
@@ -444,8 +447,56 @@ test('Messages opens at the first new reply, follows from the end, and never mov
     await s.agent.reply('Another.');
     await expect(page.locator('.theirs')).toHaveCount(3);
     expect((await gap()).at).toBe(30);
+    await page.locator('#pane').evaluate((e) => (e.scrollTop = e.scrollHeight));
+    await expect.poll(async () => (await gap()).end).toBeLessThan(2);
+    await s.agent.reply('One more update.');
+    await expect(page.locator('.theirs')).toHaveCount(4);
+    await expect.poll(async () => (await gap()).end).toBeLessThan(2);
+    await page.locator('#pane').evaluate((e) => (e.scrollTop = 30));
     await s.ui.say('Thanks');
     await expect.poll(async () => (await gap()).end).toBeLessThan(2);
+    await page.reload();
+    await s.ui.tab('messages');
+    await expect.poll(async () => Math.abs((await gap()).fresh ?? 99)).toBeLessThan(2);
+    expect(s.errors).toEqual([]);
+  } finally {
+    await s.close();
+  }
+});
+
+test('a phone panel reopens where it was, or at a reply that came while it was closed', async ({ page }) => {
+  const s = await setup(page);
+  try {
+    test.skip(!s.phone, 'Phone only');
+    const pane = page.locator('#pane');
+    const at = () => pane.evaluate((e) => Math.round(e.scrollTop));
+    await s.ui.say('First message');
+    await s.agent.reply(`${long}\n\n${long}\n\n${long}`);
+    await page.locator('.newbar button').click();
+    await expect(page.locator('.fresh')).toHaveCount(0);
+    // A scroll right after the panel changes size belongs to the browser, not to a reader.
+    await page.waitForTimeout(300);
+    await pane.evaluate((e) => (e.scrollTop = 120));
+    await page.waitForTimeout(200);
+    await page.locator('#fold').click();
+    await expect(pane).toBeHidden();
+    await page.locator('#phoneMessages').click();
+    await expect.poll(at).toBe(120);
+
+    await page.waitForTimeout(300);
+    await page.locator('#fold').click();
+    await expect(pane).toBeHidden();
+    await s.agent.reply(`${long}\n\n${long}\n\n${long}`);
+    await expect(page.locator('#phoneMessages .n')).toHaveText('1');
+    await page.locator('#phoneMessages').click();
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const top = (q: string) => document.querySelector(q)!.getBoundingClientRect().top;
+          return Math.abs(top('.fresh') - top('#pane'));
+        }),
+      )
+      .toBeLessThan(2);
     expect(s.errors).toEqual([]);
   } finally {
     await s.close();
@@ -491,9 +542,19 @@ test('a long question ID stays on one line wherever it shows', async ({ page }) 
     await expect(page.locator('.mine .it')).toContainText('Keep revision history?');
     await expect(page.locator('.mine')).not.toContainText(id);
     await s.publish(2, (packet) => (packet.questions[0].prompt = 'A different question?'));
+    await s.agent.pickUp();
+    await s.agent.reply('Recorded.', 'Thank you.');
     await page.reload();
     await s.ui.tab('messages');
     await expect(page.locator('.mine .q-l')).toHaveText(`Question ${id}`);
+    for (const row of ['.mine', '.res']) {
+      const label = page.locator(row).getByText(`Question ${id}`, { exact: true });
+      await expect(label).toBeVisible();
+      expect(
+        await label.evaluate((e) => e.scrollHeight / parseFloat(getComputedStyle(e).lineHeight)),
+      ).toBeLessThan(1.1);
+    }
+    expect(await page.locator('#pane').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
     await shot(page, 'long-id-messages');
   } finally {
     await s.close();

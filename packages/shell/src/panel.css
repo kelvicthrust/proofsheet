@@ -107,6 +107,12 @@
 .voice .md-list {
   padding-left: 20px;
 }
+.voice .md-list li {
+  line-height: inherit;
+}
+.voice .md-list li + li {
+  margin-top: 2px;
+}
 .voice .md-table-wrap,
 .voice pre {
   max-width: 100%;
@@ -162,6 +168,13 @@
 .it .q-l {
   font-size: 13px;
   color: #37415c;
+}
+.it .q-l[title],
+.res .what span[title] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .it .link {
   min-height: 24px;
@@ -264,6 +277,9 @@
 .needs > .i,
 .needs .what b {
   color: var(--ask);
+}
+.res .why {
+  margin-top: 1px;
 }
 .why > * + * {
   margin-top: 6px;
