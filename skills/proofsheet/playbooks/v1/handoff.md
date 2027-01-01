@@ -92,7 +92,9 @@ run the read-only `proofsheet setup pickup --detect --json` check once.
 
 Send the owner the link and the resume message. The link works once and expires
 30 minutes after it was issued. `proofsheet link --review ID` issues another
-and revokes earlier unused ones.
+and revokes earlier unused ones. Whenever you ask the owner to open a review, give a
+fresh link. The address without one works only in a browser that signed in to that
+review within the last 12 hours.
 
 For a delayed review, stop here. For an interactive one, read
 [Feedback](feedback.md).
