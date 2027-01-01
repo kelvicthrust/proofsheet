@@ -40,7 +40,8 @@ const stored = (page: Page, where: 'sessionStorage' | 'localStorage' = 'sessionS
 /** Changes the sign-in this browser remembers, without returning it. */
 const alter = (page: Page, patch: Record<string, string>) =>
   page.evaluate((patch) => {
-    for (const key of Object.keys(localStorage))
+    // The shell keeps panel settings here too.
+    for (const key of Object.keys(localStorage).filter((k) => localStorage[k].includes('"bearer"')))
       localStorage[key] = JSON.stringify({ ...JSON.parse(localStorage[key]), ...patch });
   }, patch);
 
